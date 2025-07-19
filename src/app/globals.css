@@ -39,6 +39,15 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+
+    --sidebar-background: 224 71% 4%;
+    --sidebar-foreground: 222 53% 93%;
+    --sidebar-primary: 225 73% 57%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 224 71% 10%;
+    --sidebar-accent-foreground: 222 53% 93%;
+    --sidebar-border: 224 71% 10%;
+    --sidebar-ring: 225 73% 57%;
   }
 
   .dark {
@@ -75,6 +84,15 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+
+    --sidebar-background: 224 71% 4%;
+    --sidebar-foreground: 222 53% 93%;
+    --sidebar-primary: 225 73% 57%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 224 71% 10%;
+    --sidebar-accent-foreground: 222 53% 93%;
+    --sidebar-border: 224 71% 10%;
+    --sidebar-ring: 225 73% 57%;
   }
 }
 
@@ -85,4 +103,12 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+.cta-button {
+  @apply bg-gradient-to-r from-violet-600 to-blue-500 text-white;
+}
+
+.cta-button:hover {
+  @apply from-violet-700 to-blue-600;
 }
