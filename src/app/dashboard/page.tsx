@@ -15,9 +15,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, File, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2 } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { useRouter } from 'next/navigation';
 
@@ -250,13 +250,15 @@ export default function AIBlogWriterPage() {
         </Card>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button variant="outline"><Pen className="mr-2" /> Humanize It</Button>
-          <Button variant="outline"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
+          <Button><Wand2 className="mr-2" /> Humanize it</Button>
+          <Button><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Button variant="outline"><ShieldCheck className="mr-2" /> Check AI Score</Button>
-          <Button variant="outline"><Search className="mr-2" /> Check Plagiarism Score</Button>
-          <Button variant="outline"><Search className="mr-2" /> Check On-Page SEO Score</Button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Button variant="outline" className="bg-card border-border hover:bg-muted"><Percent className="mr-2" /> Check AI Score</Button>
+          <Button variant="outline" className="bg-card border-border hover:bg-muted"><ShieldCheck className="mr-2" /> Check Plagiarism Score</Button>
+        </div>
+        <div>
+          <Button variant="outline" className="w-full bg-card border-border hover:bg-muted"><CheckCircle2 className="mr-2" /> Check On-Page SEO Score</Button>
         </div>
 
         <Button className="w-full" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
