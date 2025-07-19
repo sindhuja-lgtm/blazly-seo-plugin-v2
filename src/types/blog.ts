@@ -7,4 +7,6 @@ export type Blog = {
   humanizationCount?: number;
   createdAt: Date;
   updatedAt: Date;
+  writerName?: string;
+  tone?: string;
 };
