@@ -9,8 +9,13 @@ export default {
   ],
   theme: {
     extend: {
+      backgroundImage: {
+        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(120,119,198,0.3), transparent), linear-gradient(180deg, #121212 0%, #0A0A1A 100%)',
+        'gradient-electric-sapphire': 'linear-gradient(135deg, #7F56D9 0%, #3ABEF9 100%)',
+        'gradient-electric-sapphire-dark': 'linear-gradient(135deg, #6937c8 0%, #3ABEF9 100%)',
+      },
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
+        sans: ['Inter', 'sans-serif'],
         headline: ['"Space Grotesk"', 'sans-serif'],
         code: ['monospace'],
       },
@@ -28,6 +33,7 @@ export default {
         primary: {
           DEFAULT: 'hsl(var(--primary))',
           foreground: 'hsl(var(--primary-foreground))',
+          hover: 'hsl(var(--primary-hover))',
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',
