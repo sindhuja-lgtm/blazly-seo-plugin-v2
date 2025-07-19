@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getUserBlogs, deleteBlogPost } from '@/lib/firebase/firestoreService';
+import { getUserBlogPosts, deleteBlogPost } from '@/lib/firebase/firestoreService';
 import type { Blog } from '@/types/blog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -50,7 +50,7 @@ export default function BlogsPage() {
       if (!currentUser?.uid) {
         return Promise.resolve([]);
       }
-      return getUserBlogs(currentUser.uid);
+      return getUserBlogPosts(currentUser.uid);
     },
     enabled: !!currentUser?.uid,
   });
