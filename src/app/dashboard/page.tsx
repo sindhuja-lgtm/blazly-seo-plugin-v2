@@ -1,345 +1,288 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm, type SubmitHandler } from 'react-hook-form';
+import React, { useState } from 'react';
+import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import {
-  Wand2,
-  Lightbulb,
-  Loader2,
-  Pencil,
-  Sparkles,
-  BookText,
-} from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/hooks/use-auth';
+import { addBlogPost } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Loader2, UploadCloud, File, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info } from 'lucide-react';
+import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
+import { useRouter } from 'next/navigation';
 
-import { suggestBlogTitles } from '@/ai/flows/suggest-blog-titles';
-import { generateBlogPost } from '@/ai/flows/generate-blog-post';
-import { refineContent } from '@/ai/flows/refine-content';
-
-const titleSuggestionSchema = z.object({
-  topic: z.string().min(10, 'Please enter a topic with at least 10 characters.'),
+const blogGeneratorSchema = z.object({
+  blogTitle: z.string().min(1, 'Blog title is required.'),
+  primaryKeyword: z.string().optional(),
+  secondaryKeyword: z.string().optional(),
+  tone: z.string().min(1, 'Tone is required.'),
+  targetWordCount: z.string().optional(),
+  productUrl: z.string().url().optional().or(z.literal('')),
+  generateComparisonTable: z.enum(['yes', 'no']),
+  referenceUrl1: z.string().url().optional().or(z.literal('')),
+  referenceUrl2: z.string().url().optional().or(z.literal('')),
+  referenceUrl3: z.string().url().optional().or(z.literal('')),
+  knowledgeBase: z.custom<File | null>(f => f === null || f instanceof File).optional(),
+  brandGuidelines: z.custom<File | null>(f => f === null || f instanceof File).optional(),
 });
 
-const postGenerationSchema = z.object({
-  title: z.string().min(10, 'Please enter a title with at least 10 characters.'),
-});
+type BlogGeneratorForm = z.infer<typeof blogGeneratorSchema>;
 
-const refinementSchema = z.object({
-  feedback: z.string().min(5, 'Please provide some feedback for refinement.'),
-});
+const readFileAsText = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+};
 
-type TitleSuggestionForm = z.infer<typeof titleSuggestionSchema>;
-type PostGenerationForm = z.infer<typeof postGenerationSchema>;
-type RefinementForm = z.infer<typeof refinementSchema>;
-
-export default function TregnoPage() {
+export default function AIBlogWriterPage() {
   const { toast } = useToast();
+  const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
+  const router = useRouter();
 
-  const [suggestedTitles, setSuggestedTitles] = useState<string[]>([]);
-  const [isSuggestingTitles, setIsSuggestingTitles] = useState(false);
+  const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiScore, setAiScore] = useState<string>('N/A');
+  const [plagiarismScore, setPlagiarismScore] = useState<string>('N/A');
 
-  const [blogPost, setBlogPost] = useState('');
-  const [isGeneratingPost, setIsGeneratingPost] = useState(false);
-
-  const [selectedSentence, setSelectedSentence] = useState<{ index: number; text: string } | null>(null);
-  const [isRefining, setIsRefining] = useState(false);
-
-  const sentences = useMemo(() => {
-    if (!blogPost) return [];
-    return blogPost.match(/[^.!?\n]+(?:[.!?\n]|$)/g) || [blogPost];
-  }, [blogPost]);
-
-  const titleSuggestionForm = useForm<TitleSuggestionForm>({
-    resolver: zodResolver(titleSuggestionSchema),
-    defaultValues: { topic: '' },
+  const form = useForm<BlogGeneratorForm>({
+    resolver: zodResolver(blogGeneratorSchema),
+    defaultValues: {
+      blogTitle: '',
+      primaryKeyword: '',
+      secondaryKeyword: '',
+      tone: '',
+      targetWordCount: '800',
+      productUrl: '',
+      generateComparisonTable: 'no',
+      referenceUrl1: '',
+      referenceUrl2: '',
+      referenceUrl3: '',
+      knowledgeBase: null,
+      brandGuidelines: null,
+    },
   });
 
-  const postGenerationForm = useForm<PostGenerationForm>({
-    resolver: zodResolver(postGenerationSchema),
-    defaultValues: { title: '' },
-  });
-
-  const refinementForm = useForm<RefinementForm>({
-    resolver: zodResolver(refinementSchema),
-    defaultValues: { feedback: '' },
-  });
-
-  const handleSuggestTitles: SubmitHandler<TitleSuggestionForm> = async (data) => {
-    setIsSuggestingTitles(true);
-    setSuggestedTitles([]);
-    try {
-      const result = await suggestBlogTitles({ prompt: data.topic });
-      setSuggestedTitles(result.titles);
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Error suggesting titles',
-        description: 'An unexpected error occurred. Please try again.',
-      });
-      console.error(error);
-    } finally {
-      setIsSuggestingTitles(false);
+  const saveBlogMutation = useMutation({
+    mutationFn: (blogData: Omit<import('@/types/blog').Blog, 'id' | 'createdAt' | 'updatedAt'>) => addBlogPost(blogData),
+    onSuccess: (blogId) => {
+      toast({ title: 'Blog Saved!', description: 'Your blog has been saved to "My Blogs".' });
+      queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+      router.push(`/dashboard/blogs/${blogId}`);
+    },
+    onError: (error) => {
+      toast({ title: 'Error saving blog', description: error.message, variant: 'destructive' });
     }
-  };
+  });
 
-  const handleGeneratePost: SubmitHandler<PostGenerationForm> = async (data) => {
-    setIsGeneratingPost(true);
-    setBlogPost('');
+  const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
+    setIsGenerating(true);
+    setGeneratedContent(null);
     try {
-      const result = await generateBlogPost({ titleOrTopic: data.title });
-      setBlogPost(result.blogPost);
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Error generating post',
-        description: 'An unexpected error occurred. Please try again.',
-      });
-      console.error(error);
-    } finally {
-      setIsGeneratingPost(false);
-    }
-  };
+      const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
+      const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
-  const handleRefineSentence: SubmitHandler<RefinementForm> = async (data) => {
-    if (!selectedSentence) return;
-    setIsRefining(true);
-    try {
-      const result = await refineContent({
-        originalContent: selectedSentence.text,
-        userFeedback: data.feedback,
-      });
-
-      const newSentences = [...sentences];
-      newSentences[selectedSentence.index] = result.refinedContent;
-      setBlogPost(newSentences.join(''));
+      const input: GenerateBlogPostInput = {
+        blogTitle: data.blogTitle,
+        primaryKeyword: data.primaryKeyword,
+        secondaryKeyword: data.secondaryKeyword,
+        tone: data.tone,
+        targetWordCount: data.targetWordCount,
+        productUrl: data.productUrl,
+        generateComparisonTable: data.generateComparisonTable === 'yes',
+        referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter(Boolean) as string[],
+        knowledgeBase: knowledgeBaseText,
+        brandGuidelines: brandGuidelinesText,
+      };
       
-      handleCloseDialog();
+      const result = await generateBlogPost(input);
+      setGeneratedContent(result);
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Error refining content',
+        title: 'Error generating blog',
         description: 'An unexpected error occurred. Please try again.',
       });
       console.error(error);
     } finally {
-      setIsRefining(false);
+      setIsGenerating(false);
     }
   };
   
-  const handleSelectTitle = (title: string) => {
-    postGenerationForm.setValue('title', title);
-    postGenerationForm.clearErrors('title');
+  const handleSaveContent = () => {
+    if (!generatedContent || !currentUser) {
+        toast({ title: 'Nothing to save', description: 'Please generate a blog post first.', variant: 'destructive' });
+        return;
+    }
+    
+    saveBlogMutation.mutate({
+        userId: currentUser.uid,
+        title: generatedContent.metaTitle,
+        content: generatedContent.blogPost,
+        tone: form.getValues('tone'),
+        // Other fields like aiScore can be added here
+    });
   };
 
-  const handleSentenceClick = (text: string, index: number) => {
-    setSelectedSentence({ text, index });
-    refinementForm.reset();
-  };
+  const FileUploadInput = ({ name, label, description }: { name: keyof BlogGeneratorForm, label: string, description: string }) => {
+    const { control, watch } = form;
+    const file = watch(name) as File | null;
 
-  const handleCloseDialog = () => {
-    setSelectedSentence(null);
+    return (
+      <FormField
+        control={control}
+        name={name}
+        render={({ field: { onChange, onBlur, value, ref } }) => (
+          <FormItem>
+            <FormLabel>{label}</FormLabel>
+            <FormControl>
+              <div className="relative">
+                <label
+                  htmlFor={name}
+                  className="relative flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80"
+                >
+                  <div className="flex flex-col items-center justify-center pt-5 pb-6 text-center">
+                    <UploadCloud className="w-6 h-6 mb-2 text-muted-foreground" />
+                    {!file ? (
+                      <p className="mb-1 text-xs text-muted-foreground">{description}</p>
+                    ) : (
+                      <p className="font-semibold text-xs text-foreground truncate max-w-full px-2">{file.name}</p>
+                    )}
+                  </div>
+                  <input
+                    id={name}
+                    type="file"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+                    onBlur={onBlur}
+                    ref={ref}
+                  />
+                </label>
+              </div>
+            </FormControl>
+          </FormItem>
+        )}
+      />
+    );
   };
   
   return (
-    <div className="flex flex-col min-h-svh bg-background text-foreground font-body p-4 sm:p-6 md:p-8">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start max-w-7xl mx-auto">
-          
-          <div className="lg:col-span-1 flex flex-col gap-8">
-            
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="font-headline flex items-center"><Lightbulb className="mr-2 h-5 w-5 text-accent"/>Suggest Blog Titles</CardTitle>
-                <CardDescription>Get AI-powered title ideas for your next blog post.</CardDescription>
-              </CardHeader>
-              <Form {...titleSuggestionForm}>
-                <form onSubmit={titleSuggestionForm.handleSubmit(handleSuggestTitles)}>
-                  <CardContent>
-                    <FormField
-                      control={titleSuggestionForm.control}
-                      name="topic"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Topic</FormLabel>
-                          <FormControl>
-                            <Textarea placeholder="e.g., The future of renewable energy..." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                  <CardFooter>
-                    <Button type="submit" disabled={isSuggestingTitles} className="w-full">
-                      {isSuggestingTitles ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="mr-2 h-4 w-4" />
-                      )}
-                      Suggest Titles
-                    </Button>
-                  </CardFooter>
-                </form>
-              </Form>
-              {suggestedTitles.length > 0 && (
-                <CardContent className="flex flex-col gap-2">
-                  <h4 className="font-semibold text-sm">Suggestions:</h4>
-                  <div className="flex flex-col gap-2 max-h-48 overflow-y-auto">
-                    {suggestedTitles.map((title, i) => (
-                      <Button key={i} variant="outline" size="sm" className="h-auto text-left justify-start whitespace-normal" onClick={() => handleSelectTitle(title)}>
-                        {title}
-                      </Button>
-                    ))}
-                  </div>
-                </CardContent>
-              )}
-            </Card>
-
-            <Card className="shadow-lg">
-              <CardHeader>
-                <CardTitle className="font-headline flex items-center"><Wand2 className="mr-2 h-5 w-5 text-accent"/>Generate Blog Post</CardTitle>
-                <CardDescription>Enter a title to generate a full blog post.</CardDescription>
-              </CardHeader>
-              <Form {...postGenerationForm}>
-                <form onSubmit={postGenerationForm.handleSubmit(handleGeneratePost)}>
-                  <CardContent>
-                    <FormField
-                      control={postGenerationForm.control}
-                      name="title"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Blog Title</FormLabel>
-                          <FormControl>
-                            <Textarea placeholder="Enter your chosen title here..." {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                  <CardFooter>
-                    <Button type="submit" disabled={isGeneratingPost} className="w-full">
-                      {isGeneratingPost ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Wand2 className="mr-2 h-4 w-4" />
-                      )}
-                      Generate Post
-                    </Button>
-                  </CardFooter>
-                </form>
-              </Form>
-            </Card>
-
-          </div>
-
-          <div className="lg:col-span-2">
-            <Card className="shadow-lg min-h-[60vh] lg:min-h-[75vh]">
-              <CardHeader>
-                <CardTitle className="font-headline">Generated Blog Post</CardTitle>
-                <CardDescription>Click on a sentence to refine it with AI.</CardDescription>
-              </CardHeader>
-              <CardContent className="text-base leading-relaxed">
-                {isGeneratingPost ? (
-                  <div className="space-y-4">
-                    <Skeleton className="h-8 w-3/4" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-5/6" />
-                    <br/>
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-4/6" />
-                  </div>
-                ) : blogPost ? (
-                  <div className="whitespace-pre-wrap">
-                    {sentences.map((sentence, index) => (
-                      <span
-                        key={index}
-                        onClick={() => handleSentenceClick(sentence, index)}
-                        className="cursor-pointer hover:bg-primary/20 transition-colors rounded"
-                      >
-                        {sentence}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center h-full min-h-[40vh] text-center text-muted-foreground">
-                    <BookText className="h-12 w-12 mb-4" />
-                    <p className="font-semibold">Your AI-generated blog post will appear here.</p>
-                    <p className="text-sm">Start by suggesting titles or entering a title to generate a post.</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
+      {/* Left Panel */}
+      <Card className="lg:col-span-2 h-fit">
+        <CardHeader>
+          <CardTitle>Blog Generator</CardTitle>
+          <CardDescription>Fill in the details to generate your blog post.</CardDescription>
+        </CardHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleGenerateBlog)}>
+            <CardContent className="space-y-4">
+              <FormField control={form.control} name="blogTitle" render={({ field }) => ( <FormItem><FormLabel>Blog Title</FormLabel><FormControl><Input placeholder="e.g., The Future of AI Writing" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl></FormItem> )} />
+              <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
+              <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl></FormItem> )} />
+              <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
+              <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
+              <div>
+                <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
+                <div className="space-y-2 mt-1">
+                  <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 1" {...field} /></FormControl> )} />
+                  <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 2" {...field} /></FormControl> )} />
+                  <FormField control={form.control} name="referenceUrl3" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 3" {...field} /></FormControl> )} />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FileUploadInput name="knowledgeBase" label="Knowledge Base" description="Upload a .txt file with instructions, keywords, or content guidelines." />
+                <FileUploadInput name="brandGuidelines" label="Brand Guidelines" description="Upload a .txt file with brand voice, Do's & Don'ts for your brand." />
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" className="w-full" disabled={isGenerating}>
+                {isGenerating ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
+                Generate Blog
+              </Button>
+            </CardFooter>
+          </form>
+        </Form>
+      </Card>
+      
+      {/* Right Panel */}
+      <div className="lg:col-span-3 space-y-6">
+        <Card>
+            <CardHeader>
+                <CardTitle>Generated Content</CardTitle>
+                <CardDescription>Review and edit your AI-generated blog post and meta tags below.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <div>
+                    <Label>Meta Title</Label>
+                    <Textarea value={generatedContent?.metaTitle || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, metaTitle: e.target.value} : null)} placeholder="Generated Meta Title will appear here..." className="min-h-[40px]"/>
+                </div>
+                <div>
+                    <Label>Meta Description</Label>
+                    <Textarea value={generatedContent?.metaDescription || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} placeholder="Generated Meta Description will appear here..." />
+                </div>
+                <div className="flex items-center justify-end">
+                  <Button variant="outline" size="sm" onClick={() => form.handleSubmit(handleGenerateBlog)()} disabled={isGenerating}>
+                    <RefreshCw className={`mr-2 h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`}/>
+                    Regenerate
+                  </Button>
+                </div>
+                <div>
+                    <Label>Your generated blog post will appear here...</Label>
+                    <Textarea value={generatedContent?.blogPost || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, blogPost: e.target.value} : null)} className="min-h-[300px] whitespace-pre-wrap" placeholder="Your generated blog post will appear here..." />
+                </div>
+            </CardContent>
+        </Card>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Button variant="outline"><Pen className="mr-2" /> Humanize It</Button>
+          <Button variant="outline"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Button variant="outline"><ShieldCheck className="mr-2" /> Check AI Score</Button>
+          <Button variant="outline"><Search className="mr-2" /> Check Plagiarism Score</Button>
+          <Button variant="outline"><Search className="mr-2" /> Check On-Page SEO Score</Button>
         </div>
 
-        <Dialog open={!!selectedSentence} onOpenChange={(isOpen) => !isOpen && handleCloseDialog()}>
-          <DialogContent className="sm:max-w-[600px]">
-            <DialogHeader>
-              <DialogTitle className="font-headline flex items-center"><Pencil className="mr-2 h-5 w-5 text-accent"/>Refine Sentence</DialogTitle>
-              <DialogDescription>
-                Provide feedback for the AI to rewrite the selected sentence.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-              <p className="p-3 bg-muted rounded-md text-muted-foreground italic">
-                "{selectedSentence?.text}"
-              </p>
-              <Form {...refinementForm}>
-                <form onSubmit={refinementForm.handleSubmit(handleRefineSentence)} id="refine-form">
-                  <FormField
-                    control={refinementForm.control}
-                    name="feedback"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Your Feedback</FormLabel>
-                        <FormControl>
-                          <Textarea placeholder="e.g., Make this sound more professional" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </form>
-              </Form>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
-              <Button type="submit" form="refine-form" disabled={isRefining}>
-                {isRefining ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="mr-2 h-4 w-4" />
-                )}
-                Refine with AI
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button className="w-full" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
+            {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
+            Save Content
+        </Button>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card className="text-center">
+                <CardHeader>
+                    <CardTitle>AI Content Score</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-4xl font-bold">{aiScore}</p>
+                </CardContent>
+            </Card>
+            <Card className="text-center">
+                <CardHeader>
+                    <CardTitle>Plagiarism Score</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-4xl font-bold">{plagiarismScore}</p>
+                </CardContent>
+            </Card>
+        </div>
+      </div>
     </div>
   );
 }
