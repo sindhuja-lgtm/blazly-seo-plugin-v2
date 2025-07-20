@@ -656,6 +656,7 @@ export default function AIBlogWriterPage() {
                     <ScoreGauge 
                         value={analysisResult?.aiLikelihoodScore ?? 0}
                         isLoading={analyzeContentMutation.isPending}
+                        isInitial={analysisResult === null}
                     />
                 </CardContent>
             </Card>

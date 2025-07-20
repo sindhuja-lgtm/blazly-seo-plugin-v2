@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 interface ScoreGaugeProps {
   value: number;
   isLoading?: boolean;
+  isInitial?: boolean;
 }
 
 const GAUGE_MAX = 100;
@@ -21,7 +22,7 @@ const getFillColor = (value: number) => {
   return 'hsl(var(--destructive))'; // Red
 };
 
-export function ScoreGauge({ value, isLoading = false }: ScoreGaugeProps) {
+export function ScoreGauge({ value, isLoading = false, isInitial = false }: ScoreGaugeProps) {
   const adjustedValue = Math.min(Math.max(value, 0), GAUGE_MAX);
   const fillColor = getFillColor(adjustedValue);
 
@@ -34,6 +35,14 @@ export function ScoreGauge({ value, isLoading = false }: ScoreGaugeProps) {
     return (
         <div className="flex items-center justify-center h-[70px]">
             <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+    );
+  }
+
+  if (isInitial) {
+     return (
+        <div className="flex items-center justify-center h-[70px]">
+             <p className="text-3xl font-bold text-muted-foreground">N/A</p>
         </div>
     );
   }
@@ -62,7 +71,7 @@ export function ScoreGauge({ value, isLoading = false }: ScoreGaugeProps) {
         </PieChart>
       </ResponsiveContainer>
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center">
-        <span className={cn("text-3xl font-bold", isLoading && "text-muted-foreground")} style={{color: !isLoading ? fillColor : undefined}}>
+        <span className={cn("text-3xl font-bold")} style={{color: fillColor}}>
           {`${Math.round(adjustedValue)}%`}
         </span>
         <span className="text-xs text-muted-foreground -mt-1">AI Written</span>
