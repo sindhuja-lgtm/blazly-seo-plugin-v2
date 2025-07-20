@@ -68,8 +68,8 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
 ## Execution Plan (Mandatory Steps):
 
 1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, humanization level, and prior AI feedback). Internalize these constraints.
-2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of the "Grammar and Style Rules" and the "Human Writing Guidelines" listed below. Be extremely meticulous.
-3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. Preserve the original HTML structure (headings, paragraphs, lists).
+2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of all rules listed below. Be extremely meticulous.
+3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO and Content Quality rules. Preserve the original HTML structure (headings, paragraphs, lists).
 4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
 5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
 
@@ -88,7 +88,6 @@ HTML Content to Humanize:
 
 {{#if aiAnalysisFeedback}}
 **PRIORITY - Previous AI Analysis Feedback**: You must focus meticulously on correcting these specific issues from a prior analysis. This is your most important guide.
-
 -   Perplexity was '{{aiAnalysisFeedback.perplexityIndicator}}'. Reason: "{{aiAnalysisFeedback.perplexityJustification}}". **Action**: If perplexity was 'low' or 'medium', you MUST drastically increase it. Use more complex and varied sentence structures, less predictable vocabulary, and nuanced phrasing.
 -   Burstiness was '{{aiAnalysisFeedback.burstinessIndicator}}'. Reason: "{{aiAnalysisfeedback.burstinessJustification}}". **Action**: If burstiness was 'low' or 'medium', you MUST dramatically increase it. Mix very short, punchy sentences with longer, more descriptive ones. Avoid uniform sentence lengths at all costs.
 -   General patterns observed: "{{aiAnalysisFeedback.patternAnalysis}}". **Action**: You MUST eliminate these patterns.
@@ -103,14 +102,42 @@ The previous version was unsatisfactory. You must be even more aggressive in you
 {{/if}}
 {{/if}}
 
-## I. Grammar and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
+## I. SEO and Content Quality Rules (Mandatory)
+
+#### Rule I: Keyword Integration (Smart & Natural)
+- **Primary Keyword Placement**:
+  - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning.
+  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
+  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some subheadings.
+  - **Body Text**: Incorporate keywords naturally. Do NOT "keyword stuff."
+  - **Conclusion**: Mention the primary keyword or a related term naturally in the conclusion.
+- **Semantic & LSI Keywords**:
+  - Go beyond the main keyword. Include synonyms and related terms. For "best coffee makers," use "espresso machine," "French press," etc.
+  - Weave these terms naturally into sentences to show comprehensive topic coverage.
+
+#### Rule II: Content Quality & Depth (E-E-A-T)
+- **Comprehensive Coverage**: Fully answer the user's search intent. Go in-depth.
+- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness)**:
+  - **Experience**: Share anecdotes ("Having tested...").
+  - **Expertise**: Use precise language, explain concepts clearly.
+  - **Authoritativeness**: Cite sources for data. Present original insights.
+  - **Trustworthiness**: Ensure all facts are accurate.
+- **Originality**: Offer a fresh perspective or unique value.
+
+#### Rule III: Readability & Engagement
+- **Clear & Concise Language**: Use plain language. Use short paragraphs (3-5 sentences).
+- **Headings (H1, H2, H3, H4)**: Use headings to create a logical, scannable structure.
+- **Lists (Bulleted & Numbered)**: Use lists for easy digestion and Featured Snippet potential.
+- **Bold & Italics**: Use bolding sparingly to emphasize crucial points.
+
+## II. Grammar and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
 
 -   **Currency and Cultural Context**: All monetary values MUST be expressed in US Dollars ($). The content should be culturally relevant to an American audience, using US examples, locations, or references where appropriate.
 -   **Language**: All output MUST be in American English (en-US). This includes spelling (e.g., 'color', 'organize'), grammar, and vocabulary.
 -   **No Hyphens**: Avoid using hyphens. Write compound modifiers as separate words (e.g., "state of the art" not "state-of-the-art").
 -   **No Contractions**: Always use the full form of words. For example, write "you are" instead of "you're", "it is" instead of "it's", and "do not" instead of "don't".
 
-## II. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
+## III. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
 
 You must AVOID the following words, phrases, and patterns. This is not a suggestion.
 

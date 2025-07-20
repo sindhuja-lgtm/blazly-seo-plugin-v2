@@ -122,6 +122,35 @@ You MUST perform this task because 'shouldGenerateTable' is true.
 {{/if}}
 
 ### Task 2: Write the Blog Post Content
+You must follow these SEO and Content Quality rules meticulously.
+
+#### Rule I: Keyword Integration (Smart & Natural)
+- **Primary Keyword Placement**:
+  - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning. This is the strongest signal.
+  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
+  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some subheadings.
+  - **Body Text**: Incorporate keywords naturally. Do NOT "keyword stuff."
+  - **Conclusion**: Mention the primary keyword or a related term naturally in the conclusion.
+- **Semantic & LSI Keywords**:
+  - Go beyond the main keyword. Include synonyms, related terms, and concepts. For example, if the primary keyword is "best coffee makers," use terms like "espresso machine," "French press," "brewing methods," etc.
+  - Weave these terms naturally into your sentences to demonstrate comprehensive topic coverage.
+
+#### Rule II: Content Quality & Depth (E-E-A-T)
+- **Comprehensive Coverage**: Fully answer the user's search intent. Go in-depth with details, examples, and analysis.
+- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) in the text**:
+  - **Experience**: Share personal anecdotes or first-hand experience where relevant (e.g., "Having tested over 20 models...").
+  - **Expertise**: Use precise language and explain complex concepts clearly.
+  - **Authoritativeness**: Cite sources for data or statistics. Present original insights if possible.
+  - **Trustworthiness**: Ensure all facts are accurate and up-to-date.
+- **Originality**: Offer a fresh perspective or unique value that other articles on the topic lack.
+
+#### Rule III: Readability & Engagement
+- **Clear & Concise Language**: Use plain language. Break up large blocks of text into short paragraphs (3-5 sentences).
+- **Headings (H1, H2, H3, H4)**: Use headings to create a logical, scannable structure.
+- **Lists (Bulleted & Numbered)**: Use lists to present information in an easy-to-digest format. They are also good for getting into Google's Featured Snippets.
+- **Bold & Italics**: Use bolding sparingly to emphasize crucial points and improve scannability.
+
+#### Writing Steps:
 1.  **First Paragraph Structure (CRITICAL):** The very first paragraph of the blog post MUST follow this structure:
     *   **Statistic:** Start with a compelling and relevant statistic.
     *   **Hook:** Follow with an engaging question or statement.
@@ -130,7 +159,7 @@ You MUST perform this task because 'shouldGenerateTable' is true.
 3.  **Content Quality & Humanization:** Emulate the human example. Fulfill search intent. Offer unique value and specific anecdotes.
 4.  **Readability & Structure:** Use H1, H2, H3, short paragraphs, lists. Use <strong>/<em> sparingly.
 5.  **Multimedia Placeholders:** Insert placeholders for images/videos as HTML comments: \`<!-- IMAGE_PLACEHOLDER: [Description. Alt Text: Descriptive alt text.] -->\`
-6.  **Keyword Optimization:** Integrate keywords naturally. AVOID KEYWORD STUFFING.
+6.  **Keyword Optimization:** Integrate keywords naturally per Rule I. AVOID KEYWORD STUFFING.
 {{#if shouldGenerateTable}}
 7.  **Comparison Table Introduction (If generated in Task 1):** You MUST naturally introduce the comparison table within the blog post. For example, write: "To see how these options stack up, take a look at the comparison table below:". **DO NOT include the table HTML itself in the 'blogPost' output field.**
 {{/if}}

@@ -87,6 +87,10 @@ Rewrite this text comprehensively, applying the following techniques to ensure o
     *   The "{{tone}}" tone must be consistently maintained.
     *   The final output must be at least {{targetWordCount}} words long and can be up to 100 words longer. Do not write less than the target.
     *   All specific examples, data points, or unique terminology from the original text that are essential to its meaning should be retained, but presented within new sentence structures.
+6.  **Apply SEO Best Practices**:
+    *   **Keyword Integration**: Ensure the primary keyword is in the title (if rewritten), the first paragraph, and some subheadings. Use semantic/LSI keywords naturally.
+    *   **Readability**: Use short paragraphs, lists where appropriate, and clear headings (H2, H3). Use bolding to emphasize key points.
+    *   **E-E-A-T**: Write with a tone that conveys expertise and trustworthiness.
 
 Provide ONLY the rewritten, plagiarism-free plain text. Do not include preambles, apologies, or meta-commentary.
 Rewritten Plagiarism-Free Text:`,
