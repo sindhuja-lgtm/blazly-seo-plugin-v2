@@ -187,7 +187,7 @@ export default function StrategyBuilderPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending} size="lg">
+              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
                 {strategyMutation.isPending ? (
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 ) : (
