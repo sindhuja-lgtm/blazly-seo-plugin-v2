@@ -62,9 +62,7 @@ const blogGeneratorSchema = z.object({
   productUrl: z.string().url().optional().or(z.literal('')),
   generateComparisonTable: z.enum(['yes', 'no']),
   competitorUrls: z.array(z.object({ value: z.string().url().or(z.literal('')) })).optional(),
-  referenceUrl1: z.string().url().optional().or(z.literal('')),
-  referenceUrl2: z.string().url().optional().or(z.literal('')),
-  referenceUrl3: z.string().url().optional().or(z.literal('')),
+  referenceUrls: z.array(z.object({ value: z.string().url().or(z.literal('')) })).optional(),
   knowledgeBase: z.custom<File | null>(f => f === null || f instanceof File).optional(),
   brandGuidelines: z.custom<File | null>(f => f === null || f instanceof File).optional(),
 });
@@ -113,17 +111,20 @@ export default function AIBlogWriterPage() {
       productUrl: '',
       generateComparisonTable: 'no',
       competitorUrls: [{ value: '' }, { value: '' }, { value: '' }],
-      referenceUrl1: '',
-      referenceUrl2: '',
-      referenceUrl3: '',
+      referenceUrls: [{ value: '' }, { value: '' }, { value: '' }],
       knowledgeBase: null,
       brandGuidelines: null,
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields: competitorFields, append: appendCompetitor, remove: removeCompetitor } = useFieldArray({
     control: form.control,
     name: "competitorUrls",
+  });
+
+  const { fields: referenceFields, append: appendReference, remove: removeReference } = useFieldArray({
+    control: form.control,
+    name: "referenceUrls",
   });
 
   const watchGenerateComparisonTable = form.watch('generateComparisonTable');
@@ -175,7 +176,7 @@ export default function AIBlogWriterPage() {
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
             competitorUrls: data.competitorUrls?.map(url => url.value).filter((url): url is string => !!url),
-            referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter((url): url is string => !!url),
+            referenceUrls: data.referenceUrls?.map(url => url.value).filter((url): url is string => !!url),
             knowledgeBase: knowledgeBaseText,
             brandGuidelines: brandGuidelinesText,
         };
@@ -406,8 +407,8 @@ export default function AIBlogWriterPage() {
     const displayValue = value ?? 0;
     const uniqueId = React.useId();
   
-    const getColor = (val: number, reversed: boolean) => {
-        const score = reversed ? 100 - val : val;
+    const getColor = (val: number) => {
+        const score = isReversed ? 100 - val : val;
         if (score >= 90) return '#4caf50'; // Green
         if (score >= 60) return '#a5d6a7'; // Light Green
         if (score >= 40) return '#ffc107'; // Yellow
@@ -432,9 +433,9 @@ export default function AIBlogWriterPage() {
             <svg width="0" height="0" style={{ position: 'absolute' }}>
               <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor={getColor(0, isReversed)} />
-                    <stop offset="50%" stopColor={getColor(50, isReversed)} />
-                    <stop offset="100%" stopColor={getColor(100, isReversed)} />
+                    <stop offset="0%" stopColor={getColor(isReversed ? 100 : 0)} />
+                    <stop offset="50%" stopColor={getColor(50)} />
+                    <stop offset="100%" stopColor={getColor(isReversed ? 0 : 100)} />
                 </linearGradient>
               </defs>
             </svg>
@@ -532,9 +533,9 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
               {watchGenerateComparisonTable === 'yes' && (
-                <div className="space-y-4">
-                  <Label>Competitor URLs</Label>
-                  {fields.map((field, index) => (
+                <div className="space-y-2">
+                  <Label>Competitor URLs for Table</Label>
+                  {competitorFields.map((field, index) => (
                     <FormField
                       key={field.id}
                       control={form.control}
@@ -549,40 +550,26 @@ export default function AIBlogWriterPage() {
                       )}
                     />
                   ))}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="flex items-center gap-2"
-                    onClick={() => append({ value: '' })}
-                    disabled={fields.length >= 10}
-                  >
-                    <PlusCircle className="h-4 w-4" />
-                    Add Competitor
-                  </Button>
                 </div>
               )}
 
-              <div className="space-y-4">
+              <div className="space-y-2">
                 <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
-                <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
-                    <FormItem>
-                    <FormLabel>Reference URL 1</FormLabel>
-                    <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
-                    </FormItem>
-                )} />
-                <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
-                    <FormItem>
-                    <FormLabel>Reference URL 2</FormLabel>
-                    <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
-                    </FormItem>
-                )} />
-                <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Reference URL 3</FormLabel>
-                    <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
-                    </FormItem>
-                )} />
+                 {referenceFields.map((field, index) => (
+                    <FormField
+                      key={field.id}
+                      control={form.control}
+                      name={`referenceUrls.${index}.value`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input {...field} placeholder={`https://example.com/blog-post-${index + 1}`} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
@@ -833,5 +820,7 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
+
+    
 
     

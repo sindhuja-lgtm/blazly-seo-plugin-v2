@@ -47,11 +47,7 @@ Your response must be a JSON object matching the defined output schema. This inc
 
 ## Meta Tag Generation Rules (Apply these rules ONLY for 'metaTitle' and 'metaDescription' fields):
 - **Meta Title**: Create a concise, SEO-friendly meta title (around 50-60 characters). It should be optimized for search engines and naturally include the primary keyword. This must be plain text.
-- **Meta Description**: Create a compelling meta description (around 150-160 characters) that summarizes the blog post.
-  - **CRITICAL**: The meta description must be PLAIN TEXT ONLY. Do not include any HTML tags.
-  {{#if primaryKeyword}}- **CRITICAL**: The primary keyword "{{primaryKeyword}}" MUST appear exactly twice in the meta description.{{/if}}
-  - **CRITICAL**: Do NOT include the Brand Name in the meta description.
-  - It should encourage clicks from search results.
+- **Meta Description**: Create a compelling meta description (around 150-160 characters) that summarizes the blog post. It must be plain text and encourage clicks from search results.
 - **NOTE**: The "Words to Avoid" rules listed later do NOT apply to the meta title and meta description. Focus purely on SEO and click-through rate for these fields.
 
 ## Blog Post Content Generation Rules (Apply these rules ONLY for the 'blogPost' and 'comparisonTableHtml' fields):
@@ -64,8 +60,8 @@ First, analyze the style, tone, sentence structure, and use of personal anecdote
 
 ## Blog Post Parameters:
 Title: {{{blogTitle}}}
-{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}}{{/if}}
-{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}}{{/if}}
+{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}}{{#endif}}
+{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}}{{#endif}}
 Requested Tone: {{{tone}}}
 Strict Target Word Count: The final output must be at least {{targetWordCount}} words and can be up to 100 words longer. Do not write less than the target.
 
@@ -151,19 +147,15 @@ You must follow these SEO and Content Quality rules meticulously, executing the 
 - **Bold & Italics**: Use them sparingly to emphasize key information and improve scannability.
 
 #### Writing Steps:
-1.  **First Paragraph Structure (CRITICAL):** The very first paragraph of the blog post MUST follow this structure:
-    *   **Statistic:** Start with a compelling and relevant statistic.
-    *   **Hook:** Follow with an engaging question or statement.
-    *   **Short Answer:** Provide a brief, direct answer to the main topic.
-2.  **Execute Strategy**: Write the blog post following the winning strategy you devised in Task 1.
-3.  **Content Quality & Humanization:** Emulate the human example. Fulfill search intent. Offer unique value and specific anecdotes.
-4.  **Readability & Structure:** Use H1, H2, H3, short paragraphs, lists. Use <strong>/<em> sparingly.
-5.  **Multimedia Placeholders:** Insert placeholders for images/videos as HTML comments: \`<!-- IMAGE_PLACEHOLDER: [Description. Alt Text: Descriptive alt text.] -->\`
-6.  **Keyword Optimization:** Integrate keywords naturally per Rule I. AVOID KEYWORD STUFFING.
+1.  **Execute Strategy**: Write the blog post following the winning strategy you devised in Task 1.
+2.  **Content Quality & Humanization:** Emulate the human example. Fulfill search intent. Offer unique value and specific anecdotes.
+3.  **Readability & Structure:** Use H1, H2, H3, short paragraphs, lists. Use <strong>/<em> sparingly.
+4.  **Multimedia Placeholders:** Insert placeholders for images/videos as HTML comments: \`<!-- IMAGE_PLACEHOLDER: [Description. Alt Text: Descriptive alt text.] -->\`
+5.  **Keyword Optimization:** Integrate keywords naturally per Rule I. AVOID KEYWORD STUFFING.
 {{#if shouldGenerateTable}}
-7.  **Comparison Table Introduction (If generated in Task 2):** You MUST naturally introduce the comparison table within the blog post. For example, write: "To see how these options stack up, take a look at the comparison table below:". **DO NOT include the table HTML itself in the 'blogPost' output field.**
+6.  **Comparison Table Introduction (If generated in Task 2):** You MUST naturally introduce the comparison table within the blog post. For example, write: "To see how these options stack up, take a look at the comparison table below:". **DO NOT include the table HTML itself in the 'blogPost' output field.**
 {{/if}}
-8.  **Output**: The final, complete HTML for the blog post will be placed in the \`blogPost\` field of the JSON output.
+7.  **Output**: The final, complete HTML for the blog post will be placed in the \`blogPost\` field of the JSON output.
 
 ## CRITICAL: Words, Phrases & Patterns to AVOID (for 'blogPost' content ONLY)
 This is the most important rule for the blog content. These are highly associated with AI-written text.
@@ -205,7 +197,7 @@ Competitor URLs Content for Comparison Table:
 - Embed multimedia/link placeholders as HTML comments.
 - **CRITICAL**: The generated blog content MUST go in the 'blogPost' field.
 - **CRITICAL**: The comparison table HTML MUST go in the 'comparisonTableHtml' field if one was generated.
-`,
+`
 });
 
 
@@ -308,3 +300,5 @@ const generateBlogPostFlow = ai.defineFlow(
     };
   }
 );
+
+    
