@@ -2,16 +2,19 @@ import React from 'react';
 
 export const Logo = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
+    viewBox="0 0 61 61"
     fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
+    xmlns="http://www.w3.org/2000/svg"
     {...props}
   >
-    <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="hsl(var(--background))" stroke="none" />
+    <circle cx="30.5" cy="30.5" r="30.5" fill="currentColor"/>
+    <path
+      d="M33.6641 13.791L20.5703 32.1794H29.9377L27.3359 47.209L40.4297 28.8206H31.0623L33.6641 13.791Z"
+      fill="hsl(var(--background))"
+      stroke="hsl(var(--background))"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
