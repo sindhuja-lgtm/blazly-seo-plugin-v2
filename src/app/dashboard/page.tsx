@@ -18,7 +18,6 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
-import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
 import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
@@ -81,7 +80,6 @@ export default function AIBlogWriterPage() {
 
   const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [humanizationLevel, setHumanizationLevel] = useState(0);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
 
@@ -126,7 +124,6 @@ export default function AIBlogWriterPage() {
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
         setIsGenerating(true);
-        setHumanizationLevel(0);
         setAnalysisResult(null);
         setPlagiarismResult(null);
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
@@ -149,54 +146,18 @@ export default function AIBlogWriterPage() {
     },
     onSuccess: (result) => {
         setGeneratedContent(result);
+        toast({ title: 'Generation Complete', description: 'Your humanized blog post has been generated.' });
     },
     onError: (error) => {
         toast({
             variant: 'destructive',
             title: 'Error generating blog',
-            description: 'An unexpected error occurred. Please try again.',
+            description: error.message || 'An unexpected error occurred. Please try again.',
         });
         console.error(error);
     },
     onSettled: () => {
         setIsGenerating(false);
-    }
-  });
-
-  const humanizeMutation = useMutation({
-    mutationFn: async () => {
-        if (!generatedContent?.blogPost) throw new Error("No content to humanize.");
-        
-        const currentLevel = humanizationLevel + 1;
-        setHumanizationLevel(currentLevel);
-        setAnalysisResult(null); 
-        setPlagiarismResult(null);
-
-        const formValues = form.getValues();
-        const input: AdvancedHumanizeTextInput = {
-            htmlContent: generatedContent.blogPost,
-            blogTitle: formValues.blogTitle,
-            primaryKeyword: formValues.primaryKeyword,
-            secondaryKeyword: formValues.secondaryKeyword,
-            tone: formValues.tone as any,
-            targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : undefined,
-            humanizationLevel: currentLevel,
-        };
-
-        return advancedHumanizeText(input);
-    },
-    onSuccess: (result) => {
-        if (result.error) {
-            toast({ title: 'Humanization Failed', description: result.error, variant: 'destructive' });
-            return;
-        }
-        if (result.humanizedHtmlContent) {
-            setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent! } : null);
-            toast({ title: `Humanization Pass ${humanizationLevel + 1} Complete`, description: 'The content has been refined.' });
-        }
-    },
-    onError: (error) => {
-        toast({ title: 'Error humanizing content', description: error.message, variant: 'destructive' });
     }
   });
 
@@ -431,7 +392,7 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || humanizeMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
+              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
                 {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
                 Generate Blog
               </Button>
@@ -534,23 +495,14 @@ export default function AIBlogWriterPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
-            className="w-full justify-center cta-button" 
-            onClick={() => humanizeMutation.mutate()}
-            disabled={humanizeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}
-          >
-            {humanizeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Sparkles className="mr-2" />} 
-            Humanize it
-          </Button>
-          <Button 
             className="w-full justify-center cta-button"
             onClick={() => rewritePlagiarismFreeMutation.mutate()}
-            disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || humanizeMutation.isPending}
+            disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
             >
             {rewritePlagiarismFreeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />} 
             Rewrite (Plagiarism-Free)
             </Button>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
@@ -560,6 +512,8 @@ export default function AIBlogWriterPage() {
             {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
             Check AI Score
           </Button>
+          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
@@ -569,8 +523,7 @@ export default function AIBlogWriterPage() {
               {plagiarismCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <ShieldCheck className="mr-2" />}
               Check Plagiarism Score
           </Button>
-        </div>
-        <div>
+       
           <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Search className="mr-2" /> Check On-Page SEO Score</Button>
         </div>
 

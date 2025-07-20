@@ -12,6 +12,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { fetchUrlContentTool, type FetchUrlContentOutput, FetchUrlContentOutputSchema } from '@/ai/tools/fetch-url-content-tool';
 import { humanWrittenBlogExample } from '@/ai/examples/human-written-blog-example';
+import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 
 
 const GenerateBlogPostInputSchema = z.object({
@@ -19,7 +20,7 @@ const GenerateBlogPostInputSchema = z.object({
   primaryKeyword: z.string().optional().describe('The primary keyword for the blog post.'),
   secondaryKeyword: z.string().optional().describe('The secondary keyword for the blog post.'),
   tone: z
-    .enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive'])
+    .enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'])
     .describe('The tone of the blog post. Note: This will be blended with a thought-leadership/solution-focused style from our company\'s perspective.'),
   targetWordCount: z
     .number()
@@ -240,14 +241,38 @@ const generateBlogPostFlow = ai.defineFlow(
     const temperature = shouldGenerateTable ? 0.4 : 0.8;
     
     // Single AI call to generate everything
-    const response = await blogGenerationPrompt(generationInput as GenerationPromptInput, { config: { temperature } });
+    const initialResponse = await blogGenerationPrompt(generationInput as GenerationPromptInput, { config: { temperature } });
     
-    if (!response.output || !response.output.blogPost || !response.output.metaTitle || !response.output.metaDescription) {
+    if (!initialResponse.output || !initialResponse.output.blogPost || !initialResponse.output.metaTitle || !initialResponse.output.metaDescription) {
       throw new Error('Failed to generate the blog post. The AI model did not return all the required fields (blogPost, metaTitle, metaDescription).');
     }
+    
+    // Step 2: Humanize the generated content
+    const humanizationResult = await advancedHumanizeText({
+        htmlContent: initialResponse.output.blogPost,
+        blogTitle: input.blogTitle,
+        primaryKeyword: input.primaryKeyword,
+        secondaryKeyword: input.secondaryKeyword,
+        tone: input.tone as any, // Cast because enum types are compatible
+        targetWordCount: input.targetWordCount,
+        humanizationLevel: 1, // Always first pass
+    });
+
+    if (humanizationResult.error || !humanizationResult.humanizedHtmlContent) {
+        console.warn('Humanization step failed. Returning initial content.', humanizationResult.error);
+        // Return the initial content if humanization fails
+        return {
+            ...initialResponse.output,
+            yourProductFetchResult,
+            referenceFetchResults,
+            competitorFetchResults
+        };
+    }
+
 
     return {
-        ...response.output,
+        ...initialResponse.output,
+        blogPost: humanizationResult.humanizedHtmlContent, // Override with humanized content
         yourProductFetchResult,
         referenceFetchResults,
         competitorFetchResults
