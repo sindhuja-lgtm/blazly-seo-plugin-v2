@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { CustomerSupportChatbot } from '@/components/dashboard/customer-support-chatbot';
 import { cn } from '@/lib/utils';
+import { Logo } from '@/components/icons/logo';
 
 export default function DashboardLayout({
   children,
@@ -84,6 +85,7 @@ export default function DashboardLayout({
       <Sidebar side="left" collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
         <SidebarHeader className="p-4">
           <Link href="/dashboard" className="flex items-center gap-2 ml-2">
+            <Logo className="w-6 h-6 text-white" />
             <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               Tregno
             </span>
