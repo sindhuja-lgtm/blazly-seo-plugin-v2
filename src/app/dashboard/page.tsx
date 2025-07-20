@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown } from 'lucide-react';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
@@ -99,6 +99,7 @@ export default function AIBlogWriterPage() {
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
   const [humanizationLevel, setHumanizationLevel] = useState(1);
+  const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
 
 
   const form = useForm<BlogGeneratorForm>({
@@ -402,6 +403,56 @@ export default function AIBlogWriterPage() {
   const handleContentChange = (newContent: string) => {
     setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
   };
+  
+  const handleDownloadExcel = () => {
+    if (!generatedContent?.comparisonTableHtml) {
+      toast({ title: 'Error', description: 'Comparison table not available for download.', variant: 'destructive' });
+      return;
+    }
+    setIsDownloadingExcel(true);
+    toast({ title: 'Preparing Download', description: 'Your Excel file is being generated...' });
+
+    const tableHtml = generatedContent.comparisonTableHtml;
+    const blogTitle = form.getValues('blogTitle').replace(/[^a-zA-Z0-9]/g, '_') || 'comparison_table';
+
+    const excelHtml = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+      <meta http-equiv=Content-Type content="text/html; charset=utf-8">
+      <!--[if gte mso 9]><xml>
+       <x:ExcelWorkbook>
+        <x:ExcelWorksheets>
+         <x:ExcelWorksheet>
+          <x:Name>Comparison</x:Name>
+          <x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions>
+         </x:ExcelWorksheet>
+        </x:ExcelWorksheets>
+       </x:ExcelWorkbook>
+      </xml><![endif]-->
+      </head>
+      <body>
+          ${tableHtml}
+      </body>
+      </html>`;
+
+    const blob = new Blob([excelHtml], {
+      type: 'application/vnd.ms-excel;charset=utf-8'
+    });
+    
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${blogTitle}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setIsDownloadingExcel(false);
+    toast({ title: 'Download Started', description: `${blogTitle}.xls should be downloading.` });
+  };
 
   
   const GaugeDisplay = ({ value, isLoading, isInitial, valueMax = 100, textSuffix = '%', title, isReversed = false }: { value: number | null, isLoading: boolean, isInitial: boolean, valueMax?: number, textSuffix?: string, title: string, isReversed?: boolean }) => {
@@ -643,9 +694,15 @@ export default function AIBlogWriterPage() {
 
         {generatedContent?.comparisonTableHtml && (
             <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><TableIcon/> Comparison Table</CardTitle>
-                    <CardDescription>Review the generated product comparison table.</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div className="space-y-1.5">
+                        <CardTitle className="flex items-center gap-2"><TableIcon/> Comparison Table</CardTitle>
+                        <CardDescription>Review the generated product comparison table.</CardDescription>
+                    </div>
+                    <Button variant="outline" onClick={handleDownloadExcel} disabled={isDownloadingExcel}>
+                        {isDownloadingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                        Download Excel
+                    </Button>
                 </CardHeader>
                 <CardContent>
                     <div 
