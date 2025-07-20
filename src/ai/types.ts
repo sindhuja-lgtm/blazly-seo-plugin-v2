@@ -223,18 +223,18 @@ export const DiscoverSeoKeywordsOutputSchema = z.object({
 export type DiscoverSeoKeywordsOutput = z.infer<typeof DiscoverSeoKeywordsOutputSchema>;
 
 
-// Schemas for: generate-content-strategy.ts
-export const GenerateContentStrategyInputSchema = z.object({
-  keyword: z.string().describe('The primary target keyword for the content strategy.'),
-});
-export type GenerateContentStrategyInput = z.infer<typeof GenerateContentStrategyInputSchema>;
-
+// Schemas for: generate-content-strategy.ts and enhance-content-strategy.ts
 const TopicSchema = z.object({
   title: z.string().describe('The SEO-friendly title for the blog post.'),
   summary: z.string().describe('A brief summary of what the article will cover.'),
   primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
   secondaryKeywords: z.array(z.string()).describe('A list of 2-4 related secondary keywords.'),
 });
+
+export const GenerateContentStrategyInputSchema = z.object({
+  keyword: z.string().describe('The primary target keyword for the content strategy.'),
+});
+export type GenerateContentStrategyInput = z.infer<typeof GenerateContentStrategyInputSchema>;
 
 export const GenerateContentStrategyOutputSchema = z.object({
   pillarTopic: TopicSchema.describe('The central, comprehensive pillar topic for the strategy.'),
@@ -244,3 +244,19 @@ export const GenerateContentStrategyOutputSchema = z.object({
   competition: z.enum(['Low', 'Medium', 'High']).describe('The estimated competition level for the keyword.'),
 });
 export type GenerateContentStrategyOutput = z.infer<typeof GenerateContentStrategyOutputSchema>;
+
+export const EnhanceContentStrategyInputSchema = z.object({
+  currentStrategy: GenerateContentStrategyOutputSchema.describe("The previously generated content strategy that needs enhancement."),
+});
+export type EnhanceContentStrategyInput = z.infer<typeof EnhanceContentStrategyInputSchema>;
+
+export const EnhancedContentStrategyOutputSchema = z.object({
+  originalPillarTopic: TopicSchema.describe("The original pillar topic provided."),
+  originalClusterTopics: z.array(TopicSchema).describe("The original cluster topics provided."),
+  newClusterTopics: z.array(TopicSchema).min(5).describe("A list of NEW, highly-specific, in-depth cluster topics to add to the strategy. This list must be comprehensive."),
+  onPageSeoIdeas: z.array(z.string()).min(3).describe("A list of 3-5 concrete on-page SEO ideas to improve the content's ranking potential (e.g., 'Add a 'Frequently Asked Questions' section to the pillar post', 'Embed a short tutorial video', 'Include expert quotes from industry leaders')."),
+  offPageSeoIdeas: z.array(z.string()).min(3).describe("A list of 3-5 actionable off-page SEO ideas to build authority (e.g., 'Submit the pillar post to relevant industry newsletters', 'Create infographics from the post and share on Pinterest', 'Reach out to 5 blogs that linked to competitor content and pitch your superior article')."),
+  newRankingProbability: z.number().min(90).max(100).describe("The new, higher estimated probability (90-100%) of ranking on the first page of Google after implementing all the enhancements."),
+  newStrategySummary: z.string().describe("A brief justification for the new, higher ranking probability, explaining how the new topics and SEO ideas will drastically improve the chances of success."),
+});
+export type EnhancedContentStrategyOutput = z.infer<typeof EnhancedContentStrategyOutputSchema>;

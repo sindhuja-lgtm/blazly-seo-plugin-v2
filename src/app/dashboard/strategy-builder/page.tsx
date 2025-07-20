@@ -7,18 +7,20 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
-import type { GenerateContentStrategyOutput } from '@/ai/types';
+import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
+import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput } from '@/ai/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Gauge } from '@mui/x-charts/Gauge';
 import { Separator } from '@/components/ui/separator';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const strategySchema = z.object({
   keyword: z.string().min(2, 'Keyword must be at least 2 characters long.'),
@@ -103,6 +105,7 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
 export default function StrategyBuilderPage() {
   const { toast } = useToast();
   const [strategyResult, setStrategyResult] = useState<GenerateContentStrategyOutput | null>(null);
+  const [enhancedStrategyResult, setEnhancedStrategyResult] = useState<EnhancedContentStrategyOutput | null>(null);
 
   const form = useForm<StrategyForm>({
     resolver: zodResolver(strategySchema),
@@ -126,11 +129,31 @@ export default function StrategyBuilderPage() {
       setStrategyResult(null);
     },
   });
+  
+  const enhanceStrategyMutation = useMutation({
+    mutationFn: (currentStrategy: GenerateContentStrategyOutput) => enhanceContentStrategy({ currentStrategy }),
+    onSuccess: (data) => {
+      setEnhancedStrategyResult(data);
+      toast({ title: 'Strategy Enhanced!', description: 'Your strategy has been upgraded to expert-level.' });
+    },
+    onError: (error) => {
+      toast({ title: 'Error enhancing strategy', description: error.message, variant: 'destructive' });
+    }
+  });
 
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
     setStrategyResult(null);
+    setEnhancedStrategyResult(null);
     strategyMutation.mutate(data.keyword);
   };
+
+  const handleEnhanceStrategy = () => {
+    if (strategyResult) {
+      setEnhancedStrategyResult(null);
+      enhanceStrategyMutation.mutate(strategyResult);
+    }
+  };
+
 
   return (
     <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
@@ -164,7 +187,7 @@ export default function StrategyBuilderPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={strategyMutation.isPending} size="lg">
+              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending} size="lg">
                 {strategyMutation.isPending ? (
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 ) : (
@@ -255,9 +278,106 @@ export default function StrategyBuilderPage() {
                     </Accordion>
                 </div>
             </CardContent>
-            <CardFooter>
-                <Button className="w-full cta-button">
+            <CardFooter className="flex-col gap-4">
+                <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending}>
+                     {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
+                     Enhance Strategy
+                </Button>
+                <Button className="w-full" variant="outline">
                     <Target className="mr-2"/> Save Strategy (Coming Soon)
+                </Button>
+            </CardFooter>
+         </Card>
+      )}
+
+      {enhanceStrategyMutation.isPending && (
+         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+          <CardHeader>
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="flex justify-around items-center p-4 border rounded-lg">
+                 <div className="flex flex-col items-center space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-6 w-16" />
+                 </div>
+                 <GaugeDisplay value={null} isLoading={true} isInitial={false} />
+             </div>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Separator/>
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </CardContent>
+        </Card>
+      )}
+
+      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && (
+         <Card className="max-w-4xl mx-auto mt-8 shadow-lg border-primary">
+            <CardHeader>
+                <CardTitle className="text-2xl flex items-center gap-2 text-primary">
+                  <Rocket className="w-8 h-8"/>
+                  Expert-Level Enhanced Strategy
+                </CardTitle>
+                <CardDescription>{enhancedStrategyResult.newStrategySummary}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="flex justify-center items-center p-4 border rounded-lg bg-muted/30">
+                     <GaugeDisplay value={enhancedStrategyResult.newRankingProbability} isLoading={false} isInitial={false} />
+                </div>
+                
+                <div>
+                  <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>New Cluster Topics ({enhancedStrategyResult.newClusterTopics.length})</h3>
+                    <Accordion type="single" collapsible className="w-full">
+                       {enhancedStrategyResult.newClusterTopics.map((topic, index) => (
+                           <AccordionItem value={`item-${index}`} key={index}>
+                                <AccordionTrigger className="font-semibold hover:no-underline">{topic.title}</AccordionTrigger>
+                                <AccordionContent>
+                                    <p className="mb-4 text-muted-foreground">{topic.summary}</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Badge variant="outline">{topic.primaryKeyword}</Badge>
+                                        {topic.secondaryKeywords.map((sk, i) => (
+                                           <Badge variant="secondary" key={i}>{sk}</Badge>
+                                        ))}
+                                    </div>
+                                </AccordionContent>
+                           </AccordionItem>
+                       ))}
+                    </Accordion>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>On-Page SEO Ideas</h3>
+                        <div className="space-y-3">
+                        {enhancedStrategyResult.onPageSeoIdeas.map((idea, index) => (
+                            <Alert key={index}>
+                                <DraftingCompass className="h-4 w-4" />
+                                <AlertTitle>Idea {index + 1}</AlertTitle>
+                                <AlertDescription>{idea}</AlertDescription>
+                            </Alert>
+                        ))}
+                        </div>
+                    </div>
+                     <div>
+                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>Off-Page SEO Ideas</h3>
+                         <div className="space-y-3">
+                        {enhancedStrategyResult.offPageSeoIdeas.map((idea, index) => (
+                            <Alert key={index}>
+                                <DraftingCompass className="h-4 w-4" />
+                                <AlertTitle>Idea {index + 1}</AlertTitle>
+                                <AlertDescription>{idea}</AlertDescription>
+                            </Alert>
+                        ))}
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter>
+                 <Button className="w-full" variant="outline">
+                    <Target className="mr-2"/> Save Enhanced Strategy (Coming Soon)
                 </Button>
             </CardFooter>
          </Card>

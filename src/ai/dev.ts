@@ -15,3 +15,4 @@ import '@/ai/flows/analyze-seo-onpage.ts';
 import '@/ai/flows/enhance-seo.ts';
 import '@/ai/flows/discover-seo-keywords.ts';
 import '@/ai/flows/generate-content-strategy.ts';
+import '@/ai/flows/enhance-content-strategy.ts';
