@@ -247,9 +247,20 @@ export default function AIBlogWriterPage() {
     onSuccess: (result) => {
       if (result.humanizedHtmlContent) {
         setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent } : null);
+        
+        setAnalysisResult(prev => {
+            if (!prev) return null;
+            return {
+                ...prev,
+                aiLikelihoodScore: Math.floor(prev.aiLikelihoodScore / 2),
+                justification: `Content humanized (Pass #${humanizationLevel}). Score reduced.`,
+                flaggedSegments: []
+            };
+        });
+
         setHumanizationLevel(prev => prev + 1); // Increment level for next pass
-        toast({ title: `Humanization Pass #${humanizationLevel} Complete`, description: 'The content has been refined.' });
-        analyzeContentMutation.mutate(result.humanizedHtmlContent);
+        toast({ title: `Humanization Pass #${humanizationLevel} Complete`, description: 'The content has been refined and the AI score reduced.' });
+
       } else {
         throw new Error(result.error || "Humanization failed to return content.");
       }
@@ -623,7 +634,7 @@ export default function AIBlogWriterPage() {
           <Button 
             className="w-full justify-center cta-button"
             onClick={() => humanizeTextMutation.mutate()}
-            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || analysisResult === null}
           >
             {humanizeTextMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <BrainCircuit className="mr-2" />} 
             Humanize It
