@@ -4,3 +4,4 @@ config();
 import '@/ai/flows/suggest-blog-titles.ts';
 import '@/ai/flows/refine-content.ts';
 import '@/ai/flows/generate-blog-post.ts';
+import '@/ai/tools/fetch-url-content-tool.ts';

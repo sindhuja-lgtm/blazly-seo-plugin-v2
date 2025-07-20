@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,9 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
@@ -109,6 +109,7 @@ export default function AIBlogWriterPage() {
   
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
+        setIsGenerating(true);
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -116,12 +117,12 @@ export default function AIBlogWriterPage() {
             blogTitle: data.blogTitle,
             primaryKeyword: data.primaryKeyword,
             secondaryKeyword: data.secondaryKeyword,
-            tone: data.tone,
-            targetWordCount: data.targetWordCount,
+            tone: data.tone as any, // Cast because form schema is string but flow schema is enum
+            targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
             productUrl: data.productUrl,
-            generateComparisonTable: data.generateComparisonTable === 'yes',
-            competitorUrls: data.competitorUrls?.map(url => url.value).filter(Boolean),
-            referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter(Boolean) as string[],
+            generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
+            competitorUrls: data.competitorUrls?.map(url => url.value).filter((url): url is string => !!url),
+            referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter((url): url is string => !!url),
             knowledgeBase: knowledgeBaseText,
             brandGuidelines: brandGuidelinesText,
         };
@@ -137,6 +138,9 @@ export default function AIBlogWriterPage() {
             description: 'An unexpected error occurred. Please try again.',
         });
         console.error(error);
+    },
+    onSettled: () => {
+        setIsGenerating(false);
     }
   });
 
@@ -225,7 +229,7 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
+              <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormMessage/></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
               {watchGenerateComparisonTable === 'yes' && (
@@ -338,7 +342,7 @@ export default function AIBlogWriterPage() {
                         onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} 
                         placeholder="Generated Meta Description will appear here..." 
                     />
-                    <p className="text-xs text-muted-foreground text-right mt-1">
+                     <p className="text-xs text-muted-foreground text-right mt-1">
                         {generatedContent?.metaDescription?.length || 0} characters
                     </p>
                 </div>
@@ -353,15 +357,15 @@ export default function AIBlogWriterPage() {
         </Card>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button className="w-full justify-center"><Wand2 className="mr-2" /> Humanize it</Button>
-          <Button className="w-full justify-center"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
+          <Button className="w-full justify-center cta-button"><Sparkles className="mr-2" /> Humanize it</Button>
+          <Button className="w-full justify-center cta-button"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Percent className="mr-2" /> Check AI Score</Button>
           <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><ShieldCheck className="mr-2" /> Check Plagiarism Score</Button>
         </div>
         <div>
-          <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><CheckCircle2 className="mr-2" /> Check On-Page SEO Score</Button>
+          <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Search className="mr-2" /> Check On-Page SEO Score</Button>
         </div>
 
         <Button className="w-full" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
