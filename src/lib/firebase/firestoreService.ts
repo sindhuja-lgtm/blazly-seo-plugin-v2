@@ -10,14 +10,18 @@ import {
   updateDoc,
   deleteDoc,
   serverTimestamp,
+  orderBy,
 } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import type { Blog } from '@/types/blog';
 import type { SavedKeyword } from '@/types/keyword';
+import { GenerateContentStrategyOutput } from '@/ai/types';
 
 const db = getFirestore(app);
 const blogsCollection = collection(db, 'blogs');
 const savedKeywordsCollection = collection(db, 'saved_keywords');
+const savedStrategiesCollection = collection(db, 'saved_strategies');
+
 
 // Create a new blog post
 export const addBlogPost = async (blogData: Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -31,7 +35,7 @@ export const addBlogPost = async (blogData: Omit<Blog, 'id' | 'createdAt' | 'upd
 
 // Get all blog posts for a user
 export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
-  const q = query(blogsCollection, where('userId', '==', userId));
+  const q = query(blogsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
   const querySnapshot = await getDocs(q);
   const blogs: Blog[] = [];
   querySnapshot.forEach((doc) => {
@@ -87,4 +91,67 @@ export const addSavedKeyword = async (keywordData: Omit<SavedKeyword, 'id' | 'cr
     createdAt: serverTimestamp(),
   });
   return docRef.id;
+};
+
+// Get all saved keywords for a user
+export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> => {
+  const q = query(savedKeywordsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+  const querySnapshot = await getDocs(q);
+  const keywords: SavedKeyword[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    keywords.push({
+      id: doc.id,
+      ...data,
+      createdAt: data.createdAt?.toDate(),
+    } as SavedKeyword);
+  });
+  return keywords;
+};
+
+// Delete a saved keyword
+export const deleteSavedKeyword = async (keywordId: string) => {
+    const docRef = doc(db, 'saved_keywords', keywordId);
+    await deleteDoc(docRef);
+};
+
+// --- Strategy Functions ---
+
+// Define the type for saving a strategy, which is the output of the generation flow plus a userId
+export type SavedStrategy = GenerateContentStrategyOutput & {
+    id?: string;
+    userId: string;
+    createdAt?: Date;
+    keyword: string;
+};
+
+// Create a new saved strategy
+export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 'createdAt'>): Promise<string> => {
+    const docRef = await addDoc(savedStrategiesCollection, {
+        ...strategyData,
+        createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+};
+
+// Get all saved strategies for a user
+export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[]> => {
+    const q = query(savedStrategiesCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    const strategies: SavedStrategy[] = [];
+    querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        strategies.push({
+            id: doc.id,
+            ...data,
+            createdAt: data.createdAt?.toDate(),
+        } as SavedStrategy);
+    });
+    return strategies;
+};
+
+// Delete a saved strategy
+export const deleteSavedStrategy = async (strategyId: string): Promise<void> => {
+    const docRef = doc(db, 'saved_strategies', strategyId);
+    await deleteDoc(docRef);
 };

@@ -260,3 +260,15 @@ export const EnhancedContentStrategyOutputSchema = z.object({
   newStrategySummary: z.string().describe("A brief justification for the new, higher ranking probability, explaining how the new topics and SEO ideas will drastically improve the chances of success."),
 });
 export type EnhancedContentStrategyOutput = z.infer<typeof EnhancedContentStrategyOutputSchema>;
+
+
+// Schemas for: suggest-keyword-ideas.ts
+export const SuggestKeywordIdeasInputSchema = z.object({
+    keyword: z.string().describe('The keyword to generate blog post ideas for.'),
+});
+export type SuggestKeywordIdeasInput = z.infer<typeof SuggestKeywordIdeasInputSchema>;
+
+export const SuggestKeywordIdeasOutputSchema = z.object({
+    ideas: z.array(z.string()).describe('An array of 5-10 suggested blog post titles.'),
+});
+export type SuggestKeywordIdeasOutput = z.infer<typeof SuggestKeywordIdeasOutputSchema>;
