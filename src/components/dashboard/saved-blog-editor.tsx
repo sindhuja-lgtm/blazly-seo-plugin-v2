@@ -4,10 +4,10 @@ import React, { useState, useEffect } from 'react';
 import type { Blog } from '@/types/blog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Loader2, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { RichTextEditor } from './rich-text-editor';
 
 interface SavedBlogPostEditorProps {
   blog: Blog;
@@ -59,12 +59,9 @@ export function SavedBlogPostEditor({ blog, onSave, isSaving }: SavedBlogPostEdi
           <label htmlFor="blog-content" className="block text-sm font-medium text-muted-foreground mb-1">
             Content
           </label>
-          <Textarea
-            id="blog-content"
+          <RichTextEditor
             value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="min-h-[50vh] text-base"
-            placeholder="Write your blog content here..."
+            onChange={setContent}
           />
         </div>
       </CardContent>

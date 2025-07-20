@@ -10,7 +10,6 @@ import { addBlogPost } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2 } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { useRouter } from 'next/navigation';
+import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
+import { Textarea } from '@/components/ui/textarea';
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
@@ -96,39 +97,43 @@ export default function AIBlogWriterPage() {
       toast({ title: 'Error saving blog', description: error.message, variant: 'destructive' });
     }
   });
+  
+  const generateBlogMutation = useMutation({
+    mutationFn: async (data: BlogGeneratorForm) => {
+        const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
+        const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
+
+        const input: GenerateBlogPostInput = {
+            blogTitle: data.blogTitle,
+            primaryKeyword: data.primaryKeyword,
+            secondaryKeyword: data.secondaryKeyword,
+            tone: data.tone,
+            targetWordCount: data.targetWordCount,
+            productUrl: data.productUrl,
+            generateComparisonTable: data.generateComparisonTable === 'yes',
+            referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter(Boolean) as string[],
+            knowledgeBase: knowledgeBaseText,
+            brandGuidelines: brandGuidelinesText,
+        };
+        return generateBlogPost(input);
+    },
+    onSuccess: (result) => {
+        setGeneratedContent(result);
+    },
+    onError: (error) => {
+        toast({
+            variant: 'destructive',
+            title: 'Error generating blog',
+            description: 'An unexpected error occurred. Please try again.',
+        });
+        console.error(error);
+    }
+  });
+
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
-    setIsGenerating(true);
     setGeneratedContent(null);
-    try {
-      const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
-      const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
-
-      const input: GenerateBlogPostInput = {
-        blogTitle: data.blogTitle,
-        primaryKeyword: data.primaryKeyword,
-        secondaryKeyword: data.secondaryKeyword,
-        tone: data.tone,
-        targetWordCount: data.targetWordCount,
-        productUrl: data.productUrl,
-        generateComparisonTable: data.generateComparisonTable === 'yes',
-        referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter(Boolean) as string[],
-        knowledgeBase: knowledgeBaseText,
-        brandGuidelines: brandGuidelinesText,
-      };
-      
-      const result = await generateBlogPost(input);
-      setGeneratedContent(result);
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Error generating blog',
-        description: 'An unexpected error occurred. Please try again.',
-      });
-      console.error(error);
-    } finally {
-      setIsGenerating(false);
-    }
+    generateBlogMutation.mutate(data);
   };
   
   const handleSaveContent = () => {
@@ -144,6 +149,10 @@ export default function AIBlogWriterPage() {
         tone: form.getValues('tone'),
         // Other fields like aiScore can be added here
     });
+  };
+
+  const handleContentChange = (newContent: string) => {
+    setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
   };
 
   const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
@@ -212,24 +221,24 @@ export default function AIBlogWriterPage() {
               <div>
                 <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
                 <div className="space-y-4 mt-2">
-                  <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
-                    <FormItem>
-                      <FormLabel>Reference URL 1</FormLabel>
-                      <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
-                    <FormItem>
-                      <FormLabel>Reference URL 2</FormLabel>
-                      <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Reference URL 3</FormLabel>
-                      <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
-                    </FormItem>
-                  )} />
+                    <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
+                        <FormItem>
+                        <FormLabel>Reference URL 1</FormLabel>
+                        <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
+                        <FormItem>
+                        <FormLabel>Reference URL 2</FormLabel>
+                        <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Reference URL 3</FormLabel>
+                        <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
+                        </FormItem>
+                    )} />
                 </div>
               </div>
 
@@ -251,8 +260,8 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={isGenerating}>
-                {isGenerating ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
+              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending}>
+                {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
                 Generate Blog
               </Button>
             </CardFooter>
@@ -270,22 +279,28 @@ export default function AIBlogWriterPage() {
             <CardContent className="space-y-4">
                 <div>
                     <Label>Meta Title</Label>
-                    <Textarea value={generatedContent?.metaTitle || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, metaTitle: e.target.value} : null)} placeholder="Generated Meta Title will appear here..." className="min-h-[40px]"/>
+                    <Textarea 
+                        value={generatedContent?.metaTitle || ''} 
+                        onChange={(e) => setGeneratedContent(c => c ? {...c, metaTitle: e.target.value} : null)} 
+                        placeholder="Generated Meta Title will appear here..." 
+                        className="min-h-[40px]"
+                    />
                 </div>
                 <div>
                     <Label>Meta Description</Label>
-                    <Textarea value={generatedContent?.metaDescription || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} placeholder="Generated Meta Description will appear here..." />
+                    <Textarea 
+                        value={generatedContent?.metaDescription || ''} 
+                        onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} 
+                        placeholder="Generated Meta Description will appear here..." 
+                    />
                 </div>
-                <div className="flex items-center justify-end">
-                  <Button variant="outline" size="sm" onClick={() => form.handleSubmit(handleGenerateBlog)()} disabled={isGenerating}>
-                    <RefreshCw className={`mr-2 h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`}/>
-                    Regenerate
-                  </Button>
-                </div>
-                <div>
-                    <Label>Your generated blog post will appear here...</Label>
-                    <Textarea value={generatedContent?.blogPost || ''} onChange={(e) => setGeneratedContent(c => c ? {...c, blogPost: e.target.value} : null)} className="min-h-[300px] whitespace-pre-wrap" placeholder="Your generated blog post will appear here..." />
-                </div>
+                
+                <RichTextEditor
+                    value={generatedContent?.blogPost || ''}
+                    onChange={handleContentChange}
+                    onRegenerate={() => form.handleSubmit(handleGenerateBlog)()}
+                    isGenerating={generateBlogMutation.isPending}
+                />
             </CardContent>
         </Card>
         
