@@ -14,10 +14,6 @@ export default {
       code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
     },
     extend: {
-      backgroundImage: {
-        'gradient-electric-sapphire': 'linear-gradient(135deg, #7F56D9 0%, #3ABEF9 100%)',
-        'gradient-electric-sapphire-dark': 'linear-gradient(135deg, #6937c8 0%, #3ABEF9 100%)',
-      },
       colors: {
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
