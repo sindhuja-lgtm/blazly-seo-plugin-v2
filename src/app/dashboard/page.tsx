@@ -197,14 +197,27 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
-              <div>
-                <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
-                <div className="space-y-2 mt-1">
-                  <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 1" {...field} /></FormControl> )} />
-                  <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 2" {...field} /></FormControl> )} />
-                  <FormField control={form.control} name="referenceUrl3" render={({ field }) => ( <FormControl><Input placeholder="Reference URL 3" {...field} /></FormControl> )} />
-                </div>
-              </div>
+              
+              <FormItem>
+                <FormLabel className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></FormLabel>
+              </FormItem>
+
+              <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
+                <FormItem className="!mt-2">
+                  <FormControl><Input placeholder="Reference URL 1" {...field} /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
+                <FormItem className="!mt-2">
+                  <FormControl><Input placeholder="Reference URL 2" {...field} /></FormControl>
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
+                <FormItem className="!mt-2">
+                  <FormControl><Input placeholder="Reference URL 3" {...field} /></FormControl>
+                </FormItem>
+              )} />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FileUploadInput name="knowledgeBase" label="Knowledge Base" description="Upload a .txt file with instructions, keywords, or content guidelines." />
                 <FileUploadInput name="brandGuidelines" label="Brand Guidelines" description="Upload a .txt file with brand voice, Do's & Don'ts for your brand." />
