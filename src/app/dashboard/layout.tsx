@@ -90,8 +90,8 @@ export default function DashboardLayout({
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarMenu className="space-y-2">
-            <SidebarMenuItem>
+          <SidebarMenu>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname === '/dashboard'}
@@ -104,7 +104,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/blogs')}
@@ -117,7 +117,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/discover-keywords')}
@@ -130,7 +130,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/saved-keywords')}
@@ -143,7 +143,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/strategy-builder')}
@@ -156,7 +156,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-             <SidebarMenuItem>
+             <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/saved-strategies')}
