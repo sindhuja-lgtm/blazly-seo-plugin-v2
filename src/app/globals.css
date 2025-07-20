@@ -41,30 +41,30 @@
   }
 
   .dark {
-    --background: 225 39% 4%;      /* #0A0A1A Base for components */
-    --foreground: 220 13% 96%;    /* #F5F7FA Primary Text */
-    --card: 220 14% 10%;          /* #1A202C Card BG */
-    --card-foreground: 220 13% 96%; /* #F5F7FA */
-    --popover: 225 39% 4%;        /* #0A0A1A */
-    --popover-foreground: 220 13% 96%; /* #F5F7FA */
-    --primary: 258 64% 59%; /* #7F56D9 (Kept from light for consistency in some elements) */
+    --background: 225 39% 4%;
+    --foreground: 220 13% 96%;
+    --card: 220 14% 10%;
+    --card-foreground: 220 13% 96%;
+    --popover: 225 39% 4%;
+    --popover-foreground: 220 13% 96%;
+    --primary: 258 64% 59%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 258 55% 52%; /* #6937c8 */
-    --secondary: 220 14% 15%;     /* #2D3748 Input BG */
+    --primary-hover: 258 55% 52%;
+    --secondary: 220 14% 15%;
     --secondary-foreground: 220 13% 96%;
     --muted: 220 14% 15%;
-    --muted-foreground: 215 15% 57%; /* #7C8BA1 Muted Text */
-    --accent: 213 89% 61%;        /* #3ABEF9 Sky Blue Accent */
+    --muted-foreground: 215 15% 57%;
+    --accent: 213 89% 61%;
     --accent-foreground: 225 39% 4%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 217 19% 27%;        /* #3A4556 Borders */
+    --border: 217 19% 27%;
     --input: 217 19% 27%;
     --ring: 213 89% 61%;
-    --chart-1: 161 68% 51%;       /* #2ED6A3 (Mint Radiance Dark) */
+    --chart-1: 161 68% 51%;
     --chart-2: 0 0% 50%;
     --chart-3: 0 0% 30%;
-    --chart-4: 28 88% 47%;        /* #E89C0E (Solar Pulse Dark) */
+    --chart-4: 28 88% 47%;
     --chart-5: 0 0% 40%;
     --sidebar-background: 0 0% 9%;
     --sidebar-foreground: 0 0% 98%;
@@ -74,7 +74,7 @@
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 14.9%;
     --sidebar-ring: 0 0% 9%;
-    --radius: 0.5rem; /* 8px */
+    --radius: 0.5rem;
   }
 }
 
