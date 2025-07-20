@@ -15,9 +15,9 @@ export default {
         'gradient-electric-sapphire-dark': 'linear-gradient(135deg, #6937c8 0%, #3ABEF9 100%)',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        headline: ['"Space Grotesk"', 'sans-serif'],
-        code: ['monospace'],
+        sans: ['Nunito', 'sans-serif'],
+        headline: ['Nunito', 'sans-serif'],
+        code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
