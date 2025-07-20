@@ -745,77 +745,79 @@ export default function AIBlogWriterPage() {
             )}
           </Card>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-               <CardHeader className="items-center">
-                  <GaugeDisplay
-                      title="Plagiarism Score"
-                      value={plagiarismResult?.plagiarismScore ?? null}
-                      isLoading={plagiarismCheckMutation.isPending}
-                      isInitial={plagiarismResult === null}
-                      isReversed={true}
-                  />
-               </CardHeader>
-               {plagiarismResult && (
-                 <CardContent>
-                   <p className="text-sm text-center text-muted-foreground mb-4">{plagiarismResult.justification}</p>
+          <Card>
+            <CardHeader className="items-center flex-row justify-around w-full">
+              <GaugeDisplay
+                title="Plagiarism Score"
+                value={plagiarismResult?.plagiarismScore ?? null}
+                isLoading={plagiarismCheckMutation.isPending}
+                isInitial={plagiarismResult === null}
+                isReversed={true}
+              />
+            </CardHeader>
+            {plagiarismResult && (
+              <CardContent>
+                <p className="text-sm text-center text-muted-foreground mb-4">{plagiarismResult.justification}</p>
+                {plagiarismResult.plagiarizedSegments && plagiarismResult.plagiarizedSegments.length > 0 ? (
+                  <>
+                    <h4 className="font-semibold mb-2 text-center">Plagiarized Segments</h4>
                     <ScrollArea className="h-48 border rounded-md p-4">
-                        {plagiarismResult.plagiarizedSegments && plagiarismResult.plagiarizedSegments.length > 0 ? (
-                            <div className="space-y-4">
-                                {plagiarismResult.plagiarizedSegments.map((item, index) => (
-                                    <Alert key={index} variant="destructive">
-                                        <ShieldAlert className="h-4 w-4" />
-                                        <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
-                                        <AlertDescription>{item.sourceSuggestion}</AlertDescription>
-                                    </Alert>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="text-center text-muted-foreground py-8">
-                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
-                                <p className="mt-4">No plagiarized segments found.</p>
-                            </div>
-                        )}
+                      <div className="space-y-4">
+                        {plagiarismResult.plagiarizedSegments.map((item, index) => (
+                          <Alert key={index} variant="destructive">
+                            <ShieldAlert className="h-4 w-4" />
+                            <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                            <AlertDescription>{item.sourceSuggestion}</AlertDescription>
+                          </Alert>
+                        ))}
+                      </div>
                     </ScrollArea>
-                 </CardContent>
-               )}
-            </Card>
-            <Card>
-              <CardHeader className="items-center">
-                 <GaugeDisplay
-                    title="On-Page SEO Score"
-                    value={seoResult?.seoScore ?? null}
-                    isLoading={seoCheckMutation.isPending}
-                    isInitial={seoResult === null}
-                    valueMax={100}
-                    textSuffix=""
-                  />
-              </CardHeader>
-              {seoResult && (
-                  <CardContent>
-                     <p className="text-sm text-center text-muted-foreground mb-4">{seoResult.scoreJustification}</p>
-                     <div className="grid grid-cols-1 gap-6">
-                        <div>
-                            <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
-                            <ScrollArea className="h-32 pr-4">
-                                <ul className="list-disc pl-5 space-y-1 text-sm">
-                                    {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
-                                </ul>
-                            </ScrollArea>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
-                             <ScrollArea className="h-32 pr-4">
-                                <ul className="list-disc pl-5 space-y-1 text-sm">
-                                    {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
-                                </ul>
-                            </ScrollArea>
-                        </div>
-                    </div>
-                  </CardContent>
-              )}
-            </Card>
-          </div>
+                  </>
+                ) : (
+                  <div className="text-center text-muted-foreground py-8 border rounded-md">
+                    <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+                    <p className="mt-4">No plagiarized segments found.</p>
+                  </div>
+                )}
+              </CardContent>
+            )}
+          </Card>
+          <Card>
+            <CardHeader className="items-center">
+              <GaugeDisplay
+                title="On-Page SEO Score"
+                value={seoResult?.seoScore ?? null}
+                isLoading={seoCheckMutation.isPending}
+                isInitial={seoResult === null}
+                valueMax={100}
+                textSuffix=""
+              />
+            </CardHeader>
+            {seoResult && (
+              <CardContent>
+                <p className="text-sm text-center text-muted-foreground mb-4">{seoResult.scoreJustification}</p>
+                <div className="grid grid-cols-1 gap-6">
+                  <div>
+                    <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
+                    <ScrollArea className="h-32 pr-4">
+                      <ul className="list-disc pl-5 space-y-1 text-sm">
+                        {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
+                      </ul>
+                    </ScrollArea>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
+                    <ScrollArea className="h-32 pr-4">
+                      <ul className="list-disc pl-5 space-y-1 text-sm">
+                        {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
+                      </ul>
+                    </ScrollArea>
+                  </div>
+                </div>
+              </CardContent>
+            )}
+          </Card>
+          
           {seoResult && (
             <div className="pt-2">
                  <Button 
