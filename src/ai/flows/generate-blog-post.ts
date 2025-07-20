@@ -44,8 +44,19 @@ const blogGenerationPrompt = ai.definePrompt({
   prompt: `You are an expert content strategist and blog writer. Your goal is to write a single, high-quality, SEO-optimized, and exceptionally human-sounding blog post.
 Your response must be a JSON object matching the defined output schema. This includes generating the main HTML blog post, an SEO-friendly meta title, and a compelling meta description. If requested, you will ALSO generate a product comparison table.
 
+## Meta Tag Generation Rules (Apply these rules ONLY for 'metaTitle' and 'metaDescription' fields):
+- **Meta Title**: Create a concise, SEO-friendly meta title (around 50-60 characters). It should be optimized for search engines and naturally include the primary keyword. This must be plain text.
+- **Meta Description**: Create a compelling meta description (around 150-160 characters) that summarizes the blog post.
+  - **CRITICAL**: The meta description must be PLAIN TEXT ONLY. Do not include any HTML tags.
+  {{#if primaryKeyword}}- **CRITICAL**: The primary keyword "{{primaryKeyword}}" MUST appear exactly twice in the meta description.{{/if}}
+  - **CRITICAL**: Do NOT include the Brand Name in the meta description.
+  - It should encourage clicks from search results.
+- **NOTE**: The "Words to Avoid" rules listed later do NOT apply to the meta title and meta description. Focus purely on SEO and click-through rate for these fields.
+
+## Blog Post Content Generation Rules (Apply these rules ONLY for the 'blogPost' and 'comparisonTableHtml' fields):
+
 ### EXEMPLARY HUMAN-WRITTEN ARTICLE (Analyze for Style)
-First, analyze the style, tone, sentence structure, and use of personal anecdotes in the following high-quality, human-written blog post. Emulate this style in your final output.
+First, analyze the style, tone, sentence structure, and use of personal anecdotes in the following high-quality, human-written blog post. Emulate this style in your final output for the blog post content.
 <humanExample>
 {{{humanWrittenExample}}}
 </humanExample>
@@ -73,14 +84,6 @@ Brand/Product Details (from HTML of {{{productUrl}}} - analyze for features, ben
 **CRITICAL INSTRUCTION ON PERSPECTIVE:**
 You will write this blog from a general expert's perspective, using "we" to represent a team of experts.
 {{/if}}
-
-## Meta Tag Guidelines:
-- **Meta Title**: A concise and SEO-friendly meta title for the blog post (around 50-60 characters), optimized for search engines and including the primary keyword if natural. This must be plain text.
-- **Meta Description**: A compelling meta description (around 150-160 characters) that summarizes the blog post.
-  - **CRITICAL**: The meta description must be PLAIN TEXT ONLY. Do not include any HTML tags.
-  {{#if primaryKeyword}}- **CRITICAL**: The primary keyword "{{primaryKeyword}}" MUST appear exactly twice in the meta description.{{/if}}
-  - **CRITICAL**: Do NOT include the Brand Name in the meta description.
-  - It should encourage clicks from search results.
 
 ## Task Execution Plan:
 
@@ -143,8 +146,8 @@ You must follow these SEO and Content Quality rules meticulously.
 {{/if}}
 8.  **Output**: The final, complete HTML for the blog post will be placed in the \`blogPost\` field of the JSON output.
 
-## CRITICAL: Words, Phrases & Patterns to AVOID
-This is the most important rule. These are highly associated with AI-written text.
+## CRITICAL: Words, Phrases & Patterns to AVOID (for 'blogPost' content ONLY)
+This is the most important rule for the blog content. These are highly associated with AI-written text.
 -   **Forbidden AI Phrases**: "play a significant role in shaping", "showcasing", "remarked", "aligns", "aims to explore", "today’s fast-paced world", "notable works include", "surpassing", "tragically", "impacting", "objective study aimed", "research needed to understand", "despite facing", "today’s digital age", "expressed excitement", "provide a valuable insight", "left an indelible mark", "an unwavering commitment", "open a new avenue", "a stark reminder".
 -   **Forbidden Jargon**: leverage, synergize, robust, holistic, streamline, seamless, dynamic, delve into, explore, unleash, harness, propel, elevate, cultivate, revolutionize, game-changing, cutting-edge, breakthrough, "seamless collaboration", "one single source of truth".
 -   **Forbidden Clichés**: meticulous, navigating, complexities, realm, understanding, dive/delving, embark, journey, "when it comes to", "unlock/unveil the secrets", tapestry, bustling, testament.
