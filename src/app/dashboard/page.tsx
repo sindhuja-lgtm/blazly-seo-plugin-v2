@@ -681,7 +681,7 @@ export default function AIBlogWriterPage() {
             Save Content
         </Button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex flex-col space-y-4">
             <GaugeDisplay
                 title="AI Content Score"
                 value={analysisResult?.aiLikelihoodScore ?? null}
