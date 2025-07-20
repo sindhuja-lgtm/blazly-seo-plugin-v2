@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -36,7 +36,7 @@ import type {
     AdvancedHumanizeTextOutput,
     EnhanceSeoOutput
 } from '@/ai/types';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -93,6 +93,7 @@ export default function AIBlogWriterPage() {
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
@@ -118,6 +119,19 @@ export default function AIBlogWriterPage() {
       brandGuidelines: null,
     },
   });
+
+  useEffect(() => {
+    const title = searchParams.get('title');
+    const primaryKeyword = searchParams.get('primaryKeyword');
+    
+    if (title) {
+      form.setValue('blogTitle', title);
+    }
+    if (primaryKeyword) {
+      form.setValue('primaryKeyword', primaryKeyword);
+    }
+  }, [searchParams, form]);
+
 
   const { fields: competitorFields, append: appendCompetitor, remove: removeCompetitor } = useFieldArray({
     control: form.control,
@@ -578,7 +592,7 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="blogTitle" render={({ field }) => ( <FormItem><FormLabel>Blog Title</FormLabel><FormControl><Input placeholder="e.g., The Future of AI Writing" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
-              <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem><SelectItem value="Technical">Technical</SelectItem><SelectItem value="Storytelling">Storytelling</SelectItem><SelectItem value="Academic">Academic</SelectItem><SelectItem value="Empathetic">Empathetic</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem><SelectItem value="Technical">Technical</SelectItem><SelectItem value="Storytelling">Storytelling</SelectItem><SelectItem value="Academic">Academic</SelectItem><SelectItem value="Empathetic">Empathetic</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormMessage/></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />

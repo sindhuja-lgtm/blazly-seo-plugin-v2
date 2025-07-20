@@ -8,7 +8,7 @@ import { getSavedStrategies, deleteSavedStrategy, type SavedStrategy } from '@/l
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Trash2, FolderGit2, PlusCircle, Anchor, Star, Target, CalendarDays } from 'lucide-react';
+import { Loader2, Trash2, FolderGit2, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   AlertDialog,
@@ -21,9 +21,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogClose,
+} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -38,6 +47,8 @@ export default function SavedStrategiesPage() {
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [selectedStrategy, setSelectedStrategy] = useState<SavedStrategy | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const { data: savedStrategies, isLoading, error } = useQuery<SavedStrategy[], Error>({
     queryKey: ['savedStrategies', currentUser?.uid],
@@ -62,6 +73,12 @@ export default function SavedStrategiesPage() {
   const handleDeleteStrategy = (strategyId: string) => {
     deleteMutation.mutate(strategyId);
   };
+  
+  const handleViewStrategy = (strategy: SavedStrategy) => {
+    setSelectedStrategy(strategy);
+    setIsDialogOpen(true);
+  };
+
 
   const renderSkeleton = () => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -141,7 +158,7 @@ export default function SavedStrategiesPage() {
               <CardContent className="flex-grow space-y-3">
                 <div className="p-3 border rounded-md bg-muted/20">
                     <h4 className="font-semibold text-sm flex items-center gap-2 mb-1"><Anchor className="h-4 w-4"/>Pillar Topic</h4>
-                    <p className="text-sm text-muted-foreground">{strategy.pillarTopic.title}</p>
+                    <p className="text-sm text-muted-foreground truncate">{strategy.pillarTopic.title}</p>
                 </div>
                 <div className="p-3 border rounded-md bg-muted/20">
                     <h4 className="font-semibold text-sm flex items-center gap-2 mb-1"><Star className="h-4 w-4"/>Cluster Topics</h4>
@@ -152,7 +169,11 @@ export default function SavedStrategiesPage() {
                     <p className="text-sm text-muted-foreground">{strategy.rankingProbability}%</p>
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-end">
+              <CardFooter className="flex justify-between items-center">
+                <Button variant="outline" size="sm" onClick={() => handleViewStrategy(strategy)}>
+                    <Eye className="mr-2 h-4 w-4"/>
+                    View Strategy
+                </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="destructive" size="sm" disabled={deleteMutation.isPending && deleteMutation.variables === strategy.id}>
@@ -192,6 +213,69 @@ export default function SavedStrategiesPage() {
           </Button>
         </div>
       )}
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent className="max-w-3xl">
+              <DialogHeader>
+                  <DialogTitle className="text-2xl flex items-center gap-2">
+                    <Workflow className="w-6 h-6 text-primary"/>
+                    Strategy for: {selectedStrategy?.keyword}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Here is the full content plan. Click "Write Now" to start generating a blog post.
+                  </DialogDescription>
+              </DialogHeader>
+              {selectedStrategy && (
+                  <ScrollArea className="max-h-[70vh] pr-4">
+                      <div className="space-y-6 py-4">
+                          {/* Pillar Topic */}
+                          <div>
+                              <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><Anchor className="w-5 h-5 text-primary"/>Pillar Topic</h3>
+                              <Card>
+                                  <CardHeader>
+                                      <CardTitle>{selectedStrategy.pillarTopic.title}</CardTitle>
+                                      <CardDescription>{selectedStrategy.pillarTopic.summary}</CardDescription>
+                                  </CardHeader>
+                                  <CardFooter>
+                                     <Button asChild size="sm">
+                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}`}>
+                                            <PenTool className="mr-2 h-4 w-4"/> Write Now
+                                        </Link>
+                                    </Button>
+                                  </CardFooter>
+                              </Card>
+                          </div>
+                          {/* Cluster Topics */}
+                          <div>
+                              <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><Star className="w-5 h-5 text-primary"/>Cluster Topics ({selectedStrategy.clusterTopics.length})</h3>
+                              <div className="space-y-4">
+                                  {selectedStrategy.clusterTopics.map((topic, index) => (
+                                      <Card key={index}>
+                                          <CardHeader>
+                                              <CardTitle>{topic.title}</CardTitle>
+                                              <CardDescription>{topic.summary}</CardDescription>
+                                          </CardHeader>
+                                           <CardFooter>
+                                               <Button asChild size="sm">
+                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}`}>
+                                                      <PenTool className="mr-2 h-4 w-4"/> Write Now
+                                                  </Link>
+                                              </Button>
+                                          </CardFooter>
+                                      </Card>
+                                  ))}
+                              </div>
+                          </div>
+                      </div>
+                  </ScrollArea>
+              )}
+               <DialogClose asChild>
+                  <Button type="button" variant="secondary" className="mt-4">
+                    Close
+                  </Button>
+                </DialogClose>
+          </DialogContent>
+      </Dialog>
     </div>
   );
 }
