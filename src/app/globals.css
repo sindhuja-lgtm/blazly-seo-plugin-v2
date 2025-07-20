@@ -130,13 +130,8 @@
     @apply mb-1; /* Inherits font-body font-normal */
   }
 
-  /* New Sidebar background */
-  .dark {
-    --sidebar-background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(203, 94%, 60%, 0.2) 100%);
-  }
-
-  [data-sidebar="sidebar"] {
-    background-image: var(--sidebar-background-image);
+  .dark [data-sidebar="sidebar"] {
+    background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(203, 94%, 60%, 0.2) 100%);
     background-color: hsl(var(--sidebar-background));
     background-blend-mode: overlay;
   }
