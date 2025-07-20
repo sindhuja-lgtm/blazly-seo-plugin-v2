@@ -146,7 +146,7 @@ export default function AIBlogWriterPage() {
     });
   };
 
-  const FileUploadInput = ({ name, label, description }: { name: keyof BlogGeneratorForm, label: string, description: string }) => {
+  const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
     const { control, watch } = form;
     const file = watch(name) as File | null;
 
@@ -155,33 +155,35 @@ export default function AIBlogWriterPage() {
         control={control}
         name={name}
         render={({ field: { onChange, onBlur, value, ref } }) => (
-          <FormItem>
-            <FormLabel>{label}</FormLabel>
-            <FormControl>
-              <div className="relative">
-                <label
-                  htmlFor={name}
-                  className="relative flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/80"
-                >
-                  <div className="flex flex-col items-center justify-center pt-5 pb-6 text-center">
-                    <UploadCloud className="w-6 h-6 mb-2 text-muted-foreground" />
-                    {!file ? (
-                      <p className="mb-1 text-xs text-muted-foreground">{description}</p>
-                    ) : (
-                      <p className="font-semibold text-xs text-foreground truncate max-w-full px-2">{file.name}</p>
-                    )}
-                  </div>
-                  <input
-                    id={name}
-                    type="file"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-                    onBlur={onBlur}
-                    ref={ref}
-                  />
-                </label>
-              </div>
-            </FormControl>
+          <FormItem className="bg-card border border-border rounded-lg p-4 flex flex-col">
+            <div className="flex items-center gap-2">
+              {icon}
+              <FormLabel className="text-base font-semibold">{label}</FormLabel>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1 mb-4">{description}</p>
+            <div className="relative flex-grow flex flex-col">
+              <label
+                htmlFor={name}
+                className="relative flex flex-col items-center justify-center w-full h-20 border-2 border-dashed rounded-lg cursor-pointer bg-background hover:bg-muted/80"
+              >
+                <div className="flex flex-col items-center justify-center text-center">
+                  <UploadCloud className="w-6 h-6 mb-1 text-muted-foreground" />
+                    <p className="text-xs text-muted-foreground">
+                      {file ? <span className="text-foreground font-semibold">{file.name}</span> : "No file chosen"}
+                    </p>
+                </div>
+                <input
+                  id={name}
+                  type="file"
+                  accept=".txt"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
+                  onBlur={onBlur}
+                  ref={ref}
+                />
+              </label>
+            </div>
+             <p className="text-xs text-muted-foreground mt-2">{subDescription}</p>
           </FormItem>
         )}
       />
@@ -207,29 +209,45 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
-              <FormItem>
-                <FormLabel className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></FormLabel>
-              </FormItem>
+              <div>
+                <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
+                <div className="space-y-4 mt-2">
+                  <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
+                    <FormItem>
+                      <FormLabel>Reference URL 1</FormLabel>
+                      <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
+                    <FormItem>
+                      <FormLabel>Reference URL 2</FormLabel>
+                      <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reference URL 3</FormLabel>
+                      <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
+                    </FormItem>
+                  )} />
+                </div>
+              </div>
 
-              <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
-                <FormItem className="!mt-2">
-                  <FormControl><Input placeholder="Reference URL 1" {...field} /></FormControl>
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
-                <FormItem className="!mt-2">
-                  <FormControl><Input placeholder="Reference URL 2" {...field} /></FormControl>
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
-                <FormItem className="!mt-2">
-                  <FormControl><Input placeholder="Reference URL 3" {...field} /></FormControl>
-                </FormItem>
-              )} />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FileUploadInput name="knowledgeBase" label="Knowledge Base" description="Upload a .txt file with instructions, keywords, or content guidelines." />
-                <FileUploadInput name="brandGuidelines" label="Brand Guidelines" description="Upload a .txt file with brand voice, Do's & Don'ts for your brand." />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+                <FileUploadInput 
+                  name="knowledgeBase" 
+                  label="Knowledge Base" 
+                  icon={<CheckCircle2 className="w-4 h-4 text-primary" />}
+                  description="Upload a .txt file with specific SEO instructions or content guidelines."
+                  subDescription="Max 5MB. For SEO instructions, keywords, or content guidelines."
+                />
+                <FileUploadInput 
+                  name="brandGuidelines" 
+                  label="Brand Guidelines" 
+                  icon={<Pen className="w-4 h-4 text-primary" />}
+                  description="Upload a .txt file with compliance rules, do's & don'ts for your brand."
+                  subDescription="Max 5MB. For compliance, brand voice, or other specific requirements."
+                />
               </div>
             </CardContent>
             <CardFooter>
