@@ -464,7 +464,7 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
+              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
                 {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
                 Generate Blog
               </Button>
@@ -602,7 +602,7 @@ export default function AIBlogWriterPage() {
             Humanize it
           </Button>
           <Button 
-            className="w-full justify-center"
+            className="w-full justify-center cta-button"
             onClick={() => rewritePlagiarismFreeMutation.mutate()}
             disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
             >
@@ -643,7 +643,7 @@ export default function AIBlogWriterPage() {
           </Button>
         </div>
 
-        <Button className="w-full" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
+        <Button className="w-full cta-button" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
             {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
             Save Content
         </Button>
