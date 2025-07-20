@@ -32,6 +32,8 @@ import type {
     AnalyzeOnPageSEOOutput,
     AdvancedHumanizeTextInput,
     EnhanceSeoInput,
+    AdvancedHumanizeTextOutput,
+    EnhanceSeoOutput
 } from '@/ai/types';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
@@ -310,25 +312,54 @@ export default function AIBlogWriterPage() {
         throw new Error("Cannot enhance SEO without content and an initial SEO analysis.");
       }
       const formValues = form.getValues();
-      const input: EnhanceSeoInput = {
+      const enhanceSeoInput: EnhanceSeoInput = {
         htmlContent: generatedContent.blogPost,
         metaTitle: generatedContent.metaTitle,
         metaDescription: generatedContent.metaDescription,
         primaryKeyword: formValues.primaryKeyword || '',
         seoAnalysis: seoResult,
       };
-      return enhanceSeo(input);
+
+      // Step 1: Enhance SEO
+      const seoResultEnhanced = await enhanceSeo(enhanceSeoInput);
+
+      if (!seoResultEnhanced.enhancedHtmlContent) {
+          throw new Error("SEO enhancement failed to return content.");
+      }
+      
+      // Step 2: Humanize the SEO-enhanced content
+      const humanizeInput: AdvancedHumanizeTextInput = {
+        htmlContent: seoResultEnhanced.enhancedHtmlContent,
+        blogTitle: formValues.blogTitle,
+        primaryKeyword: formValues.primaryKeyword,
+        secondaryKeyword: formValues.secondaryKeyword,
+        tone: formValues.tone as any,
+        targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
+        aiAnalysisFeedback: undefined, // Start fresh analysis
+        humanizationLevel: 1, // It's a new humanization pass on new content
+      };
+
+      const humanizationResult = await advancedHumanizeText(humanizeInput);
+
+      if (humanizationResult.error || !humanizationResult.humanizedHtmlContent) {
+        throw new Error(humanizationResult.error || "Humanization after SEO enhancement failed.");
+      }
+      
+      // Return both results to use in onSuccess
+      return { seoResultEnhanced, humanizationResult };
     },
-    onSuccess: (result) => {
+    onSuccess: ({ seoResultEnhanced, humanizationResult }) => {
         setGeneratedContent(prev => prev ? { 
             ...prev,
-            blogPost: result.enhancedHtmlContent,
-            metaTitle: result.enhancedMetaTitle,
-            metaDescription: result.enhancedMetaDescription,
+            blogPost: humanizationResult.humanizedHtmlContent,
+            metaTitle: seoResultEnhanced.enhancedMetaTitle,
+            metaDescription: seoResultEnhanced.enhancedMetaDescription,
         } : null);
-        toast({ title: 'SEO Enhancement Complete!', description: 'Content has been optimized.' });
-        // Automatically re-check SEO score
-        seoCheckMutation.mutate(result.enhancedHtmlContent);
+        toast({ title: 'SEO & Humanization Complete!', description: 'Content has been optimized and humanized.' });
+        
+        // Automatically re-check SEO and AI scores
+        seoCheckMutation.mutate(humanizationResult.humanizedHtmlContent);
+        analyzeContentMutation.mutate(humanizationResult.humanizedHtmlContent);
     },
     onError: (error: any) => {
       toast({ title: 'Error Enhancing SEO', description: error.message, variant: 'destructive' });
