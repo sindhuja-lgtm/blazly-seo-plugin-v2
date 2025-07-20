@@ -95,7 +95,7 @@ export const addSavedKeyword = async (keywordData: Omit<SavedKeyword, 'id' | 'cr
 
 // Get all saved keywords for a user
 export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> => {
-  const q = query(savedKeywordsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+  const q = query(savedKeywordsCollection, where('userId', '==', userId));
   const querySnapshot = await getDocs(q);
   const keywords: SavedKeyword[] = [];
   querySnapshot.forEach((doc) => {
@@ -103,14 +103,17 @@ export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> 
     keywords.push({
       id: doc.id,
       userId: data.userId,
-      keyword: data.keyword, // This line was missing
+      keyword: data.keyword,
       avgMonthlySearches: data.avgMonthlySearches,
       competition: data.competition,
       createdAt: data.createdAt?.toDate(),
     } as SavedKeyword);
   });
-  return keywords;
+
+  // Sort by createdAt date in descending order on the client-side
+  return keywords.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 };
+
 
 // Delete a saved keyword
 export const deleteSavedKeyword = async (keywordId: string) => {
@@ -139,7 +142,7 @@ export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 
 
 // Get all saved strategies for a user
 export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[]> => {
-    const q = query(savedStrategiesCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    const q = query(savedStrategiesCollection, where('userId', '==', userId));
     const querySnapshot = await getDocs(q);
     const strategies: SavedStrategy[] = [];
     querySnapshot.forEach((doc) => {
@@ -150,7 +153,9 @@ export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[
             createdAt: data.createdAt?.toDate(),
         } as SavedStrategy);
     });
-    return strategies;
+    
+    // Sort on the client side
+    return strategies.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
 // Delete a saved strategy
