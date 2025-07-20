@@ -28,7 +28,7 @@ const AdvancedHumanizeTextInputSchema = z.object({
   secondaryKeyword: z.string().optional().describe('The secondary keyword for SEO, to maintain if possible.'),
   tone: z
     .enum([
-      'Informative',
+      'Informational',
       'Casual',
       'Formal',
       'Humorous',

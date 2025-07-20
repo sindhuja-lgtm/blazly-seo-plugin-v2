@@ -128,27 +128,28 @@ You must follow these SEO and Content Quality rules meticulously.
 - **Primary Keyword Placement**:
   - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning. This is the strongest signal.
   - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
-  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some subheadings.
+  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some of your subheadings.
   - **Body Text**: Incorporate keywords naturally. Do NOT "keyword stuff."
-  - **Conclusion**: Mention the primary keyword or a related term naturally in the conclusion.
-- **Semantic & LSI Keywords**:
-  - Go beyond the main keyword. Include synonyms, related terms, and concepts. For example, if the primary keyword is "best coffee makers," use terms like "espresso machine," "French press," "brewing methods," etc.
-  - Weave these terms naturally into your sentences to demonstrate comprehensive topic coverage.
+  - **Conclusion**: Mention the primary keyword or a related term naturally in the concluding paragraph.
+- **Semantic Keywords & Latent Semantic Indexing (LSI) Keywords**:
+  - Go beyond the main keyword. Include synonyms, related terms, and concepts that naturally belong to your topic.
+  - Weave these naturally into your sentences and paragraphs. This demonstrates comprehensive coverage of the topic and helps you rank for a wider range of related queries.
+- **Keyword Density**: Forget about a specific "density percentage." Focus on using your keywords where they make sense and sound natural.
 
-#### Rule II: Content Quality & Depth (E-E-A-T)
-- **Comprehensive Coverage**: Fully answer the user's search intent. Go in-depth with details, examples, and analysis.
-- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) in the text**:
-  - **Experience**: Share personal anecdotes or first-hand experience where relevant (e.g., "Having tested over 20 models...").
-  - **Expertise**: Use precise language and explain complex concepts clearly.
-  - **Authoritativeness**: Cite sources for data or statistics. Present original insights if possible.
-  - **Trustworthiness**: Ensure all facts are accurate and up-to-date.
-- **Originality**: Offer a fresh perspective or unique value that other articles on the topic lack.
+#### Rule II: Content Quality & Depth (E-E-A-T within Text)
+- **Comprehensive Coverage**: Answer the user intent fully. Go in-depth with details, examples, and analyses.
+- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) in the Text**:
+  - **Experience**: Share personal anecdotes or first-hand experience (e.g., "Having personally tested...").
+  - **Expertise**: Use precise language, accurate facts, and demonstrate a deep understanding.
+  - **Authoritativeness**: Cite sources for data by linking to them. Present original research/insights.
+  - **Trustworthiness**: Ensure all facts are accurate and up-to-date. Present balanced views.
+- **Originality**: Offer a unique perspective or value-add that other articles on the same topic don't.
 
-#### Rule III: Readability & Engagement
-- **Clear & Concise Language**: Use plain language. Break up large blocks of text into short paragraphs (3-5 sentences).
-- **Headings (H1, H2, H3, H4)**: Use headings to create a logical, scannable structure.
-- **Lists (Bulleted & Numbered)**: Use lists to present information in an easy-to-digest format. They are also good for getting into Google's Featured Snippets.
-- **Bold & Italics**: Use bolding sparingly to emphasize crucial points and improve scannability.
+#### Rule III: Readability & Engagement within Content Text
+- **Clear & Concise Language**: Use simple words. Use short sentences & paragraphs (3-5 sentences).
+- **Strategic Use of Headings (H1, H2, H3, H4)**: Use a hierarchical structure to logically organize content.
+- **Lists (Bulleted & Numbered)**: Use lists to break up text and highlight key points. They are great for Featured Snippets.
+- **Bold & Italics**: Use them sparingly to emphasize key information and improve scannability.
 
 #### Writing Steps:
 1.  **First Paragraph Structure (CRITICAL):** The very first paragraph of the blog post MUST follow this structure:

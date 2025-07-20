@@ -17,7 +17,7 @@ const RewritePlagiarismFreeInputSchema = z.object({
   blogTitle: z.string().describe('The title of the blog post, for context.'),
   primaryKeyword: z.string().describe('The primary keyword, to be maintained and naturally integrated.'),
   secondaryKeyword: z.string().describe('The secondary keyword, to be maintained and naturally integrated.'),
-  tone: z.enum(['Informative', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone of the blog post, to be maintained.'),
+  tone: z.enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone of the blog post, to be maintained.'),
   targetWordCount: z.number().describe('The approximate target word count.'),
 });
 export type RewritePlagiarismFreeInput = z.infer<typeof RewritePlagiarismFreeInputSchema>;
