@@ -102,7 +102,10 @@ export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> 
     const data = doc.data();
     keywords.push({
       id: doc.id,
-      ...data,
+      userId: data.userId,
+      keyword: data.keyword, // This line was missing
+      avgMonthlySearches: data.avgMonthlySearches,
+      competition: data.competition,
       createdAt: data.createdAt?.toDate(),
     } as SavedKeyword);
   });
