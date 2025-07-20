@@ -16,16 +16,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
 import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
+import { analyzeOnPageSEO, type AnalyzeOnPageSEOOutput } from '@/ai/flows/analyze-seo-onpage';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
@@ -82,6 +84,7 @@ export default function AIBlogWriterPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
+  const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -126,6 +129,7 @@ export default function AIBlogWriterPage() {
         setIsGenerating(true);
         setAnalysisResult(null);
         setPlagiarismResult(null);
+        setSeoResult(null);
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -221,6 +225,33 @@ export default function AIBlogWriterPage() {
     },
   });
 
+  const seoCheckMutation = useMutation({
+    mutationFn: async () => {
+        if (!generatedContent?.blogPost) throw new Error("No content to analyze.");
+        const formValues = form.getValues();
+        if (!formValues.primaryKeyword) {
+            toast({ title: 'Primary Keyword Required', description: 'Please enter a primary keyword to check the SEO score.', variant: 'destructive' });
+            throw new Error('Primary keyword is required for SEO analysis.');
+        }
+
+        return analyzeOnPageSEO({
+            htmlContent: generatedContent.blogPost,
+            metaTitle: generatedContent.metaTitle || formValues.blogTitle,
+            metaDescription: generatedContent.metaDescription || '',
+            primaryKeyword: formValues.primaryKeyword,
+        });
+    },
+    onSuccess: (result) => {
+        setSeoResult(result);
+        toast({ title: 'SEO Analysis Complete', description: 'On-page SEO score has been updated.' });
+    },
+    onError: (error: any) => {
+        if (error.message !== 'Primary keyword is required for SEO analysis.') {
+            toast({ title: 'Error Checking SEO Score', description: error.message, variant: 'destructive' });
+        }
+    },
+  });
+
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
     generateBlogMutation.mutate(data);
@@ -255,6 +286,12 @@ export default function AIBlogWriterPage() {
     if (plagiarismResult) return `${plagiarismResult.plagiarismScore}%`;
     return 'N/A';
   }, [plagiarismResult, plagiarismCheckMutation.isPending]);
+  
+  const seoScoreDisplay = useMemo(() => {
+    if (seoCheckMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
+    if (seoResult) return `${seoResult.seoScore}/100`;
+    return 'N/A';
+  }, [seoResult, seoCheckMutation.isPending]);
 
 
   const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
@@ -492,6 +529,33 @@ export default function AIBlogWriterPage() {
                 </CardContent>
             </Card>
         )}
+        
+        {seoResult && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><BarChart className="text-green-500"/> On-Page SEO Report</CardTitle>
+                    <CardDescription>{seoResult.scoreJustification}</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 className="font-semibold mb-2 flex items-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
+                        <ScrollArea className="h-32 pr-4">
+                            <ul className="list-disc pl-5 space-y-1 text-sm">
+                                {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
+                            </ul>
+                        </ScrollArea>
+                    </div>
+                    <div>
+                        <h4 className="font-semibold mb-2 flex items-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
+                         <ScrollArea className="h-32 pr-4">
+                            <ul className="list-disc pl-5 space-y-1 text-sm">
+                                {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
+                            </ul>
+                        </ScrollArea>
+                    </div>
+                </CardContent>
+            </Card>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
@@ -524,7 +588,15 @@ export default function AIBlogWriterPage() {
               Check Plagiarism Score
           </Button>
        
-          <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Search className="mr-2" /> Check On-Page SEO Score</Button>
+          <Button 
+            variant="outline" 
+            className="w-full justify-center bg-card border-border hover:bg-muted"
+            onClick={() => seoCheckMutation.mutate()}
+            disabled={seoCheckMutation.isPending || !generatedContent?.blogPost}
+            >
+              {seoCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Search className="mr-2" />} 
+              Check On-Page SEO Score
+          </Button>
         </div>
 
         <Button className="w-full" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
@@ -532,21 +604,29 @@ export default function AIBlogWriterPage() {
             Save Content
         </Button>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Card className="text-center">
-                <CardHeader>
-                    <CardTitle>AI Content Score</CardTitle>
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">AI Content Score</CardTitle>
                 </CardHeader>
-                <CardContent className="h-10 flex items-center justify-center">
-                    <p className="text-4xl font-bold">{aiScoreDisplay}</p>
+                <CardContent>
+                    <p className={cn("text-3xl font-bold", analyzeContentMutation.isPending && "text-muted-foreground")}>{aiScoreDisplay}</p>
                 </CardContent>
             </Card>
             <Card className="text-center">
-                <CardHeader>
-                    <CardTitle>Plagiarism Score</CardTitle>
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">Plagiarism Score</CardTitle>
                 </CardHeader>
-                <CardContent className="h-10 flex items-center justify-center">
-                    <p className="text-4xl font-bold">{plagiarismScoreDisplay}</p>
+                <CardContent>
+                    <p className={cn("text-3xl font-bold", plagiarismCheckMutation.isPending && "text-muted-foreground")}>{plagiarismScoreDisplay}</p>
+                </CardContent>
+            </Card>
+             <Card className="text-center">
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">On-Page SEO Score</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className={cn("text-3xl font-bold", seoCheckMutation.isPending && "text-muted-foreground")}>{seoScoreDisplay}</p>
                 </CardContent>
             </Card>
         </div>
