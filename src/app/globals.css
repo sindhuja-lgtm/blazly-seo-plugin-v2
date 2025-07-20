@@ -10,13 +10,13 @@
     --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
-    --primary: 258 64% 59%; /* #7F56D9 */
+    --primary: 225 73% 57%;
     --primary-foreground: 0 0% 100%; /* #FFFFFF */
     --secondary: 220 13% 91%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 220 13% 91%;
     --muted-foreground: 215 9% 51%; /* #A0AEC0 */
-    --accent: 213 89% 61%; /* #3ABEF9 */
+    --accent: 258 95% 68%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
@@ -41,27 +41,27 @@
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;
     --popover-foreground: 0 0% 98%;
-    --primary: 258 64% 59%;
+    --primary: 225 73% 57%;
     --primary-foreground: 0 0% 98%;
     --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
     --muted: 240 3.7% 15.9%;
     --muted-foreground: 240 5% 64.9%;
-    --accent: 213 89% 61%;
+    --accent: 258 95% 68%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
-    --ring: 258 64% 59%;
+    --ring: 225 73% 57%;
     --sidebar-background: 240 10% 3.9%;
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 258 64% 59%;
+    --sidebar-primary: 225 73% 57%;
     --sidebar-primary-foreground: 0 0% 98%;
     --sidebar-accent: 240 3.7% 15.9%;
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 258 64% 59%;
+    --sidebar-ring: 225 73% 57%;
   }
 }
 
@@ -78,7 +78,7 @@
     font-weight: 400;
   }
   h2, h3, h4, h5, h6 {
-    @apply font-headline font-semibold;
+    @apply font-headline;
   }
   code, pre {
     @apply font-code;
