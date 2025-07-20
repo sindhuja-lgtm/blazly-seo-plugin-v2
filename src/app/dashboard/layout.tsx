@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect } from 'react';
@@ -89,7 +90,7 @@ export default function DashboardLayout({
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarMenu>
+          <SidebarMenu className="space-y-2">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
