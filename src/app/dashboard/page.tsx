@@ -16,12 +16,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
 import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
 import { analyzeOnPageSEO, type AnalyzeOnPageSEOOutput } from '@/ai/flows/analyze-seo-onpage';
+import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -85,6 +86,7 @@ export default function AIBlogWriterPage() {
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
+  const [humanizationLevel, setHumanizationLevel] = useState(1);
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -130,6 +132,7 @@ export default function AIBlogWriterPage() {
         setAnalysisResult(null);
         setPlagiarismResult(null);
         setSeoResult(null);
+        setHumanizationLevel(1); // Reset humanization level on new generation
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -162,6 +165,38 @@ export default function AIBlogWriterPage() {
     },
     onSettled: () => {
         setIsGenerating(false);
+    }
+  });
+
+  const humanizeTextMutation = useMutation({
+    mutationFn: async () => {
+      if (!generatedContent?.blogPost) throw new Error("No content to humanize.");
+      
+      const formValues = form.getValues();
+      const input: AdvancedHumanizeTextInput = {
+        htmlContent: generatedContent.blogPost,
+        blogTitle: formValues.blogTitle,
+        primaryKeyword: formValues.primaryKeyword,
+        secondaryKeyword: formValues.secondaryKeyword,
+        tone: formValues.tone as any,
+        targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
+        aiAnalysisFeedback: analysisResult || undefined,
+        humanizationLevel: humanizationLevel,
+      };
+
+      return advancedHumanizeText(input);
+    },
+    onSuccess: (result) => {
+      if (result.humanizedHtmlContent) {
+        setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent } : null);
+        setHumanizationLevel(prev => prev + 1); // Increment level for next pass
+        toast({ title: `Humanization Pass ${humanizationLevel} Complete`, description: 'The content has been refined.' });
+      } else {
+        throw new Error(result.error || "Humanization failed to return content.");
+      }
+    },
+    onError: (error: any) => {
+        toast({ title: 'Error humanizing content', description: error.message, variant: 'destructive' });
     }
   });
 
@@ -560,13 +595,22 @@ export default function AIBlogWriterPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             className="w-full justify-center cta-button"
+            onClick={() => humanizeTextMutation.mutate()}
+            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+          >
+            {humanizeTextMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <BrainCircuit className="mr-2" />} 
+            Humanize it
+          </Button>
+          <Button 
+            className="w-full justify-center"
             onClick={() => rewritePlagiarismFreeMutation.mutate()}
             disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
             >
             {rewritePlagiarismFreeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />} 
             Rewrite (Plagiarism-Free)
             </Button>
-        
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
@@ -576,8 +620,7 @@ export default function AIBlogWriterPage() {
             {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
             Check AI Score
           </Button>
-          </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+       
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
@@ -587,7 +630,8 @@ export default function AIBlogWriterPage() {
               {plagiarismCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <ShieldCheck className="mr-2" />}
               Check Plagiarism Score
           </Button>
-       
+        </div>
+        <div className="grid grid-cols-1">
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
