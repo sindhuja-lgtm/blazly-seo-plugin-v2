@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useForm, type SubmitHandler, Controller } from 'react-hook-form';
+import React, { useState, useEffect } from 'react';
+import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2 } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
@@ -39,6 +39,7 @@ const blogGeneratorSchema = z.object({
   ),
   productUrl: z.string().url().optional().or(z.literal('')),
   generateComparisonTable: z.enum(['yes', 'no']),
+  competitorUrls: z.array(z.object({ value: z.string().url().or(z.literal('')) })).optional(),
   referenceUrl1: z.string().url().optional().or(z.literal('')),
   referenceUrl2: z.string().url().optional().or(z.literal('')),
   referenceUrl3: z.string().url().optional().or(z.literal('')),
@@ -78,6 +79,7 @@ export default function AIBlogWriterPage() {
       targetWordCount: '800',
       productUrl: '',
       generateComparisonTable: 'no',
+      competitorUrls: [{ value: '' }, { value: '' }, { value: '' }],
       referenceUrl1: '',
       referenceUrl2: '',
       referenceUrl3: '',
@@ -85,6 +87,13 @@ export default function AIBlogWriterPage() {
       brandGuidelines: null,
     },
   });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "competitorUrls",
+  });
+
+  const watchGenerateComparisonTable = form.watch('generateComparisonTable');
 
   const saveBlogMutation = useMutation({
     mutationFn: (blogData: Omit<import('@/types/blog').Blog, 'id' | 'createdAt' | 'updatedAt'>) => addBlogPost(blogData),
@@ -111,6 +120,7 @@ export default function AIBlogWriterPage() {
             targetWordCount: data.targetWordCount,
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable === 'yes',
+            competitorUrls: data.competitorUrls?.map(url => url.value).filter(Boolean),
             referenceUrls: [data.referenceUrl1, data.referenceUrl2, data.referenceUrl3].filter(Boolean) as string[],
             knowledgeBase: knowledgeBaseText,
             brandGuidelines: brandGuidelinesText,
@@ -218,6 +228,38 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
+              {watchGenerateComparisonTable === 'yes' && (
+                <div className="space-y-4">
+                  <Label>Competitor URLs</Label>
+                  {fields.map((field, index) => (
+                    <FormField
+                      key={field.id}
+                      control={form.control}
+                      name={`competitorUrls.${index}.value`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input {...field} placeholder={`https://competitor.com/product/${index + 1}`} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                    onClick={() => append({ value: '' })}
+                    disabled={fields.length >= 10}
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    Add Competitor
+                  </Button>
+                </div>
+              )}
+
               <div>
                 <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
                 <div className="space-y-4 mt-2">

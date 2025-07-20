@@ -19,6 +19,7 @@ const GenerateBlogPostInputSchema = z.object({
   targetWordCount: z.string().optional().describe('The target word count for the blog post.'),
   productUrl: z.string().optional().describe('URL of a product to be reviewed or mentioned.'),
   generateComparisonTable: z.boolean().optional().describe('Whether to generate a comparison table.'),
+  competitorUrls: z.array(z.string()).optional().describe('A list of competitor URLs for the comparison table.'),
   referenceUrls: z.array(z.string()).optional().describe('A list of reference blog URLs.'),
   knowledgeBase: z.string().optional().describe('Text content from a knowledge base file.'),
   brandGuidelines: z.string().optional().describe('Text content from a brand guidelines file.'),
@@ -57,6 +58,12 @@ Please analyze the product at this URL and incorporate it into the blog post: {{
 
 {{#if generateComparisonTable}}
 The blog post should include a comparison table.
+{{#if competitorUrls}}
+Analyze the products/services at these competitor URLs for the comparison table:
+{{#each competitorUrls}}
+- {{{this}}}
+{{/each}}
+{{/if}}
 {{/if}}
 
 {{#if referenceUrls}}
@@ -96,6 +103,7 @@ const generateBlogPostFlow = ai.defineFlow(
     const filteredInput = {
       ...input,
       referenceUrls: input.referenceUrls?.filter(url => url.trim() !== ''),
+      competitorUrls: input.competitorUrls?.filter(url => url.trim() !== ''),
     };
     
     const {output} = await generateBlogPostPrompt(filteredInput);
