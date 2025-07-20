@@ -26,7 +26,16 @@ const blogGeneratorSchema = z.object({
   primaryKeyword: z.string().optional(),
   secondaryKeyword: z.string().optional(),
   tone: z.string().min(1, 'Tone is required.'),
-  targetWordCount: z.string().optional(),
+  targetWordCount: z.string().optional().refine(
+    (val) => {
+      if (!val) return true;
+      const num = parseInt(val, 10);
+      return !isNaN(num) && num <= 4000;
+    },
+    {
+      message: "High word counts can slow page load times and hurt SEO. Please enter 4000 or less.",
+    }
+  ),
   productUrl: z.string().url().optional().or(z.literal('')),
   generateComparisonTable: z.enum(['yes', 'no']),
   referenceUrl1: z.string().url().optional().or(z.literal('')),
@@ -194,7 +203,7 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
-              <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl></FormItem> )} />
+              <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormDescription className="text-xs">The AI will use this to understand your product and can use it for better comparison tables.</FormDescription></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
