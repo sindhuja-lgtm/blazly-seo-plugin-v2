@@ -28,6 +28,7 @@ import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ScoreGauge } from '@/components/dashboard/score-gauge';
 import { cn } from '@/lib/utils';
 
 const blogGeneratorSchema = z.object({
@@ -82,11 +83,12 @@ export default function AIBlogWriterPage() {
   const router = useRouter();
 
   const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
   const [humanizationLevel, setHumanizationLevel] = useState(1);
+  const [isHumanizeUsed, setIsHumanizeUsed] = useState(false);
+
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -125,14 +127,31 @@ export default function AIBlogWriterPage() {
       toast({ title: 'Error saving blog', description: error.message, variant: 'destructive' });
     }
   });
-  
+
+  const analyzeContentMutation = useMutation({
+    mutationFn: async (content: string) => {
+      if (!content) throw new Error("No content to analyze.");
+      const textContent = convertHtmlToText(content);
+      if (!textContent) throw new Error("Content is empty.");
+      return analyzeContentAuthenticity({ textContent });
+    },
+    onSuccess: (result) => {
+      setAnalysisResult(result);
+      toast({ title: 'Analysis Complete', description: 'AI content score has been updated.' });
+    },
+    onError: (error) => {
+      toast({ title: 'Error Analyzing Content', description: error.message, variant: 'destructive' });
+    },
+  });
+
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
-        setIsGenerating(true);
         setAnalysisResult(null);
         setPlagiarismResult(null);
         setSeoResult(null);
-        setHumanizationLevel(1); // Reset humanization level on new generation
+        setHumanizationLevel(1);
+        setIsHumanizeUsed(false);
+        
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -154,6 +173,9 @@ export default function AIBlogWriterPage() {
     onSuccess: (result) => {
         setGeneratedContent(result);
         toast({ title: 'Generation Complete', description: 'Your humanized blog post has been generated.' });
+        if(result.blogPost) {
+            analyzeContentMutation.mutate(result.blogPost);
+        }
     },
     onError: (error) => {
         toast({
@@ -162,9 +184,6 @@ export default function AIBlogWriterPage() {
             description: error.message || 'An unexpected error occurred. Please try again.',
         });
         console.error(error);
-    },
-    onSettled: () => {
-        setIsGenerating(false);
     }
   });
 
@@ -190,7 +209,9 @@ export default function AIBlogWriterPage() {
       if (result.humanizedHtmlContent) {
         setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent } : null);
         setHumanizationLevel(prev => prev + 1); // Increment level for next pass
-        toast({ title: `Humanization Pass ${humanizationLevel} Complete`, description: 'The content has been refined.' });
+        toast({ title: `Humanization Pass Complete`, description: 'The content has been refined.' });
+        setIsHumanizeUsed(true);
+        analyzeContentMutation.mutate(result.humanizedHtmlContent);
       } else {
         throw new Error(result.error || "Humanization failed to return content.");
       }
@@ -225,23 +246,6 @@ export default function AIBlogWriterPage() {
     onError: (error) => {
         toast({ title: 'Error rewriting content', description: error.message, variant: 'destructive' });
     }
-  });
-
-
-  const analyzeContentMutation = useMutation({
-    mutationFn: async () => {
-      if (!generatedContent?.blogPost) throw new Error("No content to analyze.");
-      const textContent = convertHtmlToText(generatedContent.blogPost);
-      if (!textContent) throw new Error("Content is empty.");
-      return analyzeContentAuthenticity({ textContent });
-    },
-    onSuccess: (result) => {
-      setAnalysisResult(result);
-      toast({ title: 'Analysis Complete', description: 'AI content score has been updated.' });
-    },
-    onError: (error) => {
-      toast({ title: 'Error Analyzing Content', description: error.message, variant: 'destructive' });
-    },
   });
 
   const plagiarismCheckMutation = useMutation({
@@ -309,12 +313,6 @@ export default function AIBlogWriterPage() {
   const handleContentChange = (newContent: string) => {
     setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
   };
-
-  const aiScoreDisplay = useMemo(() => {
-    if (analyzeContentMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
-    if (analysisResult) return `${analysisResult.aiLikelihoodScore}% AI`;
-    return 'N/A';
-  }, [analysisResult, analyzeContentMutation.isPending]);
 
   const plagiarismScoreDisplay = useMemo(() => {
     if (plagiarismCheckMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
@@ -597,7 +595,7 @@ export default function AIBlogWriterPage() {
           <Button 
             className="w-full justify-center cta-button"
             onClick={() => humanizeTextMutation.mutate()}
-            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || isHumanizeUsed}
           >
             {humanizeTextMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <BrainCircuit className="mr-2" />} 
             Humanize it
@@ -615,7 +613,7 @@ export default function AIBlogWriterPage() {
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
-            onClick={() => analyzeContentMutation.mutate()}
+            onClick={() => analyzeContentMutation.mutate(generatedContent!.blogPost)}
             disabled={analyzeContentMutation.isPending || !generatedContent?.blogPost}
           >
             {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
@@ -655,7 +653,10 @@ export default function AIBlogWriterPage() {
                     <CardTitle className="text-sm font-medium text-muted-foreground">AI Content Score</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className={cn("text-3xl font-bold", analyzeContentMutation.isPending && "text-muted-foreground")}>{aiScoreDisplay}</p>
+                    <ScoreGauge 
+                        value={analysisResult?.aiLikelihoodScore ?? 0}
+                        isLoading={analyzeContentMutation.isPending}
+                    />
                 </CardContent>
             </Card>
             <Card className="text-center">
