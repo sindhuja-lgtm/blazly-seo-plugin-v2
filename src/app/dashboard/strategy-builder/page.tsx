@@ -5,16 +5,18 @@ import React, { useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
+import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput } from '@/ai/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -104,14 +106,29 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
 
 export default function StrategyBuilderPage() {
   const { toast } = useToast();
+  const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
   const [strategyResult, setStrategyResult] = useState<GenerateContentStrategyOutput | null>(null);
   const [enhancedStrategyResult, setEnhancedStrategyResult] = useState<EnhancedContentStrategyOutput | null>(null);
+  const [isStrategySaved, setIsStrategySaved] = useState(false);
+  const [isEnhancedStrategySaved, setIsEnhancedStrategySaved] = useState(false);
 
   const form = useForm<StrategyForm>({
     resolver: zodResolver(strategySchema),
     defaultValues: {
       keyword: '',
     },
+  });
+
+  const saveStrategyMutation = useMutation({
+    mutationFn: (strategyData: Omit<SavedStrategy, 'id' | 'createdAt'>) => addSavedStrategy(strategyData),
+    onSuccess: () => {
+        toast({ title: "Strategy Saved!", description: "Your content strategy has been saved." });
+        queryClient.invalidateQueries({ queryKey: ['savedStrategies', currentUser?.uid] });
+    },
+    onError: (error) => {
+        toast({ title: 'Error saving strategy', description: error.message, variant: 'destructive' });
+    }
   });
 
   const strategyMutation = useMutation({
@@ -144,14 +161,54 @@ export default function StrategyBuilderPage() {
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
     setStrategyResult(null);
     setEnhancedStrategyResult(null);
+    setIsStrategySaved(false);
+    setIsEnhancedStrategySaved(false);
     strategyMutation.mutate(data.keyword);
   };
 
   const handleEnhanceStrategy = () => {
     if (strategyResult) {
       setEnhancedStrategyResult(null);
+      setIsEnhancedStrategySaved(false);
       enhanceStrategyMutation.mutate(strategyResult);
     }
+  };
+  
+  const handleSaveStrategy = () => {
+    if (!strategyResult || !currentUser) return;
+    const strategyToSave: Omit<SavedStrategy, 'id' | 'createdAt'> = {
+        ...strategyResult,
+        userId: currentUser.uid,
+        keyword: form.getValues('keyword'),
+    };
+    saveStrategyMutation.mutate(strategyToSave, {
+        onSuccess: () => setIsStrategySaved(true)
+    });
+  };
+
+  const handleSaveEnhancedStrategy = () => {
+    if (!enhancedStrategyResult || !strategyResult || !currentUser) return;
+    
+    // Create a new strategy object that merges the original with the enhanced data
+    const combinedStrategyData: GenerateContentStrategyOutput = {
+        pillarTopic: enhancedStrategyResult.originalPillarTopic,
+        clusterTopics: [
+            ...enhancedStrategyResult.originalClusterTopics,
+            ...enhancedStrategyResult.newClusterTopics
+        ],
+        rankingProbability: enhancedStrategyResult.newRankingProbability,
+        strategySummary: enhancedStrategyResult.newStrategySummary,
+        competition: strategyResult.competition,
+    };
+    
+    const strategyToSave: Omit<SavedStrategy, 'id' | 'createdAt'> = {
+        ...combinedStrategyData,
+        userId: currentUser.uid,
+        keyword: form.getValues('keyword'),
+    };
+    saveStrategyMutation.mutate(strategyToSave, {
+        onSuccess: () => setIsEnhancedStrategySaved(true)
+    });
   };
 
 
@@ -279,12 +336,13 @@ export default function StrategyBuilderPage() {
                 </div>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending}>
-                     {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
-                     Enhance Strategy
+                <Button className="w-full" variant="outline" onClick={handleSaveStrategy} disabled={isStrategySaved || saveStrategyMutation.isPending || enhanceStrategyMutation.isPending}>
+                    {saveStrategyMutation.isPending && !enhancedStrategyResult ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2"/>} 
+                    {isStrategySaved ? 'Strategy Saved!' : 'Save Strategy'}
                 </Button>
-                <Button className="w-full" variant="outline">
-                    <Target className="mr-2"/> Save Strategy (Coming Soon)
+                <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
+                     {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
+                     {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
                 </Button>
             </CardFooter>
          </Card>
@@ -376,9 +434,10 @@ export default function StrategyBuilderPage() {
                 </div>
             </CardContent>
             <CardFooter>
-                 <Button className="w-full" variant="outline">
-                    <Target className="mr-2"/> Save Enhanced Strategy (Coming Soon)
-                </Button>
+                 <Button className="w-full" variant="outline" onClick={handleSaveEnhancedStrategy} disabled={isEnhancedStrategySaved || saveStrategyMutation.isPending}>
+                     {saveStrategyMutation.isPending && enhancedStrategyResult ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2"/>} 
+                     {isEnhancedStrategySaved ? 'Enhanced Strategy Saved!' : 'Save Enhanced Strategy'}
+                 </Button>
             </CardFooter>
          </Card>
       )}
