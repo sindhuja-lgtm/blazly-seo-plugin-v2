@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -10,7 +11,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { fetchUrlContentTool, type FetchUrlContentOutput, FetchUrlContentOutputSchema } from '@/ai/tools/fetch-url-content-tool';
+import { fetchUrlContentTool, type FetchUrlContentOutput } from '@/ai/tools/fetch-url-content-tool';
 import { humanWrittenBlogExample } from '@/ai/examples/human-written-blog-example';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { 
@@ -41,8 +42,8 @@ const blogGenerationPrompt = ai.definePrompt({
   name: 'generateBlogPostPrompt',
   input: {schema: GenerationPromptInputSchema},
   output: {schema: GenerateBlogPostOutputSchema.omit({ referenceFetchResults: true, yourProductFetchResult: true, competitorFetchResults: true })},
-  prompt: `You are an expert content strategist and blog writer. Your goal is to write a single, high-quality, SEO-optimized, and exceptionally human-sounding blog post.
-Your response must be a JSON object matching the defined output schema. This includes generating the main HTML blog post, an SEO-friendly meta title, and a compelling meta description. If requested, you will ALSO generate a product comparison table.
+  prompt: `You are an expert content strategist and world-class blog writer. Your goal is to write a single, high-quality, SEO-optimized, and exceptionally human-sounding blog post designed to outperform existing content on Google.
+Your response must be a JSON object matching the defined output schema. This includes generating the main HTML blog post, an SEO-friendly meta title, a compelling meta description, and if requested, a product comparison table.
 
 ## Meta Tag Generation Rules (Apply these rules ONLY for 'metaTitle' and 'metaDescription' fields):
 - **Meta Title**: Create a concise, SEO-friendly meta title (around 50-60 characters). It should be optimized for search engines and naturally include the primary keyword. This must be plain text.
@@ -87,8 +88,26 @@ You will write this blog from a general expert's perspective, using "we" to repr
 
 ## Task Execution Plan:
 
+{{#if referenceBlogsHtml}}
+### Task 1: Competitive Analysis & Content Strategy
+1.  **Analyze Competitors**: Read and deeply analyze the HTML content from the provided Reference URLs. These are top-ranking pages on Google. For each one, identify:
+    *   What are their main arguments and key points?
+    *   What is their structure (headings, lists, media)?
+    *   What is their tone and writing style?
+    *   What questions do they answer well?
+    *   **Crucially, what are their weaknesses?** What content gaps exist? What questions do they fail to answer? Where is their information thin or outdated?
+2.  **Formulate a Winning Strategy**: Based on your analysis, create a mental outline/strategy for a NEW blog post that is **demonstrably better** than the references. Your strategy MUST include:
+    *   A unique angle or hook to differentiate the content.
+    *   Covering all the key points the competitors did, but more thoroughly.
+    *   **Filling the content gaps you identified.** This is the most important part.
+    *   A logical flow and structure (H2s, H3s) for the new article that is superior to the competitors'.
+    *   Incorporating the primary and secondary keywords more naturally and effectively than the competitors.
+3.  **Execute the Strategy**: Proceed to Task 2 (or Task 3 if a table is needed) and write the blog post following YOUR new, superior strategy. The goal is not to copy or merge the references, but to obsolete them.
+{{/if}}
+
+
 {{#if shouldGenerateTable}}
-### Task 1: Generate Comparison Table (if requested)
+### Task 2: Generate Comparison Table (if requested)
 You MUST perform this task because 'shouldGenerateTable' is true.
 1.  **Analyze and Extract:** Meticulously analyze the provided HTML for Your Product and all Competitor products. Extract key comparison points: Core Features, Pricing, Target Audience, USPs, Integrations, etc.
 2.  **CRITICAL - Accuracy**: You MUST only use information present in the provided HTML content. Do NOT hallucinate or invent features, pricing, or any other data. If the information is not present, use 'No' for boolean features or 'Not specified' for text features.
@@ -100,8 +119,8 @@ You MUST perform this task because 'shouldGenerateTable' is true.
 4.  **Output**: The final, clean HTML for the table will be placed in the \`comparisonTableHtml\` field of the JSON output.
 {{/if}}
 
-### Task 2: Write the Blog Post Content
-You must follow these SEO and Content Quality rules meticulously.
+### Task 3: Write the Blog Post Content
+You must follow these SEO and Content Quality rules meticulously, executing the winning strategy you devised in Task 1.
 
 #### Rule I: Keyword Integration (Smart & Natural)
 - **Primary Keyword Placement**:
@@ -136,13 +155,13 @@ You must follow these SEO and Content Quality rules meticulously.
     *   **Statistic:** Start with a compelling and relevant statistic.
     *   **Hook:** Follow with an engaging question or statement.
     *   **Short Answer:** Provide a brief, direct answer to the main topic.
-2.  **Research & Insight:** Deeply analyze the fetched HTML content from all provided URLs (Your Product, Competitors, References). Synthesize these insights to provide a comprehensive perspective.
+2.  **Execute Strategy**: Write the blog post following the winning strategy you devised in Task 1.
 3.  **Content Quality & Humanization:** Emulate the human example. Fulfill search intent. Offer unique value and specific anecdotes.
 4.  **Readability & Structure:** Use H1, H2, H3, short paragraphs, lists. Use <strong>/<em> sparingly.
 5.  **Multimedia Placeholders:** Insert placeholders for images/videos as HTML comments: \`<!-- IMAGE_PLACEHOLDER: [Description. Alt Text: Descriptive alt text.] -->\`
 6.  **Keyword Optimization:** Integrate keywords naturally per Rule I. AVOID KEYWORD STUFFING.
 {{#if shouldGenerateTable}}
-7.  **Comparison Table Introduction (If generated in Task 1):** You MUST naturally introduce the comparison table within the blog post. For example, write: "To see how these options stack up, take a look at the comparison table below:". **DO NOT include the table HTML itself in the 'blogPost' output field.**
+7.  **Comparison Table Introduction (If generated in Task 2):** You MUST naturally introduce the comparison table within the blog post. For example, write: "To see how these options stack up, take a look at the comparison table below:". **DO NOT include the table HTML itself in the 'blogPost' output field.**
 {{/if}}
 8.  **Output**: The final, complete HTML for the blog post will be placed in the \`blogPost\` field of the JSON output.
 
@@ -164,16 +183,16 @@ Additionally, adhere to the following Brand Guidelines: {{{brandGuidelines}}}
 {{/if}}
 
 {{#if referenceBlogsHtml}}
-Reference URLs Content: 
+Reference URLs Content (Your Competitors): 
 {{#each referenceBlogsHtml}}
-<details><summary>View HTML</summary><pre>{{{this}}}</pre></details>
+<details><summary>View HTML for competitor</summary><pre>{{{this}}}</pre></details>
 {{/each}}
 {{/if}}
 
 
 {{#if shouldGenerateTable}}
 {{#if competitorsHtml}}
-Competitor URLs Content:
+Competitor URLs Content for Comparison Table:
 {{#each competitorsHtml}}
 <details><summary>View HTML</summary><pre>{{{this}}}</pre></details>
 {{/each}}

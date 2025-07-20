@@ -26,7 +26,7 @@ export type FetchUrlContentOutput = z.infer<typeof FetchUrlContentOutputSchema>;
 
 export const fetchUrlContentTool = ai.defineTool(
   {
-    name: 'fetchUrlContent',
+    name: 'fetchUrlContentTool',
     description: 'Fetches the HTML content of a given URL. Returns the HTML content or an error message.',
     inputSchema: FetchUrlContentInputSchema,
     outputSchema: FetchUrlContentOutputSchema,
