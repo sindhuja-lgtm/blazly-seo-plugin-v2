@@ -14,12 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
+import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -81,7 +82,7 @@ export default function AIBlogWriterPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [humanizationLevel, setHumanizationLevel] = useState(0);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
-  const [plagiarismScore, setPlagiarismScore] = useState<string>('N/A');
+  const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -124,8 +125,9 @@ export default function AIBlogWriterPage() {
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
         setIsGenerating(true);
-        setHumanizationLevel(0); // Reset on new generation
-        setAnalysisResult(null); // Reset on new generation
+        setHumanizationLevel(0);
+        setAnalysisResult(null);
+        setPlagiarismResult(null);
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -166,7 +168,8 @@ export default function AIBlogWriterPage() {
         
         const currentLevel = humanizationLevel + 1;
         setHumanizationLevel(currentLevel);
-        setAnalysisResult(null); // Reset analysis on humanization
+        setAnalysisResult(null); 
+        setPlagiarismResult(null);
 
         const formValues = form.getValues();
         const input: AdvancedHumanizeTextInput = {
@@ -212,6 +215,22 @@ export default function AIBlogWriterPage() {
     },
   });
 
+  const plagiarismCheckMutation = useMutation({
+    mutationFn: async () => {
+        if (!generatedContent?.blogPost) throw new Error("No content to check.");
+        const textContent = convertHtmlToText(generatedContent.blogPost);
+        if (!textContent) throw new Error("Content is empty.");
+        return checkPlagiarism({ textContent });
+    },
+    onSuccess: (result) => {
+        setPlagiarismResult(result);
+        toast({ title: 'Plagiarism Check Complete', description: 'Plagiarism score has been updated.' });
+    },
+    onError: (error) => {
+        toast({ title: 'Error Checking Plagiarism', description: error.message, variant: 'destructive' });
+    },
+  });
+
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
     generateBlogMutation.mutate(data);
@@ -240,6 +259,12 @@ export default function AIBlogWriterPage() {
     if (analysisResult) return `${100 - analysisResult.aiLikelihoodScore}% Human`;
     return 'N/A';
   }, [analysisResult, analyzeContentMutation.isPending]);
+
+  const plagiarismScoreDisplay = useMemo(() => {
+    if (plagiarismCheckMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
+    if (plagiarismResult) return `${plagiarismResult.plagiarismScore}%`;
+    return 'N/A';
+  }, [plagiarismResult, plagiarismCheckMutation.isPending]);
 
 
   const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
@@ -337,28 +362,26 @@ export default function AIBlogWriterPage() {
                 </div>
               )}
 
-              <div>
+              <div className="space-y-4">
                 <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
-                <div className="space-y-4 mt-2">
-                    <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
-                        <FormItem>
-                        <FormLabel>Reference URL 1</FormLabel>
-                        <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
-                        </FormItem>
-                    )} />
-                    <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
-                        <FormItem>
-                        <FormLabel>Reference URL 2</FormLabel>
-                        <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
-                        </FormItem>
-                    )} />
-                    <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Reference URL 3</FormLabel>
-                        <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
-                        </FormItem>
-                    )} />
-                </div>
+                <FormField control={form.control} name="referenceUrl1" render={({ field }) => ( 
+                    <FormItem>
+                    <FormLabel>Reference URL 1</FormLabel>
+                    <FormControl><Input placeholder="https://example.com/blog-post-1" {...field} /></FormControl>
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="referenceUrl2" render={({ field }) => ( 
+                    <FormItem>
+                    <FormLabel>Reference URL 2</FormLabel>
+                    <FormControl><Input placeholder="https://example.com/blog-post-2" {...field} /></FormControl>
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="referenceUrl3" render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Reference URL 3</FormLabel>
+                    <FormControl><Input placeholder="https://example.com/blog-post-3" {...field} /></FormControl>
+                    </FormItem>
+                )} />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
@@ -432,7 +455,7 @@ export default function AIBlogWriterPage() {
         {analysisResult && (
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Lightbulb className="text-yellow-400" /> Analysis Report</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Lightbulb className="text-yellow-400" /> AI Analysis Report</CardTitle>
                     <CardDescription>{analysisResult.justification}</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -451,6 +474,35 @@ export default function AIBlogWriterPage() {
             </Card>
         )}
         
+        {plagiarismResult && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="text-blue-400" /> Plagiarism Report</CardTitle>
+                    <CardDescription>{plagiarismResult.justification}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ScrollArea className="h-48">
+                        {plagiarismResult.plagiarizedSegments && plagiarismResult.plagiarizedSegments.length > 0 ? (
+                            <div className="space-y-4">
+                                {plagiarismResult.plagiarizedSegments.map((item, index) => (
+                                    <Alert key={index} variant="destructive">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                                        <AlertDescription>{item.sourceSuggestion}</AlertDescription>
+                                    </Alert>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center text-muted-foreground py-8">
+                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+                                <p className="mt-4">No plagiarized segments found.</p>
+                            </div>
+                        )}
+                    </ScrollArea>
+                </CardContent>
+            </Card>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             className="w-full justify-center cta-button" 
@@ -472,7 +524,15 @@ export default function AIBlogWriterPage() {
             {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
             Check AI Score
           </Button>
-          <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><ShieldCheck className="mr-2" /> Check Plagiarism Score</Button>
+          <Button 
+            variant="outline" 
+            className="w-full justify-center bg-card border-border hover:bg-muted"
+            onClick={() => plagiarismCheckMutation.mutate()}
+            disabled={plagiarismCheckMutation.isPending || !generatedContent?.blogPost}
+          >
+              {plagiarismCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <ShieldCheck className="mr-2" />}
+              Check Plagiarism Score
+          </Button>
         </div>
         <div>
           <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Search className="mr-2" /> Check On-Page SEO Score</Button>
@@ -497,7 +557,7 @@ export default function AIBlogWriterPage() {
                     <CardTitle>Plagiarism Score</CardTitle>
                 </CardHeader>
                 <CardContent className="h-10 flex items-center justify-center">
-                    <p className="text-4xl font-bold">{plagiarismScore}</p>
+                    <p className="text-4xl font-bold">{plagiarismScoreDisplay}</p>
                 </CardContent>
             </Card>
         </div>

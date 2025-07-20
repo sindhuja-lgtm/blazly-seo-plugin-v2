@@ -9,3 +9,4 @@ import '@/ai/flows/generate-blog-post.ts';
 import '@/ai/tools/fetch-url-content-tool.ts';
 import '@/ai/flows/advanced-humanize-text.ts';
 import '@/ai/flows/analyze-content-authenticity.ts';
+import '@/ai/flows/check-plagiarism.ts';
