@@ -60,8 +60,8 @@ First, analyze the style, tone, sentence structure, and use of personal anecdote
 
 ## Blog Post Parameters:
 Title: {{{blogTitle}}}
-{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}}{{#endif}}
-{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}}{{#endif}}
+{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}}{{/if}}
+{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}}{{/if}}
 Requested Tone: {{{tone}}}
 Strict Target Word Count: The final output must be at least {{targetWordCount}} words and can be up to 100 words longer. Do not write less than the target.
 
@@ -197,7 +197,7 @@ Competitor URLs Content for Comparison Table:
 - Embed multimedia/link placeholders as HTML comments.
 - **CRITICAL**: The generated blog content MUST go in the 'blogPost' field.
 - **CRITICAL**: The comparison table HTML MUST go in the 'comparisonTableHtml' field if one was generated.
-`
+`,
 });
 
 
@@ -300,5 +300,3 @@ const generateBlogPostFlow = ai.defineFlow(
     };
   }
 );
-
-    
