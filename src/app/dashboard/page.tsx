@@ -16,13 +16,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
 import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
 import { analyzeOnPageSEO, type AnalyzeOnPageSEOOutput } from '@/ai/flows/analyze-seo-onpage';
 import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
+import { enhanceSeo, type EnhanceSeoInput, type EnhanceSeoOutput } from '@/ai/flows/enhance-seo';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -159,7 +160,7 @@ export default function AIBlogWriterPage() {
             blogTitle: data.blogTitle,
             primaryKeyword: data.primaryKeyword,
             secondaryKeyword: data.secondaryKeyword,
-            tone: data.tone as any,
+            tone: data.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
             targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
@@ -186,6 +187,35 @@ export default function AIBlogWriterPage() {
         console.error(error);
     }
   });
+  
+  const seoCheckMutation = useMutation({
+    mutationFn: async (content?: string) => {
+        const blogPostContent = content ?? generatedContent?.blogPost;
+        if (!blogPostContent) throw new Error("No content to analyze.");
+        
+        const formValues = form.getValues();
+        if (!formValues.primaryKeyword) {
+            toast({ title: 'Primary Keyword Required', description: 'Please enter a primary keyword to check the SEO score.', variant: 'destructive' });
+            throw new Error('Primary keyword is required for SEO analysis.');
+        }
+
+        return analyzeOnPageSEO({
+            htmlContent: blogPostContent,
+            metaTitle: generatedContent?.metaTitle || formValues.blogTitle,
+            metaDescription: generatedContent?.metaDescription || '',
+            primaryKeyword: formValues.primaryKeyword,
+        });
+    },
+    onSuccess: (result) => {
+        setSeoResult(result);
+        toast({ title: 'SEO Analysis Complete', description: 'On-page SEO score has been updated.' });
+    },
+    onError: (error: any) => {
+        if (error.message !== 'Primary keyword is required for SEO analysis.') {
+            toast({ title: 'Error Checking SEO Score', description: error.message, variant: 'destructive' });
+        }
+    },
+  });
 
   const humanizeTextMutation = useMutation({
     mutationFn: async () => {
@@ -197,7 +227,7 @@ export default function AIBlogWriterPage() {
         blogTitle: formValues.blogTitle,
         primaryKeyword: formValues.primaryKeyword,
         secondaryKeyword: formValues.secondaryKeyword,
-        tone: formValues.tone as any,
+        tone: formValues.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
         targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
         aiAnalysisFeedback: analysisResult || undefined,
         humanizationLevel: humanizationLevel,
@@ -231,7 +261,7 @@ export default function AIBlogWriterPage() {
             blogTitle: formValues.blogTitle,
             primaryKeyword: formValues.primaryKeyword || '',
             secondaryKeyword: formValues.secondaryKeyword || '',
-            tone: formValues.tone as any,
+            tone: formValues.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
             targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
         };
 
@@ -265,32 +295,37 @@ export default function AIBlogWriterPage() {
     },
   });
 
-  const seoCheckMutation = useMutation({
+  const enhanceSeoMutation = useMutation({
     mutationFn: async () => {
-        if (!generatedContent?.blogPost) throw new Error("No content to analyze.");
-        const formValues = form.getValues();
-        if (!formValues.primaryKeyword) {
-            toast({ title: 'Primary Keyword Required', description: 'Please enter a primary keyword to check the SEO score.', variant: 'destructive' });
-            throw new Error('Primary keyword is required for SEO analysis.');
-        }
-
-        return analyzeOnPageSEO({
-            htmlContent: generatedContent.blogPost,
-            metaTitle: generatedContent.metaTitle || formValues.blogTitle,
-            metaDescription: generatedContent.metaDescription || '',
-            primaryKeyword: formValues.primaryKeyword,
-        });
+      if (!generatedContent?.blogPost || !seoResult) {
+        throw new Error("Cannot enhance SEO without content and an initial SEO analysis.");
+      }
+      const formValues = form.getValues();
+      const input: EnhanceSeoInput = {
+        htmlContent: generatedContent.blogPost,
+        metaTitle: generatedContent.metaTitle,
+        metaDescription: generatedContent.metaDescription,
+        primaryKeyword: formValues.primaryKeyword || '',
+        seoAnalysis: seoResult,
+      };
+      return enhanceSeo(input);
     },
     onSuccess: (result) => {
-        setSeoResult(result);
-        toast({ title: 'SEO Analysis Complete', description: 'On-page SEO score has been updated.' });
+        setGeneratedContent(prev => prev ? { 
+            ...prev,
+            blogPost: result.enhancedHtmlContent,
+            metaTitle: result.enhancedMetaTitle,
+            metaDescription: result.enhancedMetaDescription,
+        } : null);
+        toast({ title: 'SEO Enhancement Complete!', description: 'Content has been optimized.' });
+        // Automatically re-check SEO score
+        seoCheckMutation.mutate(result.enhancedHtmlContent);
     },
     onError: (error: any) => {
-        if (error.message !== 'Primary keyword is required for SEO analysis.') {
-            toast({ title: 'Error Checking SEO Score', description: error.message, variant: 'destructive' });
-        }
-    },
+      toast({ title: 'Error Enhancing SEO', description: error.message, variant: 'destructive' });
+    }
   });
+
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
@@ -418,7 +453,7 @@ export default function AIBlogWriterPage() {
           <form onSubmit={form.handleSubmit(handleGenerateBlog)}>
             <CardContent className="space-y-4">
               <FormField control={form.control} name="blogTitle" render={({ field }) => ( <FormItem><FormLabel>Blog Title</FormLabel><FormControl><Input placeholder="e.g., The Future of AI Writing" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl></FormItem> )} />
+              <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem><SelectItem value="Technical">Technical</SelectItem><SelectItem value="Storytelling">Storytelling</SelectItem><SelectItem value="Academic">Academic</SelectItem><SelectItem value="Empathetic">Empathetic</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
@@ -603,7 +638,7 @@ export default function AIBlogWriterPage() {
             Save Content
         </Button>
         
-        <div className="flex flex-col space-y-4">
+        <div className="flex flex-col space-y-6">
           <Card>
             <CardHeader className="items-center">
               <GaugeDisplay
@@ -620,8 +655,8 @@ export default function AIBlogWriterPage() {
                 <ScrollArea className="h-48 border rounded-md p-4">
                     <div className="space-y-4">
                         {analysisResult.flaggedSegments?.length ? analysisResult.flaggedSegments.map((item, index) => (
-                            <Alert key={index}>
-                                <AlertTriangle className="h-4 w-4" />
+                            <Alert key={index} variant="destructive">
+                                <ShieldAlert className="h-4 w-4" />
                                 <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
                                 <AlertDescription>{item.suggestion}</AlertDescription>
                             </Alert>
@@ -637,7 +672,7 @@ export default function AIBlogWriterPage() {
             )}
           </Card>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
                <CardHeader className="items-center">
                   <GaugeDisplay
@@ -655,7 +690,7 @@ export default function AIBlogWriterPage() {
                             <div className="space-y-4">
                                 {plagiarismResult.plagiarizedSegments.map((item, index) => (
                                     <Alert key={index} variant="destructive">
-                                        <AlertTriangle className="h-4 w-4" />
+                                        <ShieldAlert className="h-4 w-4" />
                                         <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
                                         <AlertDescription>{item.sourceSuggestion}</AlertDescription>
                                     </Alert>
@@ -679,7 +714,7 @@ export default function AIBlogWriterPage() {
                     isLoading={seoCheckMutation.isPending}
                     isInitial={seoResult === null}
                     valueMax={100}
-                    textSuffix="/100"
+                    textSuffix=""
                   />
               </CardHeader>
               {seoResult && (
@@ -707,6 +742,18 @@ export default function AIBlogWriterPage() {
               )}
             </Card>
           </div>
+          {seoResult && (
+            <div className="pt-2">
+                 <Button 
+                    className="w-full cta-button"
+                    onClick={() => enhanceSeoMutation.mutate()}
+                    disabled={enhanceSeoMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+                 >
+                    {enhanceSeoMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Rocket className="mr-2" />} 
+                    Enhance SEO Score
+                </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -10,7 +10,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const AnalyzeOnPageSEOInputSchema = z.object({
+export const AnalyzeOnPageSEOInputSchema = z.object({
   htmlContent: z.string().describe('The full HTML content of the blog post.'),
   metaTitle: z.string().describe('The meta title of the blog post.'),
   metaDescription: z.string().describe('The meta description for the blog post.'),
@@ -18,7 +18,7 @@ const AnalyzeOnPageSEOInputSchema = z.object({
 });
 export type AnalyzeOnPageSEOInput = z.infer<typeof AnalyzeOnPageSEOInputSchema>;
 
-const AnalyzeOnPageSEOOutputSchema = z.object({
+export const AnalyzeOnPageSEOOutputSchema = z.object({
   seoScore: z.number().min(0).max(100).describe('An overall on-page SEO score (0-100).'),
   scoreJustification: z.string().describe('A brief, high-level justification for the assigned score.'),
   whatIsDoneWell: z.array(z.string()).describe('A list of positive SEO elements that were found.'),
