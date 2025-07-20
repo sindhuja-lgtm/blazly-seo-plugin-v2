@@ -4,38 +4,6 @@
 
 @layer base {
   :root {
-    --background: 240 10% 97%; /* #F7F7F9 */
-    --foreground: 240 6% 10%; /* #1A1A1C */
-    --card: 0 0% 100%;
-    --card-foreground: 240 6% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 10%;
-    --primary: 257 69% 61%; /* #7F56D9 */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 240 5% 90%;
-    --secondary-foreground: 240 6% 10%;
-    --muted: 240 5% 90%;
-    --muted-foreground: 240 4% 46%;
-    --accent: 200 95% 60%; /* #3ABEF9 */
-    --accent-foreground: 240 6% 10%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 88%;
-    --input: 240 5% 96%;
-    --ring: 257 69% 61%;
-    --radius: 0.75rem;
-
-    --sidebar-background: 240 6% 10%; /* #1A1A1C */
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 257 69% 61%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 4% 16%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 4% 16%;
-    --sidebar-ring: 257 69% 61%;
-  }
-
-  .dark {
     --background: 240 6% 10%; /* #1A1A1C */
     --foreground: 0 0% 98%;
     --card: 240 4% 13%;
@@ -55,6 +23,7 @@
     --border: 240 4% 16%;
     --input: 240 4% 16%;
     --ring: 257 69% 61%;
+    --radius: 0.75rem;
 
     --sidebar-background: 240 6% 10%;
     --sidebar-foreground: 0 0% 98%;
@@ -119,7 +88,7 @@
     @apply mb-1;
   }
 
-  .dark [data-sidebar="sidebar"] {
+  [data-sidebar="sidebar"] {
     background-color: hsl(var(--sidebar-background));
   }
 }
@@ -144,6 +113,6 @@
   }
 
   .ai-highlight {
-    @apply bg-yellow-400/30 dark:bg-yellow-400/40 rounded-sm px-0.5 py-px;
+    @apply bg-yellow-400/40 rounded-sm px-0.5 py-px;
   }
 }
