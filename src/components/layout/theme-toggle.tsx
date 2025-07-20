@@ -1,40 +1,53 @@
 'use client';
 
 import * as React from 'react';
-import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
-
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Sun, Moon } from 'lucide-react';
 
 export function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    // Return a placeholder to prevent layout shift and hydration mismatch
+    return <div className="w-[98px] h-8" />;
+  }
+
+  const isChecked = theme === 'dark';
+
+  const handleCheckboxChange = () => {
+    setTheme(isChecked ? 'light' : 'dark');
+  };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon">
-          <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme('light')}>
-          Light
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('dark')}>
-          Dark
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('system')}>
-          System
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <label className='relative inline-flex cursor-pointer select-none items-center'>
+      <input
+        type='checkbox'
+        checked={isChecked}
+        onChange={handleCheckboxChange}
+        className='sr-only'
+      />
+      <span className='flex items-center text-sm font-medium text-foreground'>
+        <Sun className="h-5 w-5" />
+      </span>
+      <span
+        className={`slider mx-3 flex h-7 w-[52px] items-center rounded-full p-1 duration-200 ${
+          isChecked ? 'bg-primary' : 'bg-muted'
+        }`}
+      >
+        <span
+          className={`dot h-5 w-5 rounded-full bg-background shadow-md duration-200 ${
+            isChecked ? 'translate-x-[24px]' : ''
+          }`}
+        ></span>
+      </span>
+      <span className='flex items-center text-sm font-medium text-foreground'>
+        <Moon className="h-5 w-5" />
+      </span>
+    </label>
   );
 }
