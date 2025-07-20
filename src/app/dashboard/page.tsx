@@ -401,9 +401,20 @@ export default function AIBlogWriterPage() {
   };
 
   
-  const GaugeDisplay = ({ value, isLoading, isInitial, valueMax = 100, textSuffix = '%', title }: { value: number | null, isLoading: boolean, isInitial: boolean, valueMax?: number, textSuffix?: string, title: string }) => {
+  const GaugeDisplay = ({ value, isLoading, isInitial, valueMax = 100, textSuffix = '%', title, isReversed = false }: { value: number | null, isLoading: boolean, isInitial: boolean, valueMax?: number, textSuffix?: string, title: string, isReversed?: boolean }) => {
     const displayValue = value ?? 0;
+    const uniqueId = React.useId();
   
+    const getColor = (val: number) => {
+      const score = isReversed ? 100 - val : val;
+      if (score >= 90) return '#4caf50'; // Green
+      if (score >= 60) return '#a5d6a7'; // Light Green
+      if (score >= 40) return '#ffc107'; // Yellow
+      return '#f44336'; // Red
+    };
+
+    const gradientId = `gauge-gradient-${uniqueId}`;
+
     return (
       <div className="flex flex-col items-center justify-center">
         <h3 className="text-sm font-medium text-muted-foreground mb-2">{title}</h3>
@@ -416,29 +427,42 @@ export default function AIBlogWriterPage() {
             <p className="text-4xl font-bold text-muted-foreground">N/A</p>
           </div>
         ) : (
-          <Gauge
-            value={displayValue}
-            valueMax={valueMax}
-            startAngle={-110}
-            endAngle={110}
-            height={100}
-            width={180}
-            sx={(theme) => ({
-              [`& .MuiGauge-valueText`]: {
-                fontSize: 28,
-                fontWeight: 'bold',
-                transform: 'translate(0px, -5px)',
-                fill: theme.palette.mode === 'dark' ? 'white' : 'black',
-              },
-              [`& .MuiGauge-valueArc`]: {
-                fill: value !== null && value <= 40 ? '#4caf50' : value !== null && value <= 70 ? '#ffc107' : '#f44336',
-              },
-              [`& .MuiGauge-referenceArc`]: {
-                fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-              },
-            })}
-            text={({ value }) => `${value}${textSuffix}`}
-          />
+          <React.Fragment>
+            <svg width="0" height="0" style={{ position: 'absolute' }}>
+              <defs>
+                <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor={isReversed ? getColor(100) : getColor(0)} />
+                    <stop offset="25%" stopColor={isReversed ? getColor(75) : getColor(25)} />
+                    <stop offset="50%" stopColor={isReversed ? getColor(50) : getColor(50)} />
+                    <stop offset="75%" stopColor={isReversed ? getColor(25) : getColor(75)} />
+                    <stop offset="100%" stopColor={isReversed ? getColor(0) : getColor(100)} />
+                </linearGradient>
+              </defs>
+            </svg>
+            <Gauge
+              value={displayValue}
+              valueMax={valueMax}
+              startAngle={-110}
+              endAngle={110}
+              height={100}
+              width={180}
+              sx={(theme) => ({
+                [`& .MuiGauge-valueText`]: {
+                  fontSize: 28,
+                  fontWeight: 'bold',
+                  transform: 'translate(0px, -5px)',
+                  fill: theme.palette.mode === 'dark' ? 'white' : 'black',
+                },
+                [`& .MuiGauge-valueArc`]: {
+                  fill: `url(#${gradientId})`,
+                },
+                [`& .MuiGauge-referenceArc`]: {
+                  fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                },
+              })}
+              text={({ value }) => `${value}${textSuffix}`}
+            />
+          </React.Fragment>
         )}
       </div>
     );
@@ -694,6 +718,7 @@ export default function AIBlogWriterPage() {
                   value={analysisResult?.aiLikelihoodScore ?? null}
                   isLoading={analyzeContentMutation.isPending}
                   isInitial={analysisResult === null}
+                  isReversed={true}
               />
             </CardHeader>
             {analysisResult && (
@@ -728,6 +753,7 @@ export default function AIBlogWriterPage() {
                       value={plagiarismResult?.plagiarismScore ?? null}
                       isLoading={plagiarismCheckMutation.isPending}
                       isInitial={plagiarismResult === null}
+                      isReversed={true}
                   />
                </CardHeader>
                {plagiarismResult && (
