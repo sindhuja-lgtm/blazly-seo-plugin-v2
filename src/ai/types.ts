@@ -152,7 +152,7 @@ export type GenerateBlogPostInput = z.infer<typeof GenerateBlogPostInputSchema>;
   
 export const GenerateBlogPostOutputSchema = z.object({
     metaTitle: z.string().describe('A concise and SEO-friendly meta title for the blog post (around 50-60 characters), optimized for search engines and including the primary keyword if natural.'),
-    metaDescription: z.string().describe('A compelling plain text meta description (around 150-160 characters) that summarizes the blog post, includes the primary keyword twice, encourages clicks from search results, and does NOT contain the brand name or any HTML elements.'),
+    metaDescription: z.string().describe('A compelling plain text meta description (around 150-160 characters) that summarizes the blog post. It must be plain text and encourage clicks from search results.'),
     blogPost: z.string().describe('The generated blog post content in HTML format, including placeholders for multimedia and internal links.'),
     comparisonTableHtml: z.string().optional().describe('An optional, clean, unstyled HTML comparison table. This is returned as a separate field and is NOT included in the blogPost content.'),
     yourProductFetchResult: FetchUrlContentOutputSchema.optional().describe('Result of fetching your product URL, including any error.'),
@@ -221,3 +221,26 @@ export const DiscoverSeoKeywordsOutputSchema = z.object({
   keywords: z.array(KeywordSuggestionSchema).describe('A list of keyword suggestions.'),
 });
 export type DiscoverSeoKeywordsOutput = z.infer<typeof DiscoverSeoKeywordsOutputSchema>;
+
+
+// Schemas for: generate-content-strategy.ts
+export const GenerateContentStrategyInputSchema = z.object({
+  keyword: z.string().describe('The primary target keyword for the content strategy.'),
+});
+export type GenerateContentStrategyInput = z.infer<typeof GenerateContentStrategyInputSchema>;
+
+const TopicSchema = z.object({
+  title: z.string().describe('The SEO-friendly title for the blog post.'),
+  summary: z.string().describe('A brief summary of what the article will cover.'),
+  primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+  secondaryKeywords: z.array(z.string()).describe('A list of 2-4 related secondary keywords.'),
+});
+
+export const GenerateContentStrategyOutputSchema = z.object({
+  pillarTopic: TopicSchema.describe('The central, comprehensive pillar topic for the strategy.'),
+  clusterTopics: z.array(TopicSchema).describe('A list of more specific cluster topics that link to the pillar.'),
+  rankingProbability: z.number().min(0).max(100).describe('An estimated probability (0-100) of ranking on the first page of Google with this strategy.'),
+  strategySummary: z.string().describe('A brief summary of the overall strategy and justification for the ranking probability.'),
+  competition: z.enum(['Low', 'Medium', 'High']).describe('The estimated competition level for the keyword.'),
+});
+export type GenerateContentStrategyOutput = z.infer<typeof GenerateContentStrategyOutputSchema>;

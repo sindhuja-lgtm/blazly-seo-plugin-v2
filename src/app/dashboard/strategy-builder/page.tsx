@@ -1,0 +1,267 @@
+
+'use client';
+
+import React, { useState } from 'react';
+import { useForm, type SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useMutation } from '@tanstack/react-query';
+import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
+import type { GenerateContentStrategyOutput } from '@/ai/types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Gauge } from '@mui/x-charts/Gauge';
+import { Separator } from '@/components/ui/separator';
+
+const strategySchema = z.object({
+  keyword: z.string().min(2, 'Keyword must be at least 2 characters long.'),
+});
+
+type StrategyForm = z.infer<typeof strategySchema>;
+
+const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
+  const variant = {
+    Low: 'default',
+    Medium: 'secondary',
+    High: 'destructive',
+  }[level];
+
+  return <Badge variant={variant as any}>{level}</Badge>;
+};
+
+const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, isLoading: boolean, isInitial: boolean }) => {
+  const displayValue = value ?? 0;
+  const uniqueId = React.useId();
+
+  const getColor = (val: number) => {
+    if (val >= 75) return '#4caf50'; // Green
+    if (val >= 50) return '#a5d6a7'; // Light Green
+    if (val >= 25) return '#ffc107'; // Yellow
+    return '#f44336'; // Red
+  };
+
+  const gradientId = `gauge-gradient-${uniqueId}`;
+
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <h3 className="text-sm font-medium text-muted-foreground mb-2">Ranking Probability</h3>
+      {isLoading ? (
+        <div className="h-[100px] w-[180px] flex items-center justify-center">
+          <Loader2 className="w-12 h-12 animate-spin text-muted-foreground" />
+        </div>
+      ) : isInitial ? (
+        <div className="h-[100px] w-[180px] flex items-center justify-center">
+          <p className="text-4xl font-bold text-muted-foreground">N/A</p>
+        </div>
+      ) : (
+        <React.Fragment>
+          <svg width="0" height="0" style={{ position: 'absolute' }}>
+            <defs>
+              <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={getColor(0)} />
+                <stop offset="50%" stopColor={getColor(50)} />
+                <stop offset="100%" stopColor={getColor(100)} />
+              </linearGradient>
+            </defs>
+          </svg>
+          <Gauge
+            value={displayValue}
+            startAngle={-110}
+            endAngle={110}
+            height={100}
+            width={180}
+            sx={(theme) => ({
+              [`& .MuiGauge-valueText`]: {
+                fontSize: 28,
+                fontWeight: 'bold',
+                transform: 'translate(0px, -5px)',
+                fill: theme.palette.mode === 'dark' ? 'white' : 'black',
+              },
+              [`& .MuiGauge-valueArc`]: {
+                fill: `url(#${gradientId})`,
+              },
+              [`& .MuiGauge-referenceArc`]: {
+                fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+              },
+            })}
+            text={({ value }) => `${value}%`}
+          />
+        </React.Fragment>
+      )}
+    </div>
+  );
+};
+
+
+export default function StrategyBuilderPage() {
+  const { toast } = useToast();
+  const [strategyResult, setStrategyResult] = useState<GenerateContentStrategyOutput | null>(null);
+
+  const form = useForm<StrategyForm>({
+    resolver: zodResolver(strategySchema),
+    defaultValues: {
+      keyword: '',
+    },
+  });
+
+  const strategyMutation = useMutation({
+    mutationFn: (keyword: string) => generateContentStrategy({ keyword }),
+    onSuccess: (data) => {
+      setStrategyResult(data);
+      if (!data) {
+        toast({ title: 'No strategy found', description: 'Try a different keyword.', variant: 'destructive' });
+      } else {
+        toast({ title: 'Strategy Built!', description: 'Your new content strategy is ready.' });
+      }
+    },
+    onError: (error) => {
+      toast({ title: 'Error building strategy', description: error.message, variant: 'destructive' });
+      setStrategyResult(null);
+    },
+  });
+
+  const onSubmit: SubmitHandler<StrategyForm> = (data) => {
+    setStrategyResult(null);
+    strategyMutation.mutate(data.keyword);
+  };
+
+  return (
+    <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
+      <Card className="max-w-4xl mx-auto shadow-lg">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <Network className="w-8 h-8 text-primary" />
+            <div>
+              <CardTitle className="text-2xl">Content Strategy Builder</CardTitle>
+              <CardDescription>Enter a keyword to build a pillar & cluster content model.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-center gap-2">
+              <FormField
+                control={form.control}
+                name="keyword"
+                render={({ field }) => (
+                  <FormItem className="flex-grow">
+                    <FormLabel className="sr-only">Keyword</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="e.g., 'email marketing' or 'indoor plants'"
+                        {...field}
+                        className="text-base"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" disabled={strategyMutation.isPending} size="lg">
+                {strategyMutation.isPending ? (
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                ) : (
+                  <Lightbulb className="mr-2 h-5 w-5" />
+                )}
+                Build Strategy
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+
+      {strategyMutation.isPending && (
+        <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+          <CardHeader>
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="flex justify-around items-center p-4 border rounded-lg">
+                 <div className="flex flex-col items-center space-y-2">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-6 w-16" />
+                 </div>
+                 <GaugeDisplay value={null} isLoading={true} isInitial={false} />
+             </div>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Separator/>
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </CardContent>
+        </Card>
+      )}
+
+      {strategyResult && !strategyMutation.isPending && (
+         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+            <CardHeader>
+                <CardTitle className="text-2xl flex items-center gap-2">
+                  <TrendingUp className="w-8 h-8 text-primary"/>
+                  Content Strategy for "{form.getValues('keyword')}"
+                </CardTitle>
+                <CardDescription>{strategyResult.strategySummary}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="flex flex-col md:flex-row justify-around items-center p-4 border rounded-lg bg-muted/30">
+                     <div className="flex flex-col items-center space-y-2 mb-4 md:mb-0">
+                        <h3 className="text-sm font-medium text-muted-foreground">Competition Level</h3>
+                        <CompetitionBadge level={strategyResult.competition} />
+                     </div>
+                     <GaugeDisplay value={strategyResult.rankingProbability} isLoading={false} isInitial={false} />
+                </div>
+                
+                <div>
+                  <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
+                  <Card className="bg-background">
+                    <CardHeader>
+                      <CardTitle>{strategyResult.pillarTopic.title}</CardTitle>
+                      <CardDescription>{strategyResult.pillarTopic.summary}</CardDescription>
+                    </CardHeader>
+                    <CardFooter className="flex flex-wrap gap-2">
+                        <Badge variant="outline">{strategyResult.pillarTopic.primaryKeyword}</Badge>
+                        {strategyResult.pillarTopic.secondaryKeywords.map((sk, i) => (
+                           <Badge variant="secondary" key={i}>{sk}</Badge>
+                        ))}
+                    </CardFooter>
+                  </Card>
+                </div>
+                
+                <div>
+                   <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
+                    <Accordion type="single" collapsible className="w-full">
+                       {strategyResult.clusterTopics.map((topic, index) => (
+                           <AccordionItem value={`item-${index}`} key={index}>
+                                <AccordionTrigger className="font-semibold hover:no-underline">{topic.title}</AccordionTrigger>
+                                <AccordionContent>
+                                    <p className="mb-4 text-muted-foreground">{topic.summary}</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Badge variant="outline">{topic.primaryKeyword}</Badge>
+                                        {topic.secondaryKeywords.map((sk, i) => (
+                                           <Badge variant="secondary" key={i}>{sk}</Badge>
+                                        ))}
+                                    </div>
+                                </AccordionContent>
+                           </AccordionItem>
+                       ))}
+                    </Accordion>
+                </div>
+            </CardContent>
+            <CardFooter>
+                <Button className="w-full cta-button">
+                    <Target className="mr-2"/> Save Strategy (Coming Soon)
+                </Button>
+            </CardFooter>
+         </Card>
+      )}
+    </div>
+  );
+}
