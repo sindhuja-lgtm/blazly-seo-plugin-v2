@@ -4,32 +4,32 @@
 
 @layer base {
   :root {
-    --background: 220 13% 96%; /* #F5F7FA (Off-white) */
-    --foreground: 0 0% 0%; /* #000000 (Black) */
+    --background: 220 13% 96%;
+    --foreground: 0 0% 0%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
-    --primary: 258 64% 59%; /* #7F56D9 */
+    --primary: 258 64% 59%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 258 55% 52%; /* #6937c8 */
+    --primary-hover: 258 55% 52%;
     --secondary: 220 13% 91%;
     --secondary-foreground: 215 14% 34%;
     --muted: 220 13% 91%;
-    --muted-foreground: 215 9% 51%; /* #A0AEC0 (was #718096) */
-    --accent: 213 89% 61%; /* #3ABEF9 (Sky Blue Accent) */
+    --muted-foreground: 215 9% 51%;
+    --accent: 213 89% 61%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 210 22% 84%; /* #CBD5E0 (Cloud Gray) */
+    --border: 210 22% 84%;
     --input: 210 22% 84%;
     --ring: 213 89% 61%;
-    --chart-1: 157 77% 57%; /* #3BE8B0 (Mint Radiance start) */
+    --chart-1: 157 77% 57%;
     --chart-2: 0 0% 50%;
     --chart-3: 0 0% 70%;
-    --chart-4: 45 100% 51%; /* #FFC107 (Solar Pulse start) */
+    --chart-4: 45 100% 51%;
     --chart-5: 0 0% 60%;
-    --sidebar-background: 225 41% 20%; /* #1E2A47 (Deep Indigo) */
+    --sidebar-background: 225 41% 20%;
     --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 225 41% 30%;
     --sidebar-primary-foreground: 0 0% 98%;
@@ -37,7 +37,7 @@
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 225 41% 25%;
     --sidebar-ring: 0 0% 98%;
-    --radius: 0.5rem; /* 8px */
+    --radius: 0.5rem;
   }
 
   .dark {

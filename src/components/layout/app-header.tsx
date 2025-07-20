@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { ThemeToggle } from '@/components/layout/theme-toggle';
 
 export function AppHeader() {
   return (
@@ -10,6 +11,7 @@ export function AppHeader() {
       <div className="w-full flex-1">
         {/* Can add search or other header items here */}
       </div>
+      <ThemeToggle />
     </header>
   );
 }
