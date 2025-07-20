@@ -680,7 +680,6 @@ export default function AIBlogWriterPage() {
             {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
             Save Content
         </Button>
-
         <div className="flex flex-col space-y-4">
             <GaugeDisplay
                 title="AI Content Score"
@@ -688,20 +687,24 @@ export default function AIBlogWriterPage() {
                 isLoading={analyzeContentMutation.isPending}
                 isInitial={analysisResult === null}
             />
-            <GaugeDisplay
-                title="Plagiarism Score"
-                value={plagiarismResult?.plagiarismScore ?? null}
-                isLoading={plagiarismCheckMutation.isPending}
-                isInitial={plagiarismResult === null}
-            />
-            <GaugeDisplay
-                title="On-Page SEO Score"
-                value={seoResult?.seoScore ?? null}
-                isLoading={seoCheckMutation.isPending}
-                isInitial={seoResult === null}
-                valueMax={100}
-                textSuffix="/100"
-            />
+            <Card>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
+                     <GaugeDisplay
+                        title="Plagiarism Score"
+                        value={plagiarismResult?.plagiarismScore ?? null}
+                        isLoading={plagiarismCheckMutation.isPending}
+                        isInitial={plagiarismResult === null}
+                    />
+                    <GaugeDisplay
+                        title="On-Page SEO Score"
+                        value={seoResult?.seoScore ?? null}
+                        isLoading={seoCheckMutation.isPending}
+                        isInitial={seoResult === null}
+                        valueMax={100}
+                        textSuffix="/100"
+                    />
+                </div>
+            </Card>
         </div>
       </div>
     </div>
