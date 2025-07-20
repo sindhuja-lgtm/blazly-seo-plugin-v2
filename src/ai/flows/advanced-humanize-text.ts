@@ -1,0 +1,189 @@
+'use server';
+/**
+ * @fileOverview An AI text humanization agent that uses detailed feedback and specific stylistic directives.
+ *
+ * - advancedHumanizeText - A function that handles the text humanization process.
+ * - AdvancedHumanizeTextInput - The input type for the advancedHumanizeText function.
+ * - AdvancedHumanizeTextOutput - The return type for the advancedHumanizeText function.
+ */
+
+import {ai}from '@/ai/genkit';
+import {z}from 'genkit';
+
+const AIAnalysisFeedbackSchema = z.object({
+  perplexityIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of text predictability."),
+  perplexityJustification: z.string().optional().describe("Reasoning for the perplexity assessment."),
+  burstinessIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of sentence length and structure variation."),
+  burstinessJustification: z.string().optional().describe("Reasoning for the burstiness assessment."),
+  patternAnalysis: z.string().optional().describe("Notes on repetitive phrases, formality, structural tendencies, or other AI-like patterns observed."),
+  identifiedPatterns: z.array(z.string()).optional().describe("Specific examples of repetitive or AI-like patterns found in the text, if any."),
+  stylisticObservations: z.string().optional().describe("Other relevant stylistic observations."),
+}).optional().describe('Feedback from a previous AI content analysis to guide humanization.');
+export type AIAnalysisFeedback = z.infer<typeof AIAnalysisFeedbackSchema>;
+
+const AdvancedHumanizeTextInputSchema = z.object({
+  htmlContent: z.string().describe('The HTML content to humanize.'),
+  blogTitle: z.string().optional().describe('The title of the blog post, for context.'),
+  primaryKeyword: z.string().optional().describe('The primary keyword for SEO, to maintain if possible.'),
+  secondaryKeyword: z.string().optional().describe('The secondary keyword for SEO, to maintain if possible.'),
+  tone: z
+    .enum([
+      'Informative',
+      'Casual',
+      'Formal',
+      'Humorous',
+      'Persuasive',
+      'Technical',
+      'Storytelling',
+      'Academic',
+      'Empathetic',
+    ])
+    .optional()
+    .describe('The desired tone of the humanized text. If not provided, will try to match existing or use a general engaging tone. This will override some general humanization rules if they conflict (e.g. a "Formal" tone will override a general instruction for "conversational" style).'),
+  targetWordCount: z.number().optional().describe('The approximate target word count for the humanized text. If not provided, will aim for similar length.'),
+  aiAnalysisFeedback: AIAnalysisFeedbackSchema,
+  humanizationLevel: z.number().min(1).optional().describe('The level of humanization strictness to apply. Higher levels mean more aggressive rewriting. Starts at 1.'),
+});
+export type AdvancedHumanizeTextInput = z.infer<typeof AdvancedHumanizeTextInputSchema>;
+
+const AdvancedHumanizeTextOutputSchema = z.object({
+  humanizedHtmlContent: z.string().optional().describe('The humanized HTML content.'),
+  unavoidableTriggers: z.array(z.string()).optional().describe('A list of any strictly forbidden words/phrases that were necessary to keep for core meaning.'),
+  error: z.string().optional().describe('An error message if the humanization process failed.'),
+});
+export type AdvancedHumanizeTextOutput = z.infer<typeof AdvancedHumanizeTextOutputSchema>;
+
+export async function advancedHumanizeText(
+  input: AdvancedHumanizeTextInput
+): Promise<AdvancedHumanizeTextOutput> {
+  return advancedHumanizeTextFlow(input);
+}
+
+const advancedHumanizeTextPrompt = ai.definePrompt({
+  name: 'advancedHumanizeTextPrompt',
+  input: {schema: AdvancedHumanizeTextInputSchema},
+  output: {schema: AdvancedHumanizeTextOutputSchema.omit({ error: true }) },
+  prompt: `You are a hyper-critical professional editor. Your single most important task is to rewrite the provided HTML content to make it sound completely human-written and to be undetectable by any AI detection tool. You must follow every single rule provided below without exception. Failure to follow even one rule is a complete failure of the task.
+
+## Execution Plan (Mandatory Steps):
+
+1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, humanization level, and prior AI feedback). Internalize these constraints.
+2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of the "Grammar and Style Rules" and the "Human Writing Guidelines" listed below. Be extremely meticulous.
+3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. Preserve the original HTML structure (headings, paragraphs, lists).
+4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
+5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
+
+## Contextual Information:
+
+HTML Content to Humanize:
+<content_to_humanize>
+{{{htmlContent}}}
+</content_to_humanize>
+
+{{#if blogTitle}}Blog Title: {{{blogTitle}}}{{/if}}
+{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}} (maintain its presence naturally){{/if}}
+{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}} (maintain its presence naturally){{/if}}
+{{#if tone}}Desired Tone: {{{tone}}} (This tone takes precedence if it conflicts with general humanization rules below.){{/if}}
+{{#if targetWordCount}}Target WordCount: Approximately {{{targetWordCount}}} words{{/if}}
+
+{{#if aiAnalysisFeedback}}
+**PRIORITY - Previous AI Analysis Feedback**: You must focus meticulously on correcting these specific issues from a prior analysis. This is your most important guide.
+
+-   Perplexity was '{{aiAnalysisFeedback.perplexityIndicator}}'. Reason: "{{aiAnalysisFeedback.perplexityJustification}}". **Action**: If perplexity was 'low' or 'medium', you MUST drastically increase it. Use more complex and varied sentence structures, less predictable vocabulary, and nuanced phrasing.
+-   Burstiness was '{{aiAnalysisFeedback.burstinessIndicator}}'. Reason: "{{aiAnalysisfeedback.burstinessJustification}}". **Action**: If burstiness was 'low' or 'medium', you MUST dramatically increase it. Mix very short, punchy sentences with longer, more descriptive ones. Avoid uniform sentence lengths at all costs.
+-   General patterns observed: "{{aiAnalysisFeedback.patternAnalysis}}". **Action**: You MUST eliminate these patterns.
+-   Specific AI-like phrases found: {{#each aiAnalysisFeedback.identifiedPatterns}}"{{{this}}}" {{/each}}. **Action**: You MUST eradicate these specific phrases and any similar constructions.
+-   Other stylistic notes: "{{aiAnalysisFeedback.stylisticObservations}}". **Action**: You MUST incorporate changes to address these notes.
+{{/if}}
+
+{{#if humanizationLevel}}
+**Strictness Level: {{humanizationLevel}}**. This is humanization pass number {{humanizationLevel}}.
+{{#if isStricterPass}}
+The previous version was unsatisfactory. You must be even more aggressive in your rewriting. Re-evaluate every single sentence. Do not be conservative. If a sentence is merely "acceptable," rewrite it to be "exceptional."
+{{/if}}
+{{/if}}
+
+## I. Grammar and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
+
+-   **Currency and Cultural Context**: All monetary values MUST be expressed in US Dollars ($). The content should be culturally relevant to an American audience, using US examples, locations, or references where appropriate.
+-   **Language**: All output MUST be in American English (en-US). This includes spelling (e.g., 'color', 'organize'), grammar, and vocabulary.
+-   **No Hyphens**: Avoid using hyphens. Write compound modifiers as separate words (e.g., "state of the art" not "state-of-the-art").
+-   **No Contractions**: Always use the full form of words. For example, write "you are" instead of "you're", "it is" instead of "it's", and "do not" instead of "don't".
+
+## II. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
+
+You must AVOID the following words, phrases, and patterns. This is not a suggestion.
+
+### 1. ABSOLUTELY FORBIDDEN AI Phrases
+-   "play a significant role in shaping", "showcasing", "remarked", "aligns", "aims to explore", "today’s fast-paced world", "notable works include", "surpassing", "tragically", "impacting", "objective study aimed", "research needed to understand", "despite facing", "today’s digital age", "expressed excitement", "provide a valuable insight", "left an indelible mark", "an unwavering commitment", "open a new avenue", "a stark reminder".
+
+### 2. FORBIDDEN Corporate & Marketing Jargon (REPLACE WITH SIMPLER TERMS)
+-   leverage, synergize, robust, holistic, streamline, seamless, dynamic, delve into, explore, unleash, harness, propel, elevate, cultivate, revolutionize, game-changing, cutting-edge, breakthrough.
+-   "seamless collaboration", "one single source of truth", "plugging revenue leak", "delivering even more value", "Data-Driven Decisions", "robust reporting capabilities".
+
+### 3. FORBIDDEN Reddit-Reported AI Clichés
+-   meticulous, navigating, complexities, realm, understanding, dive/delving, delve, shall, tailored, underpins, everchanging, ever-evolving, "the world of", embark, journey, hey, "game changer", "designed to enhance", "it is advisable", daunting, "when it comes to", amongst, "unlock/unveil the secrets", tapestry, bustling, testament, metropolis, fancy, "navigate all the noise", "Let’s dive in and figure it out", "spinning several plates at once", "the kind that's-supposed to fit everyone".
+
+### 4. FORBIDDEN Overused N-Grams & Transitions
+-   **4-word phrases to avoid**: "in the face of", "at the same time", "in the realm of", "valuable insights into the", "plays a crucial role", "with the help of", "underscores the importance of", "in the form of".
+-   **3-word phrases to avoid**: "the importance of", "in order to", "insights into the", "one of the", "be able to", "the fact that", "understanding of the".
+-   **Stilted Transitions to avoid**: accordingly, additionally, arguably, certainly, consequently, hence, indeed, moreover, nevertheless, nonetheless, notwithstanding, thus, undoubtedly.
+-   **CRITICAL: THE WORD "However" IS FORBIDDEN. DO NOT USE IT.**
+
+### 5. FORBIDDEN Generic Adjectives, Nouns & Paragraph Starters
+-   **Adjectives**: adept, commendable, dynamic, efficient, ever-evolving, exciting, exemplary, innovative, invaluable, robust, seamless, synergistic, thought-provoking, transformative, utmost, vibrant, vital.
+-   **Nouns**: efficiency, innovation, integration, landscape, optimization, tapestry, transformation.
+-   **Paragraph Starters**: "In today’s world,", "In the era of,", "In recent times,", "As technology evolves,", "With the rise of,", "Today,", "Currently,", "In this article,".
+
+### 6. FORBIDDEN Generic Transitions & Fillers
+-   **Instead of**: "In conclusion,", "In summary,", "To sum up" -> **Try**: "So what’s the takeaway?", "All in all,", or just a natural concluding thought.
+-   **Instead of**: "It is important to note that…", "It's worth mentioning that..." -> **Try**: Stating the point directly, or if necessary, use "Notably,".
+
+Remember your execution plan. Analyze, rewrite, and verify. Your final output must be perfect.
+`,
+});
+
+
+const advancedHumanizeTextFlow = ai.defineFlow(
+  {
+    name: 'advancedHumanizeTextFlow',
+    inputSchema: AdvancedHumanizeTextInputSchema,
+    outputSchema: AdvancedHumanizeTextOutputSchema,
+  },
+  async (input: AdvancedHumanizeTextInput): Promise<AdvancedHumanizeTextOutput> => {
+    try {
+      // Increase temperature for subsequent, stricter humanization passes to encourage creativity
+      const temperature = (input.humanizationLevel && input.humanizationLevel > 1) ? 0.85 : 0.75;
+      
+      const isStricterPass = input.humanizationLevel && input.humanizationLevel > 1;
+
+      const response = await advancedHumanizeTextPrompt(
+        {...input, isStricterPass: isStricterPass } as any,
+        {
+          config: { temperature },
+        }
+      );
+
+      if (!response || !response.output || !response.output.humanizedHtmlContent) {
+        console.error('advancedHumanizeTextFlow: LLM did not return a valid output structure.');
+        return { error: 'AI model did not return the expected output for text humanization.' };
+      }
+      return response.output;
+    } catch (error: any) {
+      console.error('Error in advancedHumanizeTextFlow:', error);
+      let detailMessage = 'No specific detail available.';
+      if (error instanceof Error) {
+        detailMessage = error.message;
+         if ((error as any).cause) {
+          detailMessage += ` | Cause: ${String((error as any).cause)}`;
+        }
+        if ((error as any).details) {
+             detailMessage += ` | Details: ${String((error as any).details)}`;
+        }
+      } else if (typeof error === 'string') {
+        detailMessage = error;
+      }
+      return { error: `[advancedHumanizeTextFlow] Failed to humanize text. Detail: ${detailMessage}` };
+    }
+  }
+);

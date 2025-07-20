@@ -14,10 +14,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
+import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -66,6 +67,7 @@ export default function AIBlogWriterPage() {
 
   const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [humanizationLevel, setHumanizationLevel] = useState(0);
   const [aiScore, setAiScore] = useState<string>('N/A');
   const [plagiarismScore, setPlagiarismScore] = useState<string>('N/A');
 
@@ -110,6 +112,7 @@ export default function AIBlogWriterPage() {
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
         setIsGenerating(true);
+        setHumanizationLevel(0); // Reset on new generation
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -117,7 +120,7 @@ export default function AIBlogWriterPage() {
             blogTitle: data.blogTitle,
             primaryKeyword: data.primaryKeyword,
             secondaryKeyword: data.secondaryKeyword,
-            tone: data.tone as any, // Cast because form schema is string but flow schema is enum
+            tone: data.tone as any,
             targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
@@ -144,6 +147,42 @@ export default function AIBlogWriterPage() {
     }
   });
 
+  const humanizeMutation = useMutation({
+    mutationFn: async () => {
+        if (!generatedContent?.blogPost) throw new Error("No content to humanize.");
+        
+        const currentLevel = humanizationLevel + 1;
+        setHumanizationLevel(currentLevel);
+
+        const formValues = form.getValues();
+        const input: AdvancedHumanizeTextInput = {
+            htmlContent: generatedContent.blogPost,
+            blogTitle: formValues.blogTitle,
+            primaryKeyword: formValues.primaryKeyword,
+            secondaryKeyword: formValues.secondaryKeyword,
+            tone: formValues.tone as any,
+            targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : undefined,
+            humanizationLevel: currentLevel,
+            // aiAnalysisFeedback can be added here if available
+        };
+
+        return advancedHumanizeText(input);
+    },
+    onSuccess: (result) => {
+        if (result.error) {
+            toast({ title: 'Humanization Failed', description: result.error, variant: 'destructive' });
+            return;
+        }
+        if (result.humanizedHtmlContent) {
+            setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent! } : null);
+            toast({ title: `Humanization Pass ${humanizationLevel + 1} Complete`, description: 'The content has been refined.' });
+        }
+    },
+    onError: (error) => {
+        toast({ title: 'Error humanizing content', description: error.message, variant: 'destructive' });
+    }
+  });
+
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
@@ -161,7 +200,6 @@ export default function AIBlogWriterPage() {
         title: generatedContent.metaTitle,
         content: generatedContent.blogPost,
         tone: form.getValues('tone'),
-        // Other fields like aiScore can be added here
     });
   };
 
@@ -306,7 +344,7 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending}>
+              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || humanizeMutation.isPending}>
                 {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
                 Generate Blog
               </Button>
@@ -357,7 +395,14 @@ export default function AIBlogWriterPage() {
         </Card>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button className="w-full justify-center cta-button"><Sparkles className="mr-2" /> Humanize it</Button>
+          <Button 
+            className="w-full justify-center cta-button" 
+            onClick={() => humanizeMutation.mutate()}
+            disabled={humanizeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+          >
+            {humanizeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Sparkles className="mr-2" />} 
+            Humanize it
+          </Button>
           <Button className="w-full justify-center cta-button"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
