@@ -175,7 +175,7 @@ export default function DashboardLayout({
         </SidebarContent>
         <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
           <SidebarMenu>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/upgrade')}
@@ -190,7 +190,7 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
                 isActive={pathname.startsWith('/dashboard/docs')}
