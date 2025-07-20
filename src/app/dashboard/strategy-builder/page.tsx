@@ -398,44 +398,33 @@ export default function StrategyBuilderPage() {
                 
                 <div>
                   <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>New Cluster Topics ({enhancedStrategyResult.newClusterTopics.length})</h3>
-                    <Accordion type="single" collapsible className="w-full">
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                        {enhancedStrategyResult.newClusterTopics.map((topic, index) => (
-                           <AccordionItem value={`item-${index}`} key={index}>
-                                <AccordionTrigger className="font-semibold hover:no-underline">{topic.title}</AccordionTrigger>
-                                <AccordionContent>
-                                    <p className="mb-4 text-muted-foreground">{topic.summary}</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Badge variant="outline">{topic.primaryKeyword}</Badge>
-                                        {topic.secondaryKeywords.map((sk, i) => (
-                                           <Badge variant="secondary" key={i}>{sk}</Badge>
-                                        ))}
-                                    </div>
-                                </AccordionContent>
-                           </AccordionItem>
+                           <TopicCard topic={topic} key={index}/>
                        ))}
-                    </Accordion>
+                    </div>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>On-Page SEO Ideas</h3>
+                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>On-Page SEO Checklist</h3>
                         <div className="space-y-3">
                         {enhancedStrategyResult.onPageSeoIdeas.map((idea, index) => (
                             <Alert key={index}>
                                 <DraftingCompass className="h-4 w-4" />
-                                <AlertTitle>Idea {index + 1}</AlertTitle>
+                                <AlertTitle>Step {index + 1}</AlertTitle>
                                 <AlertDescription>{idea}</AlertDescription>
                             </Alert>
                         ))}
                         </div>
                     </div>
                      <div>
-                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>Off-Page SEO Ideas</h3>
+                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>Off-Page SEO Checklist</h3>
                          <div className="space-y-3">
                         {enhancedStrategyResult.offPageSeoIdeas.map((idea, index) => (
                             <Alert key={index}>
                                 <DraftingCompass className="h-4 w-4" />
-                                <AlertTitle>Idea {index + 1}</AlertTitle>
+                                <AlertTitle>Step {index + 1}</AlertTitle>
                                 <AlertDescription>{idea}</AlertDescription>
                             </Alert>
                         ))}
