@@ -132,7 +132,7 @@
 
   /* New Sidebar background */
   .dark {
-    --sidebar-background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(213, 89%, 61%, 0.2) 100%);
+    --sidebar-background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(203, 94%, 60%, 0.2) 100%);
   }
 
   [data-sidebar="sidebar"] {
