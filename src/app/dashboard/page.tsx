@@ -285,6 +285,9 @@ export default function AIBlogWriterPage() {
                         placeholder="Generated Meta Title will appear here..." 
                         className="min-h-[40px]"
                     />
+                    <p className="text-xs text-muted-foreground text-right mt-1">
+                        {generatedContent?.metaTitle?.length || 0} characters
+                    </p>
                 </div>
                 <div>
                     <Label>Meta Description</Label>
@@ -293,6 +296,9 @@ export default function AIBlogWriterPage() {
                         onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} 
                         placeholder="Generated Meta Description will appear here..." 
                     />
+                    <p className="text-xs text-muted-foreground text-right mt-1">
+                        {generatedContent?.metaDescription?.length || 0} characters
+                    </p>
                 </div>
                 
                 <RichTextEditor
