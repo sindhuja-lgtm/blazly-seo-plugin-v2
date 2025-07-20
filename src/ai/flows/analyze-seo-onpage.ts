@@ -8,23 +8,13 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+  AnalyzeOnPageSEOInputSchema,
+  type AnalyzeOnPageSEOInput,
+  AnalyzeOnPageSEOOutputSchema,
+  type AnalyzeOnPageSEOOutput
+} from '@/ai/types';
 
-export const AnalyzeOnPageSEOInputSchema = z.object({
-  htmlContent: z.string().describe('The full HTML content of the blog post.'),
-  metaTitle: z.string().describe('The meta title of the blog post.'),
-  metaDescription: z.string().describe('The meta description for the blog post.'),
-  primaryKeyword: z.string().describe('The primary keyword to analyze for.'),
-});
-export type AnalyzeOnPageSEOInput = z.infer<typeof AnalyzeOnPageSEOInputSchema>;
-
-export const AnalyzeOnPageSEOOutputSchema = z.object({
-  seoScore: z.number().min(0).max(100).describe('An overall on-page SEO score (0-100).'),
-  scoreJustification: z.string().describe('A brief, high-level justification for the assigned score.'),
-  whatIsDoneWell: z.array(z.string()).describe('A list of positive SEO elements that were found.'),
-  areasForImprovement: z.array(z.string()).describe('A list of specific, actionable suggestions for improvement.'),
-});
-export type AnalyzeOnPageSEOOutput = z.infer<typeof AnalyzeOnPageSEOOutputSchema>;
 
 export async function analyzeOnPageSEO(input: AnalyzeOnPageSEOInput): Promise<AnalyzeOnPageSEOOutput> {
   return analyzeOnPageSEOFlow(input);

@@ -8,24 +8,12 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-import {AnalyzeOnPageSEOOutputSchema} from './analyze-seo-onpage';
-
-export const EnhanceSeoInputSchema = z.object({
-  htmlContent: z.string().describe('The full HTML content of the blog post to enhance.'),
-  metaTitle: z.string().describe('The current meta title of the blog post.'),
-  metaDescription: z.string().describe('The current meta description for the blog post.'),
-  primaryKeyword: z.string().describe('The primary keyword to optimize for.'),
-  seoAnalysis: AnalyzeOnPageSEOOutputSchema.describe('The results from a previous on-page SEO analysis.'),
-});
-export type EnhanceSeoInput = z.infer<typeof EnhanceSeoInputSchema>;
-
-export const EnhanceSeoOutputSchema = z.object({
-  enhancedHtmlContent: z.string().describe('The rewritten HTML content, optimized for SEO.'),
-  enhancedMetaTitle: z.string().describe('The rewritten meta title, optimized for SEO.'),
-  enhancedMetaDescription: z.string().describe('The rewritten meta description, optimized for SEO.'),
-});
-export type EnhanceSeoOutput = z.infer<typeof EnhanceSeoOutputSchema>;
+import {
+  EnhanceSeoInputSchema,
+  type EnhanceSeoInput,
+  EnhanceSeoOutputSchema,
+  type EnhanceSeoOutput
+} from '@/ai/types';
 
 
 export async function enhanceSeo(input: EnhanceSeoInput): Promise<EnhanceSeoOutput> {

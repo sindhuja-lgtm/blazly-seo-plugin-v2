@@ -9,25 +9,13 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+  AnalyzeContentAuthenticityInputSchema,
+  type AnalyzeContentAuthenticityInput,
+  AnalyzeContentAuthenticityOutputSchema,
+  type AnalyzeContentAuthenticityOutput
+} from '@/ai/types';
 
-const AnalyzeContentAuthenticityInputSchema = z.object({
-  textContent: z.string().describe('The plain text content to be analyzed.'),
-});
-export type AnalyzeContentAuthenticityInput = z.infer<typeof AnalyzeContentAuthenticityInputSchema>;
-
-const FlaggedSegmentSchema = z.object({
-  segment: z.string().describe("The exact word or short phrase from the input text that is problematic."),
-  suggestion: z.string().describe("A brief suggestion on how to improve or rephrase this segment (e.g., 'Consider rephrasing for clarity', 'Replace with a simpler word', 'This phrase is common in AI text'). Keep suggestions concise, max 1-2 short sentences."),
-});
-export type FlaggedSegment = z.infer<typeof FlaggedSegmentSchema>;
-
-const AnalyzeContentAuthenticityOutputSchema = z.object({
-  aiLikelihoodScore: z.number().min(0).max(100).describe('An estimated likelihood (0-100) that the text was AI-generated. 0 means very human-like, 100 means very AI-like.'),
-  justification: z.string().describe('A brief justification for the assigned score, highlighting observed characteristics and explaining why the score is at its current level (not higher or lower).'),
-  flaggedSegments: z.array(FlaggedSegmentSchema).optional().describe('A list of specific text segments (words or short phrases) that are AI-like and suggestions for them. Aim for up to 10-15 distinct segments. Prioritize segments that most strongly indicate AI origin.'),
-});
-export type AnalyzeContentAuthenticityOutput = z.infer<typeof AnalyzeContentAuthenticityOutputSchema>;
 
 export async function analyzeContentAuthenticity(input: AnalyzeContentAuthenticityInput): Promise<AnalyzeContentAuthenticityOutput> {
   return analyzeContentAuthenticityFlow(input);

@@ -17,13 +17,22 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket } from 'lucide-react';
-import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
-import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
-import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
-import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
-import { analyzeOnPageSEO, type AnalyzeOnPageSEOOutput } from '@/ai/flows/analyze-seo-onpage';
-import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
-import { enhanceSeo, type EnhanceSeoInput, type EnhanceSeoOutput } from '@/ai/flows/enhance-seo';
+import { generateBlogPost } from '@/ai/flows/generate-blog-post';
+import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
+import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
+import { rewritePlagiarismFree } from '@/ai/flows/rewrite-plagiarism-free';
+import { analyzeOnPageSEO } from '@/ai/flows/analyze-seo-onpage';
+import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
+import { enhanceSeo } from '@/ai/flows/enhance-seo';
+import type { 
+    GenerateBlogPostInput, GenerateBlogPostOutput,
+    AnalyzeContentAuthenticityOutput,
+    CheckPlagiarismOutput,
+    RewritePlagiarismFreeInput,
+    AnalyzeOnPageSEOOutput,
+    AdvancedHumanizeTextInput,
+    EnhanceSeoInput,
+} from '@/ai/types';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -160,7 +169,7 @@ export default function AIBlogWriterPage() {
             blogTitle: data.blogTitle,
             primaryKeyword: data.primaryKeyword,
             secondaryKeyword: data.secondaryKeyword,
-            tone: data.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
+            tone: data.tone as any, // Cast as it's validated by the form
             targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
@@ -227,7 +236,7 @@ export default function AIBlogWriterPage() {
         blogTitle: formValues.blogTitle,
         primaryKeyword: formValues.primaryKeyword,
         secondaryKeyword: formValues.secondaryKeyword,
-        tone: formValues.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
+        tone: formValues.tone as any, // Cast
         targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
         aiAnalysisFeedback: analysisResult || undefined,
         humanizationLevel: humanizationLevel,
@@ -261,7 +270,7 @@ export default function AIBlogWriterPage() {
             blogTitle: formValues.blogTitle,
             primaryKeyword: formValues.primaryKeyword || '',
             secondaryKeyword: formValues.secondaryKeyword || '',
-            tone: formValues.tone as 'Informational' | 'Casual' | 'Formal' | 'Humorous' | 'Persuasive' | 'Technical' | 'Storytelling' | 'Academic' | 'Empathetic',
+            tone: formValues.tone as any, // cast
             targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
         };
 

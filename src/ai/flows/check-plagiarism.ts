@@ -8,24 +8,13 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+  CheckPlagiarismInputSchema,
+  type CheckPlagiarismInput,
+  CheckPlagiarismOutputSchema,
+  type CheckPlagiarismOutput,
+} from '@/ai/types';
 
-const CheckPlagiarismInputSchema = z.object({
-  textContent: z.string().describe('The plain text content to be checked for plagiarism.'),
-});
-export type CheckPlagiarismInput = z.infer<typeof CheckPlagiarismInputSchema>;
-
-const PlagiarizedSegmentSchema = z.object({
-    segment: z.string().describe("The exact text segment that appears to be plagiarized."),
-    sourceSuggestion: z.string().describe("A suggestion for the potential source or a note about its commonality."),
-});
-
-const CheckPlagiarismOutputSchema = z.object({
-  plagiarismScore: z.number().min(0).max(100).describe('An estimated likelihood (0-100) that the text contains plagiarized content. 0 means original, 100 means highly plagiarized.'),
-  justification: z.string().describe('A brief justification for the assigned score, explaining why the content is or is not considered plagiarized.'),
-  plagiarizedSegments: z.array(PlagiarizedSegmentSchema).optional().describe('A list of specific text segments that appear to be directly copied from other sources.'),
-});
-export type CheckPlagiarismOutput = z.infer<typeof CheckPlagiarismOutputSchema>;
 
 export async function checkPlagiarism(input: CheckPlagiarismInput): Promise<CheckPlagiarismOutput> {
   return checkPlagiarismFlow(input);

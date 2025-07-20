@@ -13,37 +13,13 @@ import {z} from 'genkit';
 import { fetchUrlContentTool, type FetchUrlContentOutput, FetchUrlContentOutputSchema } from '@/ai/tools/fetch-url-content-tool';
 import { humanWrittenBlogExample } from '@/ai/examples/human-written-blog-example';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
+import { 
+  GenerateBlogPostInputSchema,
+  type GenerateBlogPostInput,
+  GenerateBlogPostOutputSchema,
+  type GenerateBlogPostOutput,
+} from '@/ai/types';
 
-
-const GenerateBlogPostInputSchema = z.object({
-  blogTitle: z.string().describe('The title of the blog post.'),
-  primaryKeyword: z.string().optional().describe('The primary keyword for the blog post.'),
-  secondaryKeyword: z.string().optional().describe('The secondary keyword for the blog post.'),
-  tone: z
-    .enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'])
-    .describe('The tone of the blog post. Note: This will be blended with a thought-leadership/solution-focused style from our company\'s perspective.'),
-  targetWordCount: z
-    .number()
-    .describe('The target word count for the blog post.'),
-  productUrl: z.string().url().optional().or(z.literal('')).describe('Optional URL of your own product page for the AI to understand "OurProduct/OurSolution".'),
-  knowledgeBase: z.string().optional().describe('Content from the uploaded knowledge base .txt file, providing SEO instructions or content guidelines.'),
-  brandGuidelines: z.string().optional().describe('Content from the uploaded brand guidelines .txt file, providing compliance rules, do\'s & don\'ts, or brand voice information.'),
-  referenceUrls: z.array(z.string().url()).optional().describe('Optional URLs for reference blog posts or product sites.'),
-  generateComparisonTable: z.enum(['no', 'yes']).default('no').describe("Specifies whether to generate a product comparison table."),
-  competitorUrls: z.array(z.string().url()).optional().describe('Optional URLs for competitor products.'),
-});
-export type GenerateBlogPostInput = z.infer<typeof GenerateBlogPostInputSchema>;
-
-const GenerateBlogPostOutputSchema = z.object({
-  metaTitle: z.string().describe('A concise and SEO-friendly meta title for the blog post (around 50-60 characters), optimized for search engines and including the primary keyword if natural.'),
-  metaDescription: z.string().describe('A compelling plain text meta description (around 150-160 characters) that summarizes the blog post, includes the primary keyword twice, encourages clicks from search results, and does NOT contain the brand name or any HTML elements.'),
-  blogPost: z.string().describe('The generated blog post content in HTML format, including placeholders for multimedia and internal links.'),
-  comparisonTableHtml: z.string().optional().describe('An optional, clean, unstyled HTML comparison table. This is returned as a separate field and is NOT included in the blogPost content.'),
-  yourProductFetchResult: FetchUrlContentOutputSchema.optional().describe('Result of fetching your product URL, including any error.'),
-  referenceFetchResults: z.array(FetchUrlContentOutputSchema).optional().describe('Results of fetching reference URLs, including any errors.'),
-  competitorFetchResults: z.array(FetchUrlContentOutputSchema).optional().describe('Results of fetching competitor URLs, including any errors.'),
-});
-export type GenerateBlogPostOutput = z.infer<typeof GenerateBlogPostOutputSchema>;
 
 // Extended schema for the generation prompt to include fetched HTML and the human example
 const GenerationPromptInputSchema = GenerateBlogPostInputSchema.extend({
@@ -127,28 +103,29 @@ You must follow these SEO and Content Quality rules meticulously.
 #### Rule I: Keyword Integration (Smart & Natural)
 - **Primary Keyword Placement**:
   - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning. This is the strongest signal.
-  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
-  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some of your subheadings.
-  - **Body Text**: Incorporate keywords naturally. Do NOT "keyword stuff."
-  - **Conclusion**: Mention the primary keyword or a related term naturally in the concluding paragraph.
+  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words. This immediately tells Google and readers what the post is about.
+  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and relevant variations in some of your subheadings. This breaks up content, improves readability, and reinforces topical relevance.
+  - **Body Text**: Incorporate your primary keyword and its variations naturally throughout the main content. Avoid "keyword stuffing" – don't repeat the keyword unnaturally or excessively. Google's algorithms are sophisticated enough to understand context and synonyms.
+  - **Conclusion**: A natural mention of the primary keyword or a related term in the concluding paragraph can also be beneficial.
 - **Semantic Keywords & Latent Semantic Indexing (LSI) Keywords**:
-  - Go beyond the main keyword. Include synonyms, related terms, and concepts that naturally belong to your topic.
-  - Weave these naturally into your sentences and paragraphs. This demonstrates comprehensive coverage of the topic and helps you rank for a wider range of related queries.
-- **Keyword Density**: Forget about a specific "density percentage." Focus on using your keywords where they make sense and sound natural.
+  - **Go beyond the Main Keyword**: Don't just focus on one keyword. Google understands context. Include synonyms, related terms, and concepts that naturally belong to your topic. Example: If your primary keyword is "best coffee makers," LSI keywords might include "espresso machine," "French press," "pour-over," "brewing methods," "coffee beans," "grinder," "filter coffee," "cafetière," "Moka pot."
+  - **How to Find Them**: Use Google's "People Also Ask" & "Related Searches". Analyze top-ranking competitors. Use keyword research tools.
+  - **Integration**: Weave these naturally into your sentences and paragraphs. This demonstrates comprehensive coverage of the topic and helps you rank for a wider range of related queries.
+- **Keyword Density**: Forget about a specific "density percentage." Focus on using your keywords where they make sense and sound natural. If you're writing comprehensively on a topic, your keywords will naturally appear enough times without forcing them.
 
 #### Rule II: Content Quality & Depth (E-E-A-T within Text)
-- **Comprehensive Coverage**: Answer the user intent fully. Go in-depth with details, examples, and analyses.
+- **Comprehensive Coverage**: Answer the user intent fully. Before writing, understand why someone is searching for your primary keyword. Is it for information, to solve a problem, to compare products? Your content should thoroughly address that intent. Go in-depth with details, examples, and analyses.
 - **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) in the Text**:
   - **Experience**: Share personal anecdotes or first-hand experience (e.g., "Having personally tested...").
-  - **Expertise**: Use precise language, accurate facts, and demonstrate a deep understanding.
-  - **Authoritativeness**: Cite sources for data by linking to them. Present original research/insights.
-  - **Trustworthiness**: Ensure all facts are accurate and up-to-date. Present balanced views.
-- **Originality**: Offer a unique perspective or value-add that other articles on the same topic don't.
+  - **Expertise**: Use precise language, accurate facts, and demonstrate a deep understanding of the subject. Explain complex concepts clearly.
+  - **Authoritativeness**: Cite sources for data, statistics, or external information by linking to authoritative sources (e.g., academic papers, reputable news organizations, industry reports). Present original research/insights.
+  - **Trustworthiness**: Ensure all facts, figures, and claims are accurate and up-to-date. Present balanced views if discussing pros and cons.
+- **Originality**: Offer a unique perspective or value-add that other articles on the same topic don't. This could be a unique framework, a deeper dive into a sub-topic, or more actionable advice.
 
 #### Rule III: Readability & Engagement within Content Text
-- **Clear & Concise Language**: Use simple words. Use short sentences & paragraphs (3-5 sentences).
-- **Strategic Use of Headings (H1, H2, H3, H4)**: Use a hierarchical structure to logically organize content.
-- **Lists (Bulleted & Numbered)**: Use lists to break up text and highlight key points. They are great for Featured Snippets.
+- **Clear & Concise Language**: Use simple words and plain language. Use short sentences & paragraphs (3-5 sentences).
+- **Strategic Use of Headings (H1, H2, H3, H4)**: Use a hierarchical structure (H1 for title, H2s for main sections, etc.) to logically organize content and improve scannability.
+- **Lists (Bulleted & Numbered)**: Use lists to break up text, highlight key points, and aim for Featured Snippets.
 - **Bold & Italics**: Use them sparingly to emphasize key information and improve scannability.
 
 #### Writing Steps:
@@ -283,7 +260,7 @@ const generateBlogPostFlow = ai.defineFlow(
         blogTitle: input.blogTitle,
         primaryKeyword: input.primaryKeyword,
         secondaryKeyword: input.secondaryKeyword,
-        tone: input.tone as any, // Cast because enum types are compatible
+        tone: input.tone,
         targetWordCount: input.targetWordCount,
         humanizationLevel: 1, // Always first pass
     });

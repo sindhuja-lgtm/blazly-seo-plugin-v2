@@ -11,21 +11,13 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import {
+  RewritePlagiarismFreeInputSchema,
+  type RewritePlagiarismFreeInput,
+  RewritePlagiarismFreeOutputSchema,
+  type RewritePlagiarismFreeOutput,
+} from '@/ai/types';
 
-const RewritePlagiarismFreeInputSchema = z.object({
-  htmlContent: z.string().describe('The HTML content of the blog post to be rewritten.'),
-  blogTitle: z.string().describe('The title of the blog post, for context.'),
-  primaryKeyword: z.string().describe('The primary keyword, to be maintained and naturally integrated.'),
-  secondaryKeyword: z.string().describe('The secondary keyword, to be maintained and naturally integrated.'),
-  tone: z.enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone of the blog post, to be maintained.'),
-  targetWordCount: z.number().describe('The approximate target word count.'),
-});
-export type RewritePlagiarismFreeInput = z.infer<typeof RewritePlagiarismFreeInputSchema>;
-
-const RewritePlagiarismFreeOutputSchema = z.object({
-  rewrittenHtmlContent: z.string().describe('The rewritten blog post content in HTML format, optimized to be plagiarism-free.'),
-});
-export type RewritePlagiarismFreeOutput = z.infer<typeof RewritePlagiarismFreeOutputSchema>;
 
 export async function rewritePlagiarismFree(input: RewritePlagiarismFreeInput): Promise<RewritePlagiarismFreeOutput> {
   return rewritePlagiarismFreeFlow(input);
@@ -88,9 +80,9 @@ Rewrite this text comprehensively, applying the following techniques to ensure o
     *   The final output must be at least {{targetWordCount}} words long and can be up to 100 words longer. Do not write less than the target.
     *   All specific examples, data points, or unique terminology from the original text that are essential to its meaning should be retained, but presented within new sentence structures.
 6.  **Apply SEO Best Practices**:
-    *   **Keyword Integration**: Ensure the primary keyword is in the title (if rewritten), the first paragraph, and some subheadings. Use semantic/LSI keywords naturally.
-    *   **Readability**: Use short paragraphs, lists where appropriate, and clear headings (H2, H3). Use bolding to emphasize key points.
-    *   **E-E-A-T**: Write with a tone that conveys expertise and trustworthiness.
+  - **Keyword Integration**: Ensure the primary keyword is in the title (if rewritten), the first paragraph, and some subheadings. Use semantic/LSI keywords naturally.
+  - **Readability**: Use short paragraphs, lists where appropriate, and clear headings (H2, H3). Use bolding to emphasize key points.
+  - **E-E-A-T**: Write with a tone that conveys expertise and trustworthiness.
 
 Provide ONLY the rewritten, plagiarism-free plain text. Do not include preambles, apologies, or meta-commentary.
 Rewritten Plagiarism-Free Text:`,

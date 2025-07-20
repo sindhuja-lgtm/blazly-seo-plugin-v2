@@ -7,51 +7,14 @@
  * - AdvancedHumanizeTextOutput - The return type for the advancedHumanizeText function.
  */
 
-import {ai}from '@/ai/genkit';
-import {z}from 'genkit';
+import {ai} from '@/ai/genkit';
+import {
+  AdvancedHumanizeTextInputSchema,
+  type AdvancedHumanizeTextInput,
+  AdvancedHumanizeTextOutputSchema,
+  type AdvancedHumanizeTextOutput
+} from '@/ai/types';
 
-const AIAnalysisFeedbackSchema = z.object({
-  perplexityIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of text predictability."),
-  perplexityJustification: z.string().optional().describe("Reasoning for the perplexity assessment."),
-  burstinessIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of sentence length and structure variation."),
-  burstinessJustification: z.string().optional().describe("Reasoning for the burstiness assessment."),
-  patternAnalysis: z.string().optional().describe("Notes on repetitive phrases, formality, structural tendencies, or other AI-like patterns observed."),
-  identifiedPatterns: z.array(z.string()).optional().describe("Specific examples of repetitive or AI-like patterns found in the text, if any."),
-  stylisticObservations: z.string().optional().describe("Other relevant stylistic observations."),
-}).optional().describe('Feedback from a previous AI content analysis to guide humanization.');
-export type AIAnalysisFeedback = z.infer<typeof AIAnalysisFeedbackSchema>;
-
-const AdvancedHumanizeTextInputSchema = z.object({
-  htmlContent: z.string().describe('The HTML content to humanize.'),
-  blogTitle: z.string().optional().describe('The title of the blog post, for context.'),
-  primaryKeyword: z.string().optional().describe('The primary keyword for SEO, to maintain if possible.'),
-  secondaryKeyword: z.string().optional().describe('The secondary keyword for SEO, to maintain if possible.'),
-  tone: z
-    .enum([
-      'Informational',
-      'Casual',
-      'Formal',
-      'Humorous',
-      'Persuasive',
-      'Technical',
-      'Storytelling',
-      'Academic',
-      'Empathetic',
-    ])
-    .optional()
-    .describe('The desired tone of the humanized text. If not provided, will try to match existing or use a general engaging tone. This will override some general humanization rules if they conflict (e.g. a "Formal" tone will override a general instruction for "conversational" style).'),
-  targetWordCount: z.number().optional().describe('The approximate target word count for the humanized text. If not provided, will aim for similar length.'),
-  aiAnalysisFeedback: AIAnalysisFeedbackSchema,
-  humanizationLevel: z.number().min(1).optional().describe('The level of humanization strictness to apply. Higher levels mean more aggressive rewriting. Starts at 1.'),
-});
-export type AdvancedHumanizeTextInput = z.infer<typeof AdvancedHumanizeTextInputSchema>;
-
-const AdvancedHumanizeTextOutputSchema = z.object({
-  humanizedHtmlContent: z.string().optional().describe('The humanized HTML content.'),
-  unavoidableTriggers: z.array(z.string()).optional().describe('A list of any strictly forbidden words/phrases that were necessary to keep for core meaning.'),
-  error: z.string().optional().describe('An error message if the humanization process failed.'),
-});
-export type AdvancedHumanizeTextOutput = z.infer<typeof AdvancedHumanizeTextOutputSchema>;
 
 export async function advancedHumanizeText(
   input: AdvancedHumanizeTextInput

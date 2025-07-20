@@ -1,0 +1,196 @@
+import {z} from 'genkit';
+import { FetchUrlContentOutputSchema } from './tools/fetch-url-content-tool';
+
+
+// Schemas for: analyze-content-authenticity.ts
+export const AnalyzeContentAuthenticityInputSchema = z.object({
+  textContent: z.string().describe('The plain text content to be analyzed.'),
+});
+export type AnalyzeContentAuthenticityInput = z.infer<typeof AnalyzeContentAuthenticityInputSchema>;
+
+export const FlaggedSegmentSchema = z.object({
+  segment: z.string().describe("The exact word or short phrase from the input text that is problematic."),
+  suggestion: z.string().describe("A brief suggestion on how to improve or rephrase this segment (e.g., 'Consider rephrasing for clarity', 'Replace with a simpler word', 'This phrase is common in AI text'). Keep suggestions concise, max 1-2 short sentences."),
+});
+export type FlaggedSegment = z.infer<typeof FlaggedSegmentSchema>;
+
+export const AnalyzeContentAuthenticityOutputSchema = z.object({
+  aiLikelihoodScore: z.number().min(0).max(100).describe('An estimated likelihood (0-100) that the text was AI-generated. 0 means very human-like, 100 means very AI-like.'),
+  justification: z.string().describe('A brief justification for the assigned score, highlighting observed characteristics and explaining why the score is at its current level (not higher or lower).'),
+  flaggedSegments: z.array(FlaggedSegmentSchema).optional().describe('A list of specific text segments (words or short phrases) that are AI-like and suggestions for them. Aim for up to 10-15 distinct segments. Prioritize segments that most strongly indicate AI origin.'),
+});
+export type AnalyzeContentAuthenticityOutput = z.infer<typeof AnalyzeContentAuthenticityOutputSchema>;
+
+
+// Schemas for: advanced-humanize-text.ts
+export const AIAnalysisFeedbackSchema = z.object({
+    perplexityIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of text predictability."),
+    perplexityJustification: z.string().optional().describe("Reasoning for the perplexity assessment."),
+    burstinessIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of sentence length and structure variation."),
+    burstinessJustification: z.string().optional().describe("Reasoning for the burstiness assessment."),
+    patternAnalysis: z.string().optional().describe("Notes on repetitive phrases, formality, structural tendencies, or other AI-like patterns observed."),
+    identifiedPatterns: z.array(z.string()).optional().describe("Specific examples of repetitive or AI-like patterns found in the text, if any."),
+    stylisticObservations: z.string().optional().describe("Other relevant stylistic observations."),
+  }).optional().describe('Feedback from a previous AI content analysis to guide humanization.');
+export type AIAnalysisFeedback = z.infer<typeof AIAnalysisFeedbackSchema>;
+  
+export const AdvancedHumanizeTextInputSchema = z.object({
+    htmlContent: z.string().describe('The HTML content to humanize.'),
+    blogTitle: z.string().optional().describe('The title of the blog post, for context.'),
+    primaryKeyword: z.string().optional().describe('The primary keyword for SEO, to maintain if possible.'),
+    secondaryKeyword: z.string().optional().describe('The secondary keyword for SEO, to maintain if possible.'),
+    tone: z
+      .enum([
+        'Informational',
+        'Casual',
+        'Formal',
+        'Humorous',
+        'Persuasive',
+        'Technical',
+        'Storytelling',
+        'Academic',
+        'Empathetic',
+      ])
+      .optional()
+      .describe('The desired tone of the humanized text. If not provided, will try to match existing or use a general engaging tone. This will override some general humanization rules if they conflict (e.g. a "Formal" tone will override a general instruction for "conversational" style).'),
+    targetWordCount: z.number().optional().describe('The approximate target word count for the humanized text. If not provided, will aim for similar length.'),
+    aiAnalysisFeedback: AIAnalysisFeedbackSchema,
+    humanizationLevel: z.number().min(1).optional().describe('The level of humanization strictness to apply. Higher levels mean more aggressive rewriting. Starts at 1.'),
+  });
+export type AdvancedHumanizeTextInput = z.infer<typeof AdvancedHumanizeTextInputSchema>;
+
+export const AdvancedHumanizeTextOutputSchema = z.object({
+    humanizedHtmlContent: z.string().optional().describe('The humanized HTML content.'),
+    unavoidableTriggers: z.array(z.string()).optional().describe('A list of any strictly forbidden words/phrases that were necessary to keep for core meaning.'),
+    error: z.string().optional().describe('An error message if the humanization process failed.'),
+  });
+export type AdvancedHumanizeTextOutput = z.infer<typeof AdvancedHumanizeTextOutputSchema>;
+
+
+// Schemas for: analyze-seo-onpage.ts
+export const AnalyzeOnPageSEOInputSchema = z.object({
+    htmlContent: z.string().describe('The full HTML content of the blog post.'),
+    metaTitle: z.string().describe('The meta title of the blog post.'),
+    metaDescription: z.string().describe('The meta description for the blog post.'),
+    primaryKeyword: z.string().describe('The primary keyword to analyze for.'),
+  });
+export type AnalyzeOnPageSEOInput = z.infer<typeof AnalyzeOnPageSEOInputSchema>;
+  
+export const AnalyzeOnPageSEOOutputSchema = z.object({
+    seoScore: z.number().min(0).max(100).describe('An overall on-page SEO score (0-100).'),
+    scoreJustification: z.string().describe('A brief, high-level justification for the assigned score.'),
+    whatIsDoneWell: z.array(z.string()).describe('A list of positive SEO elements that were found.'),
+    areasForImprovement: z.array(z.string()).describe('A list of specific, actionable suggestions for improvement.'),
+  });
+export type AnalyzeOnPageSEOOutput = z.infer<typeof AnalyzeOnPageSEOOutputSchema>;
+
+
+// Schemas for: check-plagiarism.ts
+export const CheckPlagiarismInputSchema = z.object({
+    textContent: z.string().describe('The plain text content to be checked for plagiarism.'),
+  });
+export type CheckPlagiarismInput = z.infer<typeof CheckPlagiarismInputSchema>;
+
+export const PlagiarizedSegmentSchema = z.object({
+      segment: z.string().describe("The exact text segment that appears to be plagiarized."),
+      sourceSuggestion: z.string().describe("A suggestion for the potential source or a note about its commonality."),
+  });
+  
+export const CheckPlagiarismOutputSchema = z.object({
+    plagiarismScore: z.number().min(0).max(100).describe('An estimated likelihood (0-100) that the text contains plagiarized content. 0 means original, 100 means highly plagiarized.'),
+    justification: z.string().describe('A brief justification for the assigned score, explaining why the content is or is not considered plagiarized.'),
+    plagiarizedSegments: z.array(PlagiarizedSegmentSchema).optional().describe('A list of specific text segments that appear to be directly copied from other sources.'),
+  });
+export type CheckPlagiarismOutput = z.infer<typeof CheckPlagiarismOutputSchema>;
+
+
+// Schemas for: enhance-seo.ts
+export const EnhanceSeoInputSchema = z.object({
+    htmlContent: z.string().describe('The full HTML content of the blog post to enhance.'),
+    metaTitle: z.string().describe('The current meta title of the blog post.'),
+    metaDescription: z.string().describe('The current meta description for the blog post.'),
+    primaryKeyword: z.string().describe('The primary keyword to optimize for.'),
+    seoAnalysis: AnalyzeOnPageSEOOutputSchema.describe('The results from a previous on-page SEO analysis.'),
+  });
+export type EnhanceSeoInput = z.infer<typeof EnhanceSeoInputSchema>;
+  
+export const EnhanceSeoOutputSchema = z.object({
+    enhancedHtmlContent: z.string().describe('The rewritten HTML content, optimized for SEO.'),
+    enhancedMetaTitle: z.string().describe('The rewritten meta title, optimized for SEO.'),
+    enhancedMetaDescription: z.string().describe('The rewritten meta description, optimized for SEO.'),
+  });
+export type EnhanceSeoOutput = z.infer<typeof EnhanceSeoOutputSchema>;
+
+
+// Schemas for: generate-blog-post.ts
+export const GenerateBlogPostInputSchema = z.object({
+    blogTitle: z.string().describe('The title of the blog post.'),
+    primaryKeyword: z.string().optional().describe('The primary keyword for the blog post.'),
+    secondaryKeyword: z.string().optional().describe('The secondary keyword for the blog post.'),
+    tone: z
+      .enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'])
+      .describe('The tone of the blog post. Note: This will be blended with a thought-leadership/solution-focused style from our company\'s perspective.'),
+    targetWordCount: z
+      .number()
+      .describe('The target word count for the blog post.'),
+    productUrl: z.string().url().optional().or(z.literal('')).describe('Optional URL of your own product page for the AI to understand "OurProduct/OurSolution".'),
+    knowledgeBase: z.string().optional().describe('Content from the uploaded knowledge base .txt file, providing SEO instructions or content guidelines.'),
+    brandGuidelines: z.string().optional().describe('Content from the uploaded brand guidelines .txt file, providing compliance rules, do\'s & don\'ts, or brand voice information.'),
+    referenceUrls: z.array(z.string().url()).optional().describe('Optional URLs for reference blog posts or product sites.'),
+    generateComparisonTable: z.enum(['no', 'yes']).default('no').describe("Specifies whether to generate a product comparison table."),
+    competitorUrls: z.array(z.string().url()).optional().describe('Optional URLs for competitor products.'),
+  });
+export type GenerateBlogPostInput = z.infer<typeof GenerateBlogPostInputSchema>;
+  
+export const GenerateBlogPostOutputSchema = z.object({
+    metaTitle: z.string().describe('A concise and SEO-friendly meta title for the blog post (around 50-60 characters), optimized for search engines and including the primary keyword if natural.'),
+    metaDescription: z.string().describe('A compelling plain text meta description (around 150-160 characters) that summarizes the blog post, includes the primary keyword twice, encourages clicks from search results, and does NOT contain the brand name or any HTML elements.'),
+    blogPost: z.string().describe('The generated blog post content in HTML format, including placeholders for multimedia and internal links.'),
+    comparisonTableHtml: z.string().optional().describe('An optional, clean, unstyled HTML comparison table. This is returned as a separate field and is NOT included in the blogPost content.'),
+    yourProductFetchResult: FetchUrlContentOutputSchema.optional().describe('Result of fetching your product URL, including any error.'),
+    referenceFetchResults: z.array(FetchUrlContentOutputSchema).optional().describe('Results of fetching reference URLs, including any errors.'),
+    competitorFetchResults: z.array(FetchUrlContentOutputSchema).optional().describe('Results of fetching competitor URLs, including any errors.'),
+  });
+export type GenerateBlogPostOutput = z.infer<typeof GenerateBlogPostOutputSchema>;
+
+
+// Schemas for: refine-content.ts
+export const RefineContentInputSchema = z.object({
+    originalContent: z.string().describe('The original AI-generated sentence.'),
+    userFeedback: z.string().describe('The user feedback and desired changes for the sentence.'),
+  });
+export type RefineContentInput = z.infer<typeof RefineContentInputSchema>;
+  
+export const RefineContentOutputSchema = z.object({
+    refinedContent: z.string().describe('The refined AI-generated sentence based on user feedback.'),
+  });
+export type RefineContentOutput = z.infer<typeof RefineContentOutputSchema>;
+
+
+// Schemas for: rewrite-plagiarism-free.ts
+export const RewritePlagiarismFreeInputSchema = z.object({
+    htmlContent: z.string().describe('The HTML content of the blog post to be rewritten.'),
+    blogTitle: z.string().describe('The title of the blog post, for context.'),
+    primaryKeyword: z.string().describe('The primary keyword, to be maintained and naturally integrated.'),
+    secondaryKeyword: z.string().describe('The secondary keyword, to be maintained and naturally integrated.'),
+    tone: z.enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone of the blog post, to be maintained.'),
+    targetWordCount: z.number().describe('The approximate target word count.'),
+  });
+export type RewritePlagiarismFreeInput = z.infer<typeof RewritePlagiarismFreeInputSchema>;
+  
+export const RewritePlagiarismFreeOutputSchema = z.object({
+    rewrittenHtmlContent: z.string().describe('The rewritten blog post content in HTML format, optimized to be plagiarism-free.'),
+  });
+export type RewritePlagiarismFreeOutput = z.infer<typeof RewritePlagiarismFreeOutputSchema>;
+
+
+// Schemas for: suggest-blog-titles.ts
+export const SuggestBlogTitlesInputSchema = z.object({
+    prompt: z.string().describe('A prompt describing the desired blog post topic.'),
+  });
+export type SuggestBlogTitlesInput = z.infer<typeof SuggestBlogTitlesInputSchema>;
+  
+export const SuggestBlogTitlesOutputSchema = z.object({
+    titles: z.array(z.string()).describe('An array of suggested blog titles.'),
+  });
+export type SuggestBlogTitlesOutput = z.infer<typeof SuggestBlogTitlesOutputSchema>;

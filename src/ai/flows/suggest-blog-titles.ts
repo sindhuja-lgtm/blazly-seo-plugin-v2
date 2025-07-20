@@ -10,17 +10,13 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+  SuggestBlogTitlesInputSchema,
+  type SuggestBlogTitlesInput,
+  SuggestBlogTitlesOutputSchema,
+  type SuggestBlogTitlesOutput,
+} from '@/ai/types';
 
-const SuggestBlogTitlesInputSchema = z.object({
-  prompt: z.string().describe('A prompt describing the desired blog post topic.'),
-});
-export type SuggestBlogTitlesInput = z.infer<typeof SuggestBlogTitlesInputSchema>;
-
-const SuggestBlogTitlesOutputSchema = z.object({
-  titles: z.array(z.string()).describe('An array of suggested blog titles.'),
-});
-export type SuggestBlogTitlesOutput = z.infer<typeof SuggestBlogTitlesOutputSchema>;
 
 export async function suggestBlogTitles(input: SuggestBlogTitlesInput): Promise<SuggestBlogTitlesOutput> {
   return suggestBlogTitlesFlow(input);

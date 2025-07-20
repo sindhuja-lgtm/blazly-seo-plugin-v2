@@ -10,18 +10,12 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-
-const RefineContentInputSchema = z.object({
-  originalContent: z.string().describe('The original AI-generated sentence.'),
-  userFeedback: z.string().describe('The user feedback and desired changes for the sentence.'),
-});
-export type RefineContentInput = z.infer<typeof RefineContentInputSchema>;
-
-const RefineContentOutputSchema = z.object({
-  refinedContent: z.string().describe('The refined AI-generated sentence based on user feedback.'),
-});
-export type RefineContentOutput = z.infer<typeof RefineContentOutputSchema>;
+import {
+  RefineContentInputSchema,
+  type RefineContentInput,
+  RefineContentOutputSchema,
+  type RefineContentOutput,
+} from '@/ai/types';
 
 export async function refineContent(input: RefineContentInput): Promise<RefineContentOutput> {
   return refineContentFlow(input);
