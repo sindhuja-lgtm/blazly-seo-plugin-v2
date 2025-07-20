@@ -312,7 +312,7 @@ export default function AIBlogWriterPage() {
 
   const aiScoreDisplay = useMemo(() => {
     if (analyzeContentMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
-    if (analysisResult) return `${100 - analysisResult.aiLikelihoodScore}% Human`;
+    if (analysisResult) return `${analysisResult.aiLikelihoodScore}% AI`;
     return 'N/A';
   }, [analysisResult, analyzeContentMutation.isPending]);
 
@@ -521,6 +521,7 @@ export default function AIBlogWriterPage() {
                     <CardDescription>{analysisResult.justification}</CardDescription>
                 </CardHeader>
                 <CardContent>
+                    <h4 className="font-semibold mb-2">Suggestions to make it more human-written:</h4>
                     <ScrollArea className="h-48">
                         <div className="space-y-4">
                             {analysisResult.flaggedSegments?.map((item, index) => (
