@@ -10,7 +10,7 @@ export default {
   theme: {
     fontFamily: {
       sans: ['var(--font-inter)'],
-      headline: ['var(--font-space-grotesk)'],
+      headline: ['var(--font-inter)'],
       code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
     },
     extend: {
