@@ -10,13 +10,13 @@ import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
 import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
-import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput } from '@/ai/types';
+import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -101,6 +101,28 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
       )}
     </div>
   );
+};
+
+const TopicCard = ({ topic, icon: Icon, isPillar = false }: { topic: TopicType, icon: React.ElementType, isPillar?: boolean }) => {
+    return (
+        <Card className={`shadow-md hover:shadow-lg transition-shadow duration-300 ${isPillar ? 'border-primary border-2' : 'bg-card'}`}>
+            <CardHeader>
+                <CardTitle className="text-lg flex items-start gap-3">
+                    <Icon className={`w-6 h-6 mt-1 flex-shrink-0 ${isPillar ? 'text-primary' : 'text-muted-foreground'}`} />
+                    <span className="flex-1">{topic.title}</span>
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <CardDescription>{topic.summary}</CardDescription>
+            </CardContent>
+            <CardFooter className="flex flex-wrap gap-1">
+                <Badge variant="outline">{topic.primaryKeyword}</Badge>
+                {topic.secondaryKeywords.map((sk, i) => (
+                    <Badge variant="secondary" key={i}>{sk}</Badge>
+                ))}
+            </CardFooter>
+        </Card>
+    );
 };
 
 
@@ -299,41 +321,30 @@ export default function StrategyBuilderPage() {
                      <GaugeDisplay value={strategyResult.rankingProbability} isLoading={false} isInitial={false} />
                 </div>
                 
-                <div>
-                  <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
-                  <Card className="bg-background">
-                    <CardHeader>
-                      <CardTitle>{strategyResult.pillarTopic.title}</CardTitle>
-                      <CardDescription>{strategyResult.pillarTopic.summary}</CardDescription>
-                    </CardHeader>
-                    <CardFooter className="flex flex-wrap gap-2">
-                        <Badge variant="outline">{strategyResult.pillarTopic.primaryKeyword}</Badge>
-                        {strategyResult.pillarTopic.secondaryKeywords.map((sk, i) => (
-                           <Badge variant="secondary" key={i}>{sk}</Badge>
-                        ))}
-                    </CardFooter>
-                  </Card>
+                {/* Tree Diagram Structure */}
+                <div className="flex flex-col items-center">
+                    {/* Pillar Topic */}
+                    <div className="w-full md:w-3/4 lg:w-2/3">
+                         <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
+                        <TopicCard topic={strategyResult.pillarTopic} icon={Target} isPillar={true}/>
+                    </div>
+
+                    {/* Connecting Lines */}
+                    <div className="h-12 w-px bg-border my-4"></div>
+                    <div className="w-3/4 h-px bg-border"></div>
+                    <div className="h-8 w-px bg-border"></div>
+
+                    {/* Cluster Topics */}
+                    <div>
+                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                           {strategyResult.clusterTopics.map((topic, index) => (
+                               <TopicCard topic={topic} icon={Workflow} key={index}/>
+                           ))}
+                        </div>
+                    </div>
                 </div>
-                
-                <div>
-                   <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
-                    <Accordion type="single" collapsible className="w-full">
-                       {strategyResult.clusterTopics.map((topic, index) => (
-                           <AccordionItem value={`item-${index}`} key={index}>
-                                <AccordionTrigger className="font-semibold hover:no-underline">{topic.title}</AccordionTrigger>
-                                <AccordionContent>
-                                    <p className="mb-4 text-muted-foreground">{topic.summary}</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Badge variant="outline">{topic.primaryKeyword}</Badge>
-                                        {topic.secondaryKeywords.map((sk, i) => (
-                                           <Badge variant="secondary" key={i}>{sk}</Badge>
-                                        ))}
-                                    </div>
-                                </AccordionContent>
-                           </AccordionItem>
-                       ))}
-                    </Accordion>
-                </div>
+
             </CardContent>
             <CardFooter className="flex-col gap-4">
                 <Button className="w-full" variant="outline" onClick={handleSaveStrategy} disabled={isStrategySaved || saveStrategyMutation.isPending || enhanceStrategyMutation.isPending}>
