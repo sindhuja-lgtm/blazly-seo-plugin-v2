@@ -35,7 +35,7 @@ export const addBlogPost = async (blogData: Omit<Blog, 'id' | 'createdAt' | 'upd
 
 // Get all blog posts for a user
 export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
-  const q = query(blogsCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+  const q = query(blogsCollection, where('userId', '==', userId));
   const querySnapshot = await getDocs(q);
   const blogs: Blog[] = [];
   querySnapshot.forEach((doc) => {
@@ -48,7 +48,8 @@ export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
       updatedAt: data.updatedAt?.toDate(),
     } as Blog);
   });
-  return blogs;
+  // Sort on the client-side to avoid needing a composite index
+  return blogs.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
 // Get a single blog post by ID
