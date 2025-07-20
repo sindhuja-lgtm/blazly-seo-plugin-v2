@@ -8,6 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
 import {
   AdvancedHumanizeTextInputSchema,
   type AdvancedHumanizeTextInput,
@@ -24,7 +25,7 @@ export async function advancedHumanizeText(
 
 const advancedHumanizeTextPrompt = ai.definePrompt({
   name: 'advancedHumanizeTextPrompt',
-  input: {schema: AdvancedHumanizeTextInputSchema},
+  input: {schema: AdvancedHumanizeTextInputSchema.extend({ isStricterPass: z.boolean().optional() })},
   output: {schema: AdvancedHumanizeTextOutputSchema.omit({ error: true }) },
   prompt: `You are a hyper-critical professional editor. Your single most important task is to rewrite the provided HTML content to make it sound completely human-written and to be undetectable by any AI detection tool. You must follow every single rule provided below without exception. Failure to follow even one rule is a complete failure of the task.
 

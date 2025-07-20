@@ -99,7 +99,6 @@ export default function AIBlogWriterPage() {
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
   const [humanizationLevel, setHumanizationLevel] = useState(1);
-  const [isHumanizeUsed, setIsHumanizeUsed] = useState(false);
 
 
   const form = useForm<BlogGeneratorForm>({
@@ -162,7 +161,6 @@ export default function AIBlogWriterPage() {
         setPlagiarismResult(null);
         setSeoResult(null);
         setHumanizationLevel(1);
-        setIsHumanizeUsed(false);
         
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
@@ -250,8 +248,7 @@ export default function AIBlogWriterPage() {
       if (result.humanizedHtmlContent) {
         setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent } : null);
         setHumanizationLevel(prev => prev + 1); // Increment level for next pass
-        toast({ title: `Humanization Pass Complete`, description: 'The content has been refined.' });
-        setIsHumanizeUsed(true);
+        toast({ title: `Humanization Pass #${humanizationLevel} Complete`, description: 'The content has been refined.' });
         analyzeContentMutation.mutate(result.humanizedHtmlContent);
       } else {
         throw new Error(result.error || "Humanization failed to return content.");
@@ -626,10 +623,10 @@ export default function AIBlogWriterPage() {
           <Button 
             className="w-full justify-center cta-button"
             onClick={() => humanizeTextMutation.mutate()}
-            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || isHumanizeUsed}
+            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
           >
             {humanizeTextMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <BrainCircuit className="mr-2" />} 
-            Humanize it
+            Humanize It
           </Button>
           <Button 
             className="w-full justify-center cta-button"

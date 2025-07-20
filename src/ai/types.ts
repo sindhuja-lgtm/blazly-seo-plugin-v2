@@ -18,6 +18,13 @@ export const AnalyzeContentAuthenticityOutputSchema = z.object({
   aiLikelihoodScore: z.number().min(0).max(100).describe('An estimated likelihood (0-100) that the text was AI-generated. 0 means very human-like, 100 means very AI-like.'),
   justification: z.string().describe('A brief justification for the assigned score, highlighting observed characteristics and explaining why the score is at its current level (not higher or lower).'),
   flaggedSegments: z.array(FlaggedSegmentSchema).optional().describe('A list of specific text segments (words or short phrases) that are AI-like and suggestions for them. Aim for up to 10-15 distinct segments. Prioritize segments that most strongly indicate AI origin.'),
+  perplexityIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of text predictability."),
+  perplexityJustification: z.string().optional().describe("Reasoning for the perplexity assessment."),
+  burstinessIndicator: z.enum(['low', 'medium', 'high']).optional().describe("Assessment of sentence length and structure variation."),
+  burstinessJustification: z.string().optional().describe("Reasoning for the burstiness assessment."),
+  patternAnalysis: z.string().optional().describe("Notes on repetitive phrases, formality, structural tendencies, or other AI-like patterns observed."),
+  identifiedPatterns: z.array(z.string()).optional().describe("Specific examples of repetitive or AI-like patterns found in the text, if any."),
+  stylisticObservations: z.string().optional().describe("Other relevant stylistic observations."),
 });
 export type AnalyzeContentAuthenticityOutput = z.infer<typeof AnalyzeContentAuthenticityOutputSchema>;
 
