@@ -4,64 +4,66 @@
 
 @layer base {
   :root {
-    --background: 220 13% 96%; /* #F5F7FA */
-    --foreground: 0 0% 0%; /* #000000 */
-    --card: 0 0% 100%; /* #FFFFFF */
-    --card-foreground: 0 0% 0%;
+    --background: 240 10% 97%; /* #F7F7F9 */
+    --foreground: 240 6% 10%; /* #1A1A1C */
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%;
-    --primary: 225 73% 57%;
-    --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --secondary: 220 13% 91%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 220 13% 91%;
-    --muted-foreground: 215 9% 51%; /* #A0AEC0 */
-    --accent: 258 95% 68%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 210 22% 84%; /* #CBD5E0 */
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --radius: 0.5rem;
-    --sidebar-background: 225 41% 20%; /* #1E2A47 */
-    --sidebar-foreground: 0 0% 98%; /* #FAFAFA */
-    --sidebar-primary: 222 93% 61%;
+    --popover-foreground: 240 6% 10%;
+    --primary: 257 69% 61%; /* #7F56D9 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 90%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 90%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 200 95% 60%; /* #3ABEF9 */
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 88%;
+    --input: 240 5% 96%;
+    --ring: 257 69% 61%;
+    --radius: 0.75rem;
+
+    --sidebar-background: 240 6% 10%; /* #1A1A1C */
+    --sidebar-foreground: 0 0% 98%;
+    --sidebar-primary: 257 69% 61%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 225 41% 30%;
+    --sidebar-accent: 240 4% 16%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 225 41% 25%;
-    --sidebar-ring: 222 93% 61%;
+    --sidebar-border: 240 4% 16%;
+    --sidebar-ring: 257 69% 61%;
   }
 
   .dark {
-    --background: 240 10% 3.9%;
+    --background: 240 6% 10%; /* #1A1A1C */
     --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
+    --card: 240 4% 13%;
     --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
+    --popover: 240 6% 10%;
     --popover-foreground: 0 0% 98%;
-    --primary: 225 73% 57%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 3.7% 15.9%;
+    --primary: 257 69% 61%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 4% 16%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 258 95% 68%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 225 73% 57%;
-    --sidebar-background: 240 10% 3.9%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 200 95% 60%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 4% 16%;
+    --input: 240 4% 16%;
+    --ring: 257 69% 61%;
+
+    --sidebar-background: 240 6% 10%;
     --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 225 73% 57%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-primary: 257 69% 61%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 4% 16%;
     --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 225 73% 57%;
+    --sidebar-border: 240 4% 16%;
+    --sidebar-ring: 257 69% 61%;
   }
 }
 
@@ -73,11 +75,10 @@
     @apply bg-background text-foreground font-sans;
   }
   h1 {
-    @apply font-headline;
     font-size: 38px;
     font-weight: 400;
   }
-  h2, h3, h4, h5, h6 {
+  h1, h2, h3, h4, h5, h6 {
     @apply font-headline;
   }
   code, pre {
@@ -131,19 +132,15 @@
   }
 
   .cta-button {
-    background-color: hsl(var(--primary));
+    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
     color: hsl(var(--primary-foreground));
-    transition: transform 0.2s, box-shadow 0.2s;
-    @apply px-6 py-2 rounded-md font-headline font-bold;
+    transition: all 0.3s ease;
+    @apply px-6 py-2 rounded-md font-headline font-bold shadow-md hover:shadow-lg;
   }
   
-  .dark .cta-button {
-    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
-  }
-
   .cta-button:hover {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 4px 12px hsl(var(--primary) / 0.3); 
+    transform: translateY(-2px);
+    filter: brightness(1.1);
   }
 
   .ai-highlight {

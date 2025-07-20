@@ -8,12 +8,16 @@ export default {
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
-    fontFamily: {
-      sans: ['var(--font-inter)'],
-      headline: ['var(--font-inter)'],
-      code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
-    },
     extend: {
+      backgroundImage: {
+        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(120,119,198,0.3), transparent), linear-gradient(180deg, #0A0A1A 0%, #121212 100%)',
+        'gradient-electric-sapphire': 'linear-gradient(135deg, #7F56D9 0%, #3ABEF9 100%)',
+      },
+      fontFamily: {
+        sans: ['var(--font-nunito)'],
+        headline: ['var(--font-nunito)'],
+        code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+      },
       colors: {
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
