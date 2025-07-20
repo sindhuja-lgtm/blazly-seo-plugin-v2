@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,14 +14,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb } from 'lucide-react';
 import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutput } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
+import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
@@ -59,6 +62,15 @@ const readFileAsText = (file: File): Promise<string> => {
   });
 };
 
+const convertHtmlToText = (html: string): string => {
+    if (typeof document === 'undefined') {
+        return '';
+    }
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    return tempDiv.textContent || tempDiv.innerText || '';
+};
+
 export default function AIBlogWriterPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -68,7 +80,7 @@ export default function AIBlogWriterPage() {
   const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [humanizationLevel, setHumanizationLevel] = useState(0);
-  const [aiScore, setAiScore] = useState<string>('N/A');
+  const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismScore, setPlagiarismScore] = useState<string>('N/A');
 
   const form = useForm<BlogGeneratorForm>({
@@ -113,6 +125,7 @@ export default function AIBlogWriterPage() {
     mutationFn: async (data: BlogGeneratorForm) => {
         setIsGenerating(true);
         setHumanizationLevel(0); // Reset on new generation
+        setAnalysisResult(null); // Reset on new generation
         const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
         const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
 
@@ -153,6 +166,7 @@ export default function AIBlogWriterPage() {
         
         const currentLevel = humanizationLevel + 1;
         setHumanizationLevel(currentLevel);
+        setAnalysisResult(null); // Reset analysis on humanization
 
         const formValues = form.getValues();
         const input: AdvancedHumanizeTextInput = {
@@ -163,7 +177,6 @@ export default function AIBlogWriterPage() {
             tone: formValues.tone as any,
             targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : undefined,
             humanizationLevel: currentLevel,
-            // aiAnalysisFeedback can be added here if available
         };
 
         return advancedHumanizeText(input);
@@ -183,6 +196,21 @@ export default function AIBlogWriterPage() {
     }
   });
 
+  const analyzeContentMutation = useMutation({
+    mutationFn: async () => {
+      if (!generatedContent?.blogPost) throw new Error("No content to analyze.");
+      const textContent = convertHtmlToText(generatedContent.blogPost);
+      if (!textContent) throw new Error("Content is empty.");
+      return analyzeContentAuthenticity({ textContent });
+    },
+    onSuccess: (result) => {
+      setAnalysisResult(result);
+      toast({ title: 'Analysis Complete', description: 'AI content score has been updated.' });
+    },
+    onError: (error) => {
+      toast({ title: 'Error Analyzing Content', description: error.message, variant: 'destructive' });
+    },
+  });
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
@@ -206,6 +234,13 @@ export default function AIBlogWriterPage() {
   const handleContentChange = (newContent: string) => {
     setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
   };
+
+  const aiScoreDisplay = useMemo(() => {
+    if (analyzeContentMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
+    if (analysisResult) return `${100 - analysisResult.aiLikelihoodScore}% Human`;
+    return 'N/A';
+  }, [analysisResult, analyzeContentMutation.isPending]);
+
 
   const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
     const { control, watch } = form;
@@ -393,6 +428,28 @@ export default function AIBlogWriterPage() {
                 />
             </CardContent>
         </Card>
+
+        {analysisResult && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Lightbulb className="text-yellow-400" /> Analysis Report</CardTitle>
+                    <CardDescription>{analysisResult.justification}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ScrollArea className="h-48">
+                        <div className="space-y-4">
+                            {analysisResult.flaggedSegments?.map((item, index) => (
+                                <Alert key={index}>
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                                    <AlertDescription>{item.suggestion}</AlertDescription>
+                                </Alert>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                </CardContent>
+            </Card>
+        )}
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
@@ -406,7 +463,15 @@ export default function AIBlogWriterPage() {
           <Button className="w-full justify-center cta-button"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><Percent className="mr-2" /> Check AI Score</Button>
+          <Button 
+            variant="outline" 
+            className="w-full justify-center bg-card border-border hover:bg-muted"
+            onClick={() => analyzeContentMutation.mutate()}
+            disabled={analyzeContentMutation.isPending || !generatedContent?.blogPost}
+          >
+            {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
+            Check AI Score
+          </Button>
           <Button variant="outline" className="w-full justify-center bg-card border-border hover:bg-muted"><ShieldCheck className="mr-2" /> Check Plagiarism Score</Button>
         </div>
         <div>
@@ -423,15 +488,15 @@ export default function AIBlogWriterPage() {
                 <CardHeader>
                     <CardTitle>AI Content Score</CardTitle>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-4xl font-bold">{aiScore}</p>
+                <CardContent className="h-10 flex items-center justify-center">
+                    <p className="text-4xl font-bold">{aiScoreDisplay}</p>
                 </CardContent>
             </Card>
             <Card className="text-center">
                 <CardHeader>
                     <CardTitle>Plagiarism Score</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="h-10 flex items-center justify-center">
                     <p className="text-4xl font-bold">{plagiarismScore}</p>
                 </CardContent>
             </Card>
