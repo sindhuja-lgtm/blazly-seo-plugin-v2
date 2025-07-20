@@ -322,41 +322,42 @@ export default function AIBlogWriterPage() {
     const displayValue = value ?? 0;
   
     return (
-      <Card className="text-center flex flex-col justify-between h-full">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center flex-grow">
-          {isLoading ? (
+      <div className="flex flex-col items-center justify-center">
+        <h3 className="text-sm font-medium text-muted-foreground mb-2">{title}</h3>
+        {isLoading ? (
+          <div className="h-[100px] w-[180px] flex items-center justify-center">
             <Loader2 className="w-12 h-12 animate-spin text-muted-foreground" />
-          ) : isInitial ? (
+          </div>
+        ) : isInitial ? (
+          <div className="h-[100px] w-[180px] flex items-center justify-center">
             <p className="text-4xl font-bold text-muted-foreground">N/A</p>
-          ) : (
-            <Gauge
-              value={displayValue}
-              valueMax={valueMax}
-              startAngle={-110}
-              endAngle={110}
-              height={100}
-              sx={(theme) => ({
-                [`& .MuiGauge-valueText`]: {
-                  fontSize: 28,
-                  fontWeight: 'bold',
-                  transform: 'translate(0px, -5px)',
-                  fill: theme.palette.mode === 'dark' ? 'white' : 'black',
-                },
-                [`& .MuiGauge-valueArc`]: {
-                  fill: value !== null && value <= 40 ? '#4caf50' : value !== null && value <= 70 ? '#ffc107' : '#f44336',
-                },
-                [`& .MuiGauge-referenceArc`]: {
-                  fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                },
-              })}
-              text={({ value }) => `${value}${textSuffix}`}
-            />
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        ) : (
+          <Gauge
+            value={displayValue}
+            valueMax={valueMax}
+            startAngle={-110}
+            endAngle={110}
+            height={100}
+            width={180}
+            sx={(theme) => ({
+              [`& .MuiGauge-valueText`]: {
+                fontSize: 28,
+                fontWeight: 'bold',
+                transform: 'translate(0px, -5px)',
+                fill: theme.palette.mode === 'dark' ? 'white' : 'black',
+              },
+              [`& .MuiGauge-valueArc`]: {
+                fill: value !== null && value <= 40 ? '#4caf50' : value !== null && value <= 70 ? '#ffc107' : '#f44336',
+              },
+              [`& .MuiGauge-referenceArc`]: {
+                fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+              },
+            })}
+            text={({ value }) => `${value}${textSuffix}`}
+          />
+        )}
+      </div>
     );
   };
 
@@ -546,85 +547,6 @@ export default function AIBlogWriterPage() {
             </CardContent>
         </Card>
 
-        {analysisResult && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Lightbulb className="text-yellow-400" /> AI Analysis Report</CardTitle>
-                    <CardDescription>{analysisResult.justification}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <h4 className="font-semibold mb-2">Suggestions to make it more human-written:</h4>
-                    <ScrollArea className="h-48">
-                        <div className="space-y-4">
-                            {analysisResult.flaggedSegments?.map((item, index) => (
-                                <Alert key={index}>
-                                    <AlertTriangle className="h-4 w-4" />
-                                    <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
-                                    <AlertDescription>{item.suggestion}</AlertDescription>
-                                </Alert>
-                            ))}
-                        </div>
-                    </ScrollArea>
-                </CardContent>
-            </Card>
-        )}
-        
-        {plagiarismResult && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><ShieldCheck className="text-blue-400" /> Plagiarism Report</CardTitle>
-                    <CardDescription>{plagiarismResult.justification}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <ScrollArea className="h-48">
-                        {plagiarismResult.plagiarizedSegments && plagiarismResult.plagiarizedSegments.length > 0 ? (
-                            <div className="space-y-4">
-                                {plagiarismResult.plagiarizedSegments.map((item, index) => (
-                                    <Alert key={index} variant="destructive">
-                                        <AlertTriangle className="h-4 w-4" />
-                                        <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
-                                        <AlertDescription>{item.sourceSuggestion}</AlertDescription>
-                                    </Alert>
-                                ))}
-                            </div>
-                        ) : (
-                            <div className="text-center text-muted-foreground py-8">
-                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
-                                <p className="mt-4">No plagiarized segments found.</p>
-                            </div>
-                        )}
-                    </ScrollArea>
-                </CardContent>
-            </Card>
-        )}
-        
-        {seoResult && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><BarChart className="text-green-500"/> On-Page SEO Report</CardTitle>
-                    <CardDescription>{seoResult.scoreJustification}</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <h4 className="font-semibold mb-2 flex items-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
-                        <ScrollArea className="h-32 pr-4">
-                            <ul className="list-disc pl-5 space-y-1 text-sm">
-                                {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
-                            </ul>
-                        </ScrollArea>
-                    </div>
-                    <div>
-                        <h4 className="font-semibold mb-2 flex items-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
-                         <ScrollArea className="h-32 pr-4">
-                            <ul className="list-disc pl-5 space-y-1 text-sm">
-                                {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
-                            </ul>
-                        </ScrollArea>
-                    </div>
-                </CardContent>
-            </Card>
-        )}
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             className="w-full justify-center cta-button"
@@ -680,31 +602,111 @@ export default function AIBlogWriterPage() {
             {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
             Save Content
         </Button>
+        
         <div className="flex flex-col space-y-4">
-            <GaugeDisplay
-                title="AI Content Score"
-                value={analysisResult?.aiLikelihoodScore ?? null}
-                isLoading={analyzeContentMutation.isPending}
-                isInitial={analysisResult === null}
-            />
+          <Card>
+            <CardHeader className="items-center">
+              <GaugeDisplay
+                  title="AI Content Score"
+                  value={analysisResult?.aiLikelihoodScore ?? null}
+                  isLoading={analyzeContentMutation.isPending}
+                  isInitial={analysisResult === null}
+              />
+            </CardHeader>
+            {analysisResult && (
+              <CardContent>
+                <p className="text-sm text-center text-muted-foreground mb-4">{analysisResult.justification}</p>
+                <h4 className="font-semibold mb-2 text-center">Suggestions to make it more human-written:</h4>
+                <ScrollArea className="h-48 border rounded-md p-4">
+                    <div className="space-y-4">
+                        {analysisResult.flaggedSegments?.length ? analysisResult.flaggedSegments.map((item, index) => (
+                            <Alert key={index}>
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                                <AlertDescription>{item.suggestion}</AlertDescription>
+                            </Alert>
+                        )) : (
+                           <div className="text-center text-muted-foreground py-8">
+                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+                                <p className="mt-4">Looks great! No specific AI patterns found.</p>
+                            </div>
+                        )}
+                    </div>
+                </ScrollArea>
+              </CardContent>
+            )}
+          </Card>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4">
-                     <GaugeDisplay
-                        title="Plagiarism Score"
-                        value={plagiarismResult?.plagiarismScore ?? null}
-                        isLoading={plagiarismCheckMutation.isPending}
-                        isInitial={plagiarismResult === null}
-                    />
-                    <GaugeDisplay
-                        title="On-Page SEO Score"
-                        value={seoResult?.seoScore ?? null}
-                        isLoading={seoCheckMutation.isPending}
-                        isInitial={seoResult === null}
-                        valueMax={100}
-                        textSuffix="/100"
-                    />
-                </div>
+               <CardHeader className="items-center">
+                  <GaugeDisplay
+                      title="Plagiarism Score"
+                      value={plagiarismResult?.plagiarismScore ?? null}
+                      isLoading={plagiarismCheckMutation.isPending}
+                      isInitial={plagiarismResult === null}
+                  />
+               </CardHeader>
+               {plagiarismResult && (
+                 <CardContent>
+                   <p className="text-sm text-center text-muted-foreground mb-4">{plagiarismResult.justification}</p>
+                    <ScrollArea className="h-48 border rounded-md p-4">
+                        {plagiarismResult.plagiarizedSegments && plagiarismResult.plagiarizedSegments.length > 0 ? (
+                            <div className="space-y-4">
+                                {plagiarismResult.plagiarizedSegments.map((item, index) => (
+                                    <Alert key={index} variant="destructive">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                                        <AlertDescription>{item.sourceSuggestion}</AlertDescription>
+                                    </Alert>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center text-muted-foreground py-8">
+                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+                                <p className="mt-4">No plagiarized segments found.</p>
+                            </div>
+                        )}
+                    </ScrollArea>
+                 </CardContent>
+               )}
             </Card>
+            <Card>
+              <CardHeader className="items-center">
+                 <GaugeDisplay
+                    title="On-Page SEO Score"
+                    value={seoResult?.seoScore ?? null}
+                    isLoading={seoCheckMutation.isPending}
+                    isInitial={seoResult === null}
+                    valueMax={100}
+                    textSuffix="/100"
+                  />
+              </CardHeader>
+              {seoResult && (
+                  <CardContent>
+                     <p className="text-sm text-center text-muted-foreground mb-4">{seoResult.scoreJustification}</p>
+                     <div className="grid grid-cols-1 gap-6">
+                        <div>
+                            <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
+                            <ScrollArea className="h-32 pr-4">
+                                <ul className="list-disc pl-5 space-y-1 text-sm">
+                                    {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
+                                </ul>
+                            </ScrollArea>
+                        </div>
+                        <div>
+                            <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
+                             <ScrollArea className="h-32 pr-4">
+                                <ul className="list-disc pl-5 space-y-1 text-sm">
+                                    {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
+                                </ul>
+                            </ScrollArea>
+                        </div>
+                    </div>
+                  </CardContent>
+              )}
+            </Card>
+          </div>
         </div>
       </div>
     </div>
