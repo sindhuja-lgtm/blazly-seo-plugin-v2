@@ -521,7 +521,7 @@ export default function AIBlogWriterPage() {
   };
 
 
-  const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
+  const FileUploadInput = ({ name, label, description, subDescription }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string }) => {
     const { control, watch } = form;
     const file = watch(name) as File | null;
 
@@ -532,7 +532,6 @@ export default function AIBlogWriterPage() {
         render={({ field: { onChange, onBlur, value, ref } }) => (
           <FormItem className="bg-card border border-border rounded-lg p-4 flex flex-col">
             <div className="flex items-center gap-2">
-              {icon}
               <FormLabel className="text-base font-semibold">{label}</FormLabel>
             </div>
             <p className="text-sm text-muted-foreground mt-1 mb-4">{description}</p>
@@ -628,14 +627,12 @@ export default function AIBlogWriterPage() {
                 <FileUploadInput 
                   name="knowledgeBase" 
                   label="Knowledge Base" 
-                  icon={<CheckCircle2 className="w-4 h-4 text-primary" />}
                   description="Upload a .txt file with specific SEO instructions or content guidelines."
                   subDescription="Max 5MB. For SEO instructions, keywords, or content guidelines."
                 />
                 <FileUploadInput 
                   name="brandGuidelines" 
-                  label="Brand Guidelines" 
-                  icon={<Pen className="w-4 h-4 text-primary" />}
+                  label="Brand Guidelines"
                   description="Upload a .txt file with compliance rules, do's & don'ts for your brand."
                   subDescription="Max 5MB. For compliance, brand voice, or other specific requirements."
                 />
@@ -893,3 +890,5 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
+
+    
