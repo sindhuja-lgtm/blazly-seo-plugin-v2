@@ -94,7 +94,7 @@ export default function DiscoverKeywordsPage() {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-start gap-2">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-center gap-2">
               <FormField
                 control={form.control}
                 name="topic"
@@ -112,7 +112,7 @@ export default function DiscoverKeywordsPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={discoverMutation.isPending} className="h-11">
+              <Button type="submit" disabled={discoverMutation.isPending} size="lg">
                 {discoverMutation.isPending ? (
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 ) : (
