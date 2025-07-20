@@ -103,12 +103,11 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
   );
 };
 
-const TopicCard = ({ topic, icon: Icon, isPillar = false }: { topic: TopicType, icon: React.ElementType, isPillar?: boolean }) => {
+const TopicCard = ({ topic, isPillar = false }: { topic: TopicType, isPillar?: boolean }) => {
     return (
         <Card className={`shadow-md hover:shadow-lg transition-shadow duration-300 ${isPillar ? 'border-primary border-2' : 'bg-card'}`}>
             <CardHeader>
                 <CardTitle className="text-lg flex items-start gap-3">
-                    <Icon className={`w-6 h-6 mt-1 flex-shrink-0 ${isPillar ? 'text-primary' : 'text-muted-foreground'}`} />
                     <span className="flex-1">{topic.title}</span>
                 </CardTitle>
             </CardHeader>
@@ -326,7 +325,7 @@ export default function StrategyBuilderPage() {
                     {/* Pillar Topic */}
                     <div className="w-full md:w-3/4 lg:w-2/3">
                          <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
-                        <TopicCard topic={strategyResult.pillarTopic} icon={Target} isPillar={true}/>
+                        <TopicCard topic={strategyResult.pillarTopic} isPillar={true}/>
                     </div>
 
                     {/* Connecting Lines */}
@@ -339,7 +338,7 @@ export default function StrategyBuilderPage() {
                         <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                            {strategyResult.clusterTopics.map((topic, index) => (
-                               <TopicCard topic={topic} icon={Workflow} key={index}/>
+                               <TopicCard topic={topic} key={index}/>
                            ))}
                         </div>
                     </div>
