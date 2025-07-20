@@ -13,3 +13,4 @@ import '@/ai/flows/check-plagiarism.ts';
 import '@/ai/flows/rewrite-plagiarism-free.ts';
 import '@/ai/flows/analyze-seo-onpage.ts';
 import '@/ai/flows/enhance-seo.ts';
+import '@/ai/flows/discover-seo-keywords.ts';

@@ -38,6 +38,7 @@ export const AIAnalysisFeedbackSchema = z.object({
     patternAnalysis: z.string().optional().describe("Notes on repetitive phrases, formality, structural tendencies, or other AI-like patterns observed."),
     identifiedPatterns: z.array(z.string()).optional().describe("Specific examples of repetitive or AI-like patterns found in the text, if any."),
     stylisticObservations: z.string().optional().describe("Other relevant stylistic observations."),
+    flaggedSegments: z.array(FlaggedSegmentSchema).optional().describe('A list of specific text segments (words or short phrases) that are AI-like and suggestions for them.'),
   }).optional().describe('Feedback from a previous AI content analysis to guide humanization.');
 export type AIAnalysisFeedback = z.infer<typeof AIAnalysisFeedbackSchema>;
   
@@ -201,3 +202,22 @@ export const SuggestBlogTitlesOutputSchema = z.object({
     titles: z.array(z.string()).describe('An array of suggested blog titles.'),
   });
 export type SuggestBlogTitlesOutput = z.infer<typeof SuggestBlogTitlesOutputSchema>;
+
+
+// Schemas for: discover-seo-keywords.ts
+export const DiscoverSeoKeywordsInputSchema = z.object({
+  topic: z.string().describe('The topic to discover keywords for.'),
+});
+export type DiscoverSeoKeywordsInput = z.infer<typeof DiscoverSeoKeywordsInputSchema>;
+
+export const KeywordSuggestionSchema = z.object({
+  keyword: z.string().describe('The suggested keyword phrase.'),
+  avgMonthlySearches: z.string().describe("An estimated range of average monthly searches (e.g., '1K - 10K')."),
+  competition: z.enum(['Low', 'Medium', 'High']).describe("The estimated competition level for the keyword."),
+});
+export type KeywordSuggestion = z.infer<typeof KeywordSuggestionSchema>;
+
+export const DiscoverSeoKeywordsOutputSchema = z.object({
+  keywords: z.array(KeywordSuggestionSchema).describe('A list of keyword suggestions.'),
+});
+export type DiscoverSeoKeywordsOutput = z.infer<typeof DiscoverSeoKeywordsOutputSchema>;
