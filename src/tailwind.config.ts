@@ -10,13 +10,12 @@ export default {
   theme: {
     extend: {
       backgroundImage: {
-        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(120,119,198,0.3), transparent), linear-gradient(180deg, #121212 0%, #0A0A1A 100%)',
         'gradient-electric-sapphire': 'linear-gradient(135deg, #7F56D9 0%, #3ABEF9 100%)',
         'gradient-electric-sapphire-dark': 'linear-gradient(135deg, #6937c8 0%, #3ABEF9 100%)',
       },
       fontFamily: {
-        sans: ['Nunito', 'sans-serif'],
-        headline: ['Nunito', 'sans-serif'],
+        body: ['var(--font-inter)'],
+        headline: ['var(--font-space-grotesk)'],
         code: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
       },
       colors: {

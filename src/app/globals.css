@@ -4,63 +4,56 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 220 13% 96%;
+    --foreground: 0 0% 0%;
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    --popover-foreground: 0 0% 0%;
     --primary: 258 64% 59%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 258 55% 52%;
-    --secondary: 240 5% 96%;
-    --secondary-foreground: 240 6% 10%;
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%;
-    --accent: 240 5% 96%;
-    --accent-foreground: 240 6% 10%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 258 64% 59%;
+    --secondary: 220 13% 91%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 220 13% 91%;
+    --muted-foreground: 215 9% 51%;
+    --accent: 213 89% 61%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 210 22% 84%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 222.2 84% 4.9%;
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 96%;
-    --sidebar-foreground: 240 10% 3.9%;
+    --sidebar-background: 225 41% 20%;
+    --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 258 64% 59%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 90%;
-    --sidebar-accent-foreground: 240 10% 3.9%;
-    --sidebar-border: 0 0% 89%;
+    --sidebar-accent: 225 41% 30%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 225 41% 25%;
     --sidebar-ring: 258 64% 59%;
   }
 
   .dark {
     --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 4% 10%;
-    --card-foreground: 0 0% 98%;
+    --foreground: 210 40% 98%;
+    --card: 240 10% 3.9%;
+    --card-foreground: 210 40% 98%;
     --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 258 64% 59%;
-    --primary-foreground: 0 0% 100%;
-    --primary-hover: 258 55% 52%;
-    --secondary: 240 4% 15%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 4% 15%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 213 89% 61%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 4% 15%;
-    --input: 240 4% 15%;
-    --ring: 258 64% 59%;
-    --chart-1: 161 68% 51%;
-    --chart-2: 0 0% 50%;
-    --chart-3: 0 0% 30%;
-    --chart-4: 28 88% 47%;
-    --chart-5: 0 0% 40%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
     --sidebar-background: 0 0% 9%;
     --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 0 0% 25%;
@@ -69,7 +62,6 @@
     --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 0 0% 14.9%;
     --sidebar-ring: 0 0% 9%;
-    --radius: 0.5rem;
   }
 }
 
@@ -78,15 +70,13 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans font-normal;
-    background-attachment: fixed;
+    @apply bg-background text-foreground font-body;
   }
-
   h1, h2, h3, h4, h5, h6 {
-    @apply font-headline font-semibold; /* Inter, 600 weight */
+    @apply font-headline font-semibold;
   }
   code, pre {
-    @apply font-code; /* Monospace */
+    @apply font-code;
   }
   .editable-div[contentEditable=true]:empty::before {
     content: attr(data-placeholder);
@@ -99,32 +89,32 @@
     @apply px-4 py-3; 
   }
   .editable-div h1 {
-    @apply text-3xl mt-8 mb-6; /* Inherits font-headline font-semibold */
+    @apply text-3xl mt-8 mb-6;
   }
   .editable-div h2 {
-    @apply text-2xl mt-6 mb-4; /* Inherits font-headline font-semibold */
+    @apply text-2xl mt-6 mb-4;
   }
   .editable-div h3 {
-    @apply text-xl mt-4 mb-3; /* Inherits font-headline font-semibold */
+    @apply text-xl mt-4 mb-3;
   }
   .editable-div h4 {
-    @apply text-lg mt-3 mb-2; /* Inherits font-headline font-semibold */
+    @apply text-lg mt-3 mb-2;
   }
   .editable-div p {
-    @apply mb-4 leading-relaxed; /* Inherits font-body font-normal */
+    @apply mb-4 leading-relaxed;
   }
   .editable-div ul {
-    @apply list-disc ml-6 mb-4; /* Inherits font-body font-normal */
+    @apply list-disc ml-6 mb-4;
   }
   .editable-div ol {
-    @apply list-decimal ml-6 mb-4; /* Inherits font-body font-normal */
+    @apply list-decimal ml-6 mb-4;
   }
   .editable-div li {
-    @apply mb-1; /* Inherits font-body font-normal */
+    @apply mb-1;
   }
 
   .dark [data-sidebar="sidebar"] {
-    background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(203, 94%, 60%, 0.2) 100%);
+    background-image: linear-gradient(160deg, hsla(258, 64%, 59%, 0.2) 0%, hsla(213, 89%, 61%, 0.2) 100%);
     background-color: hsl(var(--sidebar-background));
     background-blend-mode: overlay;
   }
@@ -132,15 +122,20 @@
 
 @layer components {
   .ai-badge {
-    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%); /* Example using theme colors */
+    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
     color: white;
     @apply px-3 py-1 rounded-full text-sm font-medium;
   }
 
   .cta-button {
-    @apply bg-gradient-electric-sapphire text-white dark:bg-gradient-electric-sapphire-dark;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
     transition: transform 0.2s, box-shadow 0.2s;
-    @apply px-6 py-2 rounded-md font-headline font-bold; /* Inter, 700 weight */
+    @apply px-6 py-2 rounded-md font-headline font-bold;
+  }
+  
+  .dark .cta-button {
+    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
   }
 
   .cta-button:hover {
