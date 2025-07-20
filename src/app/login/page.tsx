@@ -100,7 +100,7 @@ function LoginForm() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4 bg-gradient-obsidian-depth-dark">
         <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border">
             <CardHeader className="text-center space-y-4">
-                <Logo className="w-12 h-12 mx-auto text-primary"/>
+                <Logo width={48} height={48} variant="dark" className="mx-auto"/>
                 <CardTitle className="text-3xl font-headline">Tregno</CardTitle>
                 <CardDescription>Log in to continue to your account.</CardDescription>
             </CardHeader>
