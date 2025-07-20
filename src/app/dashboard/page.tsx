@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -405,12 +406,12 @@ export default function AIBlogWriterPage() {
     const displayValue = value ?? 0;
     const uniqueId = React.useId();
   
-    const getColor = (val: number) => {
-      const score = isReversed ? 100 - val : val;
-      if (score >= 90) return '#4caf50'; // Green
-      if (score >= 60) return '#a5d6a7'; // Light Green
-      if (score >= 40) return '#ffc107'; // Yellow
-      return '#f44336'; // Red
+    const getColor = (val: number, reversed: boolean) => {
+        const score = reversed ? 100 - val : val;
+        if (score >= 90) return '#4caf50'; // Green
+        if (score >= 60) return '#a5d6a7'; // Light Green
+        if (score >= 40) return '#ffc107'; // Yellow
+        return '#f44336'; // Red
     };
 
     const gradientId = `gauge-gradient-${uniqueId}`;
@@ -431,11 +432,9 @@ export default function AIBlogWriterPage() {
             <svg width="0" height="0" style={{ position: 'absolute' }}>
               <defs>
                 <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor={isReversed ? getColor(100) : getColor(0)} />
-                    <stop offset="25%" stopColor={isReversed ? getColor(75) : getColor(25)} />
-                    <stop offset="50%" stopColor={isReversed ? getColor(50) : getColor(50)} />
-                    <stop offset="75%" stopColor={isReversed ? getColor(25) : getColor(75)} />
-                    <stop offset="100%" stopColor={isReversed ? getColor(0) : getColor(100)} />
+                    <stop offset="0%" stopColor={getColor(0, isReversed)} />
+                    <stop offset="50%" stopColor={getColor(50, isReversed)} />
+                    <stop offset="100%" stopColor={getColor(100, isReversed)} />
                 </linearGradient>
               </defs>
             </svg>
@@ -746,7 +745,7 @@ export default function AIBlogWriterPage() {
           </Card>
           
           <Card>
-            <CardHeader className="items-center flex-row justify-around w-full">
+            <CardHeader className="items-center">
               <GaugeDisplay
                 title="Plagiarism Score"
                 value={plagiarismResult?.plagiarismScore ?? null}
@@ -790,13 +789,12 @@ export default function AIBlogWriterPage() {
                 isLoading={seoCheckMutation.isPending}
                 isInitial={seoResult === null}
                 valueMax={100}
-                textSuffix=""
               />
             </CardHeader>
             {seoResult && (
               <CardContent>
                 <p className="text-sm text-center text-muted-foreground mb-4">{seoResult.scoreJustification}</p>
-                <div className="grid grid-cols-1 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
                     <ScrollArea className="h-32 pr-4">
@@ -816,22 +814,24 @@ export default function AIBlogWriterPage() {
                 </div>
               </CardContent>
             )}
+            {seoResult && (
+              <CardFooter>
+                   <Button 
+                      className="w-full cta-button"
+                      onClick={() => enhanceSeoMutation.mutate()}
+                      disabled={enhanceSeoMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+                   >
+                      {enhanceSeoMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Rocket className="mr-2" />} 
+                      Enhance SEO Score
+                  </Button>
+              </CardFooter>
+            )}
           </Card>
           
-          {seoResult && (
-            <div className="pt-2">
-                 <Button 
-                    className="w-full cta-button"
-                    onClick={() => enhanceSeoMutation.mutate()}
-                    disabled={enhanceSeoMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
-                 >
-                    {enhanceSeoMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Rocket className="mr-2" />} 
-                    Enhance SEO Score
-                </Button>
-            </div>
-          )}
         </div>
       </div>
     </div>
   );
 }
+
+    
