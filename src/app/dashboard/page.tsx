@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon } from 'lucide-react';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
@@ -43,6 +43,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Gauge } from '@mui/x-charts/Gauge';
 import { cn } from '@/lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
@@ -640,6 +641,21 @@ export default function AIBlogWriterPage() {
             </CardContent>
         </Card>
 
+        {generatedContent?.comparisonTableHtml && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><TableIcon/> Comparison Table</CardTitle>
+                    <CardDescription>Review the generated product comparison table.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div 
+                        className="prose dark:prose-invert max-w-none [&_table]:w-full [&_table]:border [&_th]:border [&_th]:p-2 [&_td]:border [&_td]:p-2"
+                        dangerouslySetInnerHTML={{ __html: generatedContent.comparisonTableHtml }}
+                    />
+                </CardContent>
+            </Card>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
             className="w-full justify-center cta-button"
@@ -820,7 +836,3 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
-
-    
-
-    
