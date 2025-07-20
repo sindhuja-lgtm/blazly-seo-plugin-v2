@@ -1,19 +1,22 @@
+
 'use client';
 
 import React, { useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { discoverSeoKeywords } from '@/ai/flows/discover-seo-keywords';
 import type { KeywordSuggestion } from '@/ai/types';
+import { addSavedKeyword } from '@/lib/firebase/firestoreService';
+import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Bookmark, Lightbulb, TrendingUp } from 'lucide-react';
+import { Loader2, Search, Bookmark, Lightbulb, TrendingUp, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -35,14 +38,37 @@ const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
 
 export default function DiscoverKeywordsPage() {
   const { toast } = useToast();
+  const { currentUser } = useAuth();
+  const queryClient = useQueryClient();
   const [keywords, setKeywords] = useState<KeywordSuggestion[]>([]);
   const [lastSearchedTopic, setLastSearchedTopic] = useState<string>('');
+  const [savedKeywords, setSavedKeywords] = useState<Set<string>>(new Set());
 
   const form = useForm<DiscoverForm>({
     resolver: zodResolver(discoverSchema),
     defaultValues: {
       topic: '',
     },
+  });
+
+  const saveKeywordMutation = useMutation({
+    mutationFn: (keyword: KeywordSuggestion) => {
+      if (!currentUser) throw new Error("You must be logged in to save keywords.");
+      return addSavedKeyword({
+        userId: currentUser.uid,
+        keyword: keyword.keyword,
+        avgMonthlySearches: keyword.avgMonthlySearches,
+        competition: keyword.competition,
+      });
+    },
+    onSuccess: (id, keyword) => {
+      toast({ title: 'Keyword Saved!', description: `"${keyword.keyword}" has been added to your saved list.` });
+      setSavedKeywords(prev => new Set(prev).add(keyword.keyword));
+      queryClient.invalidateQueries({ queryKey: ['savedKeywords', currentUser?.uid] });
+    },
+    onError: (error) => {
+      toast({ title: 'Error Saving Keyword', description: error.message, variant: 'destructive' });
+    }
   });
 
   const discoverMutation = useMutation({
@@ -65,6 +91,10 @@ export default function DiscoverKeywordsPage() {
     setLastSearchedTopic(data.topic);
     setKeywords([]); // Clear previous results immediately
     discoverMutation.mutate(data.topic);
+  };
+
+  const handleSaveKeyword = (keyword: KeywordSuggestion) => {
+    saveKeywordMutation.mutate(keyword);
   };
 
   const renderSkeleton = () => (
@@ -151,7 +181,10 @@ export default function DiscoverKeywordsPage() {
                         </TableHeader>
                         {discoverMutation.isPending ? renderSkeleton() : (
                             <TableBody>
-                                {keywords.map((kw, index) => (
+                                {keywords.map((kw, index) => {
+                                  const isSaving = saveKeywordMutation.isPending && saveKeywordMutation.variables?.keyword === kw.keyword;
+                                  const isSaved = savedKeywords.has(kw.keyword);
+                                  return (
                                     <TableRow key={index}>
                                         <TableCell className="font-medium">{kw.keyword}</TableCell>
                                         <TableCell>{kw.avgMonthlySearches}</TableCell>
@@ -159,13 +192,19 @@ export default function DiscoverKeywordsPage() {
                                             <CompetitionBadge level={kw.competition} />
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" disabled>
-                                                <Bookmark className="h-5 w-5" />
+                                            <Button 
+                                              variant="ghost" 
+                                              size="icon" 
+                                              onClick={() => handleSaveKeyword(kw)}
+                                              disabled={isSaving || isSaved}
+                                            >
+                                                {isSaving ? <Loader2 className="h-5 w-5 animate-spin" /> : (isSaved ? <Check className="h-5 w-5 text-green-500" /> : <Bookmark className="h-5 w-5" />)}
                                                 <span className="sr-only">Save Keyword</span>
                                             </Button>
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                  );
+                                })}
                             </TableBody>
                         )}
                     </Table>

@@ -13,9 +13,11 @@ import {
 } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import type { Blog } from '@/types/blog';
+import type { SavedKeyword } from '@/types/keyword';
 
 const db = getFirestore(app);
 const blogsCollection = collection(db, 'blogs');
+const savedKeywordsCollection = collection(db, 'saved_keywords');
 
 // Create a new blog post
 export const addBlogPost = async (blogData: Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>) => {
@@ -76,4 +78,13 @@ export const updateBlogPost = async (blogId: string, dataToUpdate: Partial<Blog>
 export const deleteBlogPost = async (blogId: string) => {
   const docRef = doc(db, 'blogs', blogId);
   await deleteDoc(docRef);
+};
+
+// Create a new saved keyword
+export const addSavedKeyword = async (keywordData: Omit<SavedKeyword, 'id' | 'createdAt'>) => {
+  const docRef = await addDoc(savedKeywordsCollection, {
+    ...keywordData,
+    createdAt: serverTimestamp(),
+  });
+  return docRef.id;
 };
