@@ -21,6 +21,7 @@ import { generateBlogPost, type GenerateBlogPostInput, type GenerateBlogPostOutp
 import { advancedHumanizeText, type AdvancedHumanizeTextInput } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity, type AnalyzeContentAuthenticityOutput } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism, type CheckPlagiarismOutput } from '@/ai/flows/check-plagiarism';
+import { rewritePlagiarismFree, type RewritePlagiarismFreeInput } from '@/ai/flows/rewrite-plagiarism-free';
 import { useRouter } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -199,6 +200,34 @@ export default function AIBlogWriterPage() {
     }
   });
 
+  const rewritePlagiarismFreeMutation = useMutation({
+    mutationFn: async () => {
+        if (!generatedContent?.blogPost) throw new Error("No content to rewrite.");
+
+        const formValues = form.getValues();
+        const input: RewritePlagiarismFreeInput = {
+            htmlContent: generatedContent.blogPost,
+            blogTitle: formValues.blogTitle,
+            primaryKeyword: formValues.primaryKeyword || '',
+            secondaryKeyword: formValues.secondaryKeyword || '',
+            tone: formValues.tone as any,
+            targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
+        };
+
+        return rewritePlagiarismFree(input);
+    },
+    onSuccess: (result) => {
+        if (result.rewrittenHtmlContent) {
+            setGeneratedContent(prev => prev ? { ...prev, blogPost: result.rewrittenHtmlContent } : null);
+            toast({ title: 'Rewrite Complete', description: 'The content has been rewritten to be plagiarism-free.' });
+        }
+    },
+    onError: (error) => {
+        toast({ title: 'Error rewriting content', description: error.message, variant: 'destructive' });
+    }
+  });
+
+
   const analyzeContentMutation = useMutation({
     mutationFn: async () => {
       if (!generatedContent?.blogPost) throw new Error("No content to analyze.");
@@ -325,7 +354,7 @@ export default function AIBlogWriterPage() {
               <FormField control={form.control} name="blogTitle" render={({ field }) => ( <FormItem><FormLabel>Blog Title</FormLabel><FormControl><Input placeholder="e.g., The Future of AI Writing" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl></FormItem> )} />
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
-              <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="tone" render={({ field }) => ( <FormItem><FormLabel>Tone</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Select a tone" /></SelectTrigger></FormControl><SelectContent><SelectItem value="Informational">Informational</SelectItem><SelectItem value="Casual">Casual</SelectItem><SelectItem value="Formal">Formal</SelectItem><SelectItem value="Humorous">Humorous</SelectItem><SelectItem value="Persuasive">Persuasive</SelectItem><SelectItem value="Technical">Technical</SelectItem><SelectItem value="Storytelling">Storytelling</SelectItem><SelectItem value="Academic">Academic</SelectItem><SelectItem value="Empathetic">Empathetic</SelectItem></SelectContent></Select><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormMessage/></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
@@ -402,7 +431,7 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || humanizeMutation.isPending}>
+              <Button type="submit" className="w-full" disabled={generateBlogMutation.isPending || humanizeMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
                 {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
                 Generate Blog
               </Button>
@@ -507,12 +536,19 @@ export default function AIBlogWriterPage() {
           <Button 
             className="w-full justify-center cta-button" 
             onClick={() => humanizeMutation.mutate()}
-            disabled={humanizeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+            disabled={humanizeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}
           >
             {humanizeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Sparkles className="mr-2" />} 
             Humanize it
           </Button>
-          <Button className="w-full justify-center cta-button"><RefreshCw className="mr-2" /> Rewrite (Plagiarism-Free)</Button>
+          <Button 
+            className="w-full justify-center cta-button"
+            onClick={() => rewritePlagiarismFreeMutation.mutate()}
+            disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || humanizeMutation.isPending}
+            >
+            {rewritePlagiarismFreeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />} 
+            Rewrite (Plagiarism-Free)
+            </Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Button 
