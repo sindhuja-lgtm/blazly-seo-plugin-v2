@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -105,21 +105,36 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
 
 const TopicCard = ({ topic, isPillar = false }: { topic: TopicType, isPillar?: boolean }) => {
     return (
-        <Card className={`shadow-md hover:shadow-lg transition-shadow duration-300 ${isPillar ? 'border-primary border-2' : 'bg-card'}`}>
+        <Card className={`shadow-md hover:shadow-lg transition-shadow duration-300 flex flex-col ${isPillar ? 'border-primary border-2' : 'bg-card'}`}>
             <CardHeader>
                 <CardTitle className="text-lg flex items-start gap-3">
                     <span className="flex-1">{topic.title}</span>
                 </CardTitle>
+                 <CardDescription>
+                    <Badge variant="outline" className="mr-2">{topic.primaryKeyword}</Badge>
+                    {topic.summary}
+                </CardDescription>
             </CardHeader>
-            <CardContent>
-                <CardDescription>{topic.summary}</CardDescription>
+            <CardContent className="flex-grow space-y-3">
+                <div>
+                  <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
+                  <div className="flex flex-wrap gap-1">
+                    {topic.secondaryKeywords.map((sk, i) => (
+                        <Badge variant="secondary" key={i}>{sk}</Badge>
+                    ))}
+                  </div>
+                </div>
+                 <div className="grid grid-cols-2 gap-4 pt-2">
+                    <div className="flex items-center gap-2 text-sm">
+                        <Mic className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">{topic.tone}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                        <FileText className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">{topic.wordCount} words</span>
+                    </div>
+                 </div>
             </CardContent>
-            <CardFooter className="flex flex-wrap gap-1">
-                <Badge variant="outline">{topic.primaryKeyword}</Badge>
-                {topic.secondaryKeywords.map((sk, i) => (
-                    <Badge variant="secondary" key={i}>{sk}</Badge>
-                ))}
-            </CardFooter>
         </Card>
     );
 };

@@ -28,14 +28,18 @@ const generateStrategyPrompt = ai.definePrompt({
 
 1.  **Simulate SERP & Competition Analysis:**
     *   Imagine you have analyzed the top 10 Google search results for the keyword '{{keyword}}'.
-    *   First, determine the keyword's likely competition level: 'Low', 'Medium', or 'High'. Consider factors like the authority of ranking domains, the quality of content, and the commercial intent.
+    *   First, determine the keyword's likely competition level: 'Low', 'Medium', 'or 'High'. Consider factors like the authority of ranking domains, the quality of content, and the commercial intent.
     *   Identify the primary user intents (e.g., informational, commercial, transactional), common questions, and key sub-topics being covered.
 
 2.  **Develop the Pillar Topic:**
     *   Create one central 'pillar' topic. This should be a broad, comprehensive guide that covers the target keyword extensively.
     *   The pillar topic's title should be engaging and target the main keyword.
     *   The summary should explain that this is a foundational piece designed to be the ultimate resource on the topic.
-    *   Assign a relevant 'primaryKeyword' and 2-4 'secondaryKeywords' for this pillar post.
+    *   Assign a relevant 'primaryKeyword'.
+    *   **Crucially, also provide**:
+        *   A list of 3-4 semantic 'secondaryKeywords'.
+        *   A recommended 'tone' (e.g., 'Storytelling', 'Technical', 'Casual').
+        *   A target 'wordCount' (e.g., 2000).
 
 3.  **Develop Cluster Topics (Adjust based on Competition):**
     *   Generate a list of 'cluster' topics. Each must be a more specific, in-depth article that links back to the pillar.
@@ -46,7 +50,11 @@ const generateStrategyPrompt = ai.definePrompt({
     *   These clusters should address the specific user intents and questions you identified in your analysis. Examples include 'How to', 'Best of', 'X vs. Y', or tutorials.
     *   The titles should be SEO-friendly and target long-tail variations of the main keyword.
     *   Each summary should clearly state the specific question or sub-topic it addresses.
-    *   Assign a relevant 'primaryKeyword' and 2-4 'secondaryKeywords' for each cluster post.
+    *   For each cluster, assign a relevant 'primaryKeyword'.
+    *   **Crucially, for each cluster, also provide**:
+        *   A list of 3-4 semantic 'secondaryKeywords'.
+        *   A recommended 'tone' (e.g., 'Informational', 'Persuasive').
+        *   A target 'wordCount' (e.g., 800).
 
 4.  **Estimate Ranking Probability (Dynamic Score):**
     *   Based on the keyword's competition and the comprehensiveness of your proposed strategy, provide a 'rankingProbability' score (0-100).
