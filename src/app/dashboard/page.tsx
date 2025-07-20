@@ -28,7 +28,7 @@ import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { ScoreGauge } from '@/components/dashboard/score-gauge';
+import { Gauge } from '@mui/x-charts/Gauge';
 import { cn } from '@/lib/utils';
 
 const blogGeneratorSchema = z.object({
@@ -241,6 +241,7 @@ export default function AIBlogWriterPage() {
         if (result.rewrittenHtmlContent) {
             setGeneratedContent(prev => prev ? { ...prev, blogPost: result.rewrittenHtmlContent } : null);
             toast({ title: 'Rewrite Complete', description: 'The content has been rewritten to be plagiarism-free.' });
+            analyzeContentMutation.mutate(result.rewrittenHtmlContent);
         }
     },
     onError: (error) => {
@@ -307,6 +308,8 @@ export default function AIBlogWriterPage() {
         title: generatedContent.metaTitle,
         content: generatedContent.blogPost,
         tone: form.getValues('tone'),
+        aiScore: analysisResult?.aiLikelihoodScore,
+        humanizationCount: humanizationLevel > 1 ? humanizationLevel - 1 : 0
     });
   };
 
@@ -314,17 +317,48 @@ export default function AIBlogWriterPage() {
     setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
   };
 
-  const plagiarismScoreDisplay = useMemo(() => {
-    if (plagiarismCheckMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
-    if (plagiarismResult) return `${plagiarismResult.plagiarismScore}%`;
-    return 'N/A';
-  }, [plagiarismResult, plagiarismCheckMutation.isPending]);
   
-  const seoScoreDisplay = useMemo(() => {
-    if (seoCheckMutation.isPending) return <Loader2 className="w-6 h-6 animate-spin" />;
-    if (seoResult) return `${seoResult.seoScore}/100`;
-    return 'N/A';
-  }, [seoResult, seoCheckMutation.isPending]);
+  const GaugeDisplay = ({ value, isLoading, isInitial, valueMax = 100, textSuffix = '%', title }: { value: number | null, isLoading: boolean, isInitial: boolean, valueMax?: number, textSuffix?: string, title: string }) => {
+    const displayValue = value ?? 0;
+  
+    return (
+      <Card className="text-center flex flex-col justify-between h-full">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex items-center justify-center flex-grow">
+          {isLoading ? (
+            <Loader2 className="w-12 h-12 animate-spin text-muted-foreground" />
+          ) : isInitial ? (
+            <p className="text-4xl font-bold text-muted-foreground">N/A</p>
+          ) : (
+            <Gauge
+              value={displayValue}
+              valueMax={valueMax}
+              startAngle={-110}
+              endAngle={110}
+              height={100}
+              sx={(theme) => ({
+                [`& .MuiGauge-valueText`]: {
+                  fontSize: 28,
+                  fontWeight: 'bold',
+                  transform: 'translate(0px, -5px)',
+                  fill: theme.palette.mode === 'dark' ? 'white' : 'black',
+                },
+                [`& .MuiGauge-valueArc`]: {
+                  fill: value !== null && value <= 40 ? '#4caf50' : value !== null && value <= 70 ? '#ffc107' : '#f44336',
+                },
+                [`& .MuiGauge-referenceArc`]: {
+                  fill: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                },
+              })}
+              text={({ value }) => `${value}${textSuffix}`}
+            />
+          )}
+        </CardContent>
+      </Card>
+    );
+  };
 
 
   const FileUploadInput = ({ name, label, description, subDescription, icon }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string, icon: React.ReactNode }) => {
@@ -648,34 +682,26 @@ export default function AIBlogWriterPage() {
         </Button>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Card className="text-center">
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">AI Content Score</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <ScoreGauge 
-                        value={analysisResult?.aiLikelihoodScore ?? 0}
-                        isLoading={analyzeContentMutation.isPending}
-                        isInitial={analysisResult === null}
-                    />
-                </CardContent>
-            </Card>
-            <Card className="text-center">
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Plagiarism Score</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className={cn("text-3xl font-bold", plagiarismCheckMutation.isPending && "text-muted-foreground")}>{plagiarismScoreDisplay}</p>
-                </CardContent>
-            </Card>
-             <Card className="text-center">
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">On-Page SEO Score</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className={cn("text-3xl font-bold", seoCheckMutation.isPending && "text-muted-foreground")}>{seoScoreDisplay}</p>
-                </CardContent>
-            </Card>
+            <GaugeDisplay
+                title="AI Content Score"
+                value={analysisResult?.aiLikelihoodScore ?? null}
+                isLoading={analyzeContentMutation.isPending}
+                isInitial={analysisResult === null}
+            />
+            <GaugeDisplay
+                title="Plagiarism Score"
+                value={plagiarismResult?.plagiarismScore ?? null}
+                isLoading={plagiarismCheckMutation.isPending}
+                isInitial={plagiarismResult === null}
+            />
+            <GaugeDisplay
+                title="On-Page SEO Score"
+                value={seoResult?.seoScore ?? null}
+                isLoading={seoCheckMutation.isPending}
+                isInitial={seoResult === null}
+                valueMax={100}
+                textSuffix="/100"
+            />
         </div>
       </div>
     </div>
