@@ -84,7 +84,7 @@ export default function DashboardLayout({
     <SidebarProvider>
       <Sidebar side="left" collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
         <SidebarHeader className="p-4">
-          <Link href="/dashboard" className="flex items-center gap-2 ml-2">
+          <Link href="/dashboard" className="flex items-center gap-2">
             <Logo className="w-6 h-6 text-white" />
             <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               Tregno
