@@ -16,10 +16,8 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
 };
 
-// Initialize Firebase
-// When deployed to App Hosting, the config is automatically provided.
-// In a local development environment, the config is loaded from .env.local.
-const app = !getApps().length ? (process.env.NEXT_PUBLIC_FIREBASE_API_KEY ? initializeApp(firebaseConfig) : initializeApp()) : getApp();
+// Initialize Firebase for client-side and server-side
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
 
 export { app, auth };
