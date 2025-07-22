@@ -32,9 +32,9 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
 
 ## Execution Plan (Mandatory Steps):
 
-1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, humanization level, and prior AI feedback). Internalize these constraints.
+1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, and prior AI feedback). Internalize these constraints.
 2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of all rules listed below. Be extremely meticulous.
-3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO and Content Quality rules. Preserve the original HTML structure (headings, paragraphs, lists).
+3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. Preserve the original HTML structure (headings, paragraphs, lists).
 4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
 5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
 
@@ -58,7 +58,7 @@ HTML Content to Humanize:
 - General patterns observed: "{{aiAnalysisFeedback.patternAnalysis}}". **Action**: You MUST eliminate these patterns.
 - Specific AI-like phrases found: {{#each aiAnalysisFeedback.identifiedPatterns}}"{{{this}}}" {{/each}}. **Action**: You MUST eradicate these specific phrases and any similar constructions.
 - Other stylistic notes: "{{aiAnalysisFeedback.stylisticObservations}}". **Action**: You MUST incorporate changes to address these notes.
-- Flagged AI phrases to remove: {{#each aiAnalysisFeedback.flaggedSegments}} "{{segment}}" (Reason: {{suggestion}}), {{/each}}. **Action**: You MUST remove or rewrite these phrases.
+- Flagged AI phrases to remove: {{#each aiAnalysisfeedback.flaggedSegments}} "{{segment}}" (Reason: {{suggestion}}), {{/each}}. **Action**: You MUST remove or rewrite these phrases.
 {{/if}}
 
 {{#if humanizationLevel}}
@@ -69,66 +69,69 @@ The previous version was unsatisfactory. You must be even more aggressive in you
 {{/if}}
 
 ## I. SEO and Content Quality Rules (Mandatory)
+- **Keyword Integration**:
+  - Primary keyword in H1, first paragraph, some subheadings, and conclusion.
+  - Weave in semantic and LSI keywords naturally.
+- **Content Quality (E-E-A-T)**:
+  - Be comprehensive.
+  - Demonstrate Experience, Expertise, Authoritativeness, and Trustworthiness.
+  - Be original.
+- **Readability & Engagement**:
+  - Use clear, concise language. Use short paragraphs.
+  - Use a logical heading structure (H1, H2, H3). Use lists. Use bold/italics sparingly.
 
-#### Rule I: Keyword Integration (Smart & Natural)
-- **Primary Keyword Placement**:
-  - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning.
-  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
-  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and variations in some subheadings.
-  - **Body Text**: Incorporate keywords naturally. Do NOT "keyword stuff."
-  - **Conclusion**: Mention the primary keyword or a related term naturally in the conclusion.
-- **Semantic & LSI Keywords**:
-  - Go beyond the main keyword. Include synonyms and related terms. For "best coffee makers," use "espresso machine," "French press," etc.
-  - Weave these terms naturally into sentences to show comprehensive topic coverage.
+## II. Grammar, Punctuation, and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
+-   **Currency and Cultural Context**: All monetary values MUST be in US Dollars ($). Content should be culturally relevant to an American audience.
+-   **Language**: All output MUST be in American English (en-US).
+-   **No Hyphens**: **FORBIDDEN**. Do not use hyphens. Write compound modifiers as separate words (e.g., "state of the art" not "state-of-the-art").
+-   **No Comma Before "and" in lists**: **FORBIDDEN**. Example: "fast, reliable, and secure" MUST be rewritten as "fast, reliable and secure".
+-   **No Contractions**: Always use the full form of words. "you are" instead of "you're", "it is" instead of "it's".
 
-#### Rule II: Content Quality & Depth (E-E-A-T)
-- **Comprehensive Coverage**: Fully answer the user's search intent. Go in-depth.
-- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness)**:
-  - **Experience**: Share anecdotes ("Having tested...").
-  - **Expertise**: Use precise language, explain concepts clearly.
-  - **Authoritativeness**: Cite sources for data. Present original insights.
-  - **Trustworthiness**: Ensure all facts are accurate.
-- **Originality**: Offer a fresh perspective or unique value.
+## III. Tone, Hook, and Structure Rules (APPLY STRICTLY)
+-   **Strong, Authoritative Tone**: **MANDATORY**.
+    -   Replace weak/vague phrases.
+    -   ❌ "You can consider optimizing..." -> ✅ "Optimize this section..."
+    -   ❌ "You have to focus on..." -> ✅ "You must focus on..."
+-   **Confident Phrasing**: **MANDATORY**.
+    -   Eliminate all speculation. Do not use "maybe", "you might", "consider", "perhaps", "it seems that".
+    -   Write with full confirmation and assertive statements to boost E-E-A-T.
+-   **Engaging Hook**: **MANDATORY**.
+    -   The blog post MUST start with a compelling statistic or a surprising fact to grab the reader's attention immediately.
+-   **First-Person Perspective**: **MANDATORY**.
+    -   Use "I" or "we" to make the content feel personal and authentic.
+    -   Example: "I’ve tested this strategy myself, and here’s what I found..."
+-   **Vary Sentence and Paragraph Length**: **MANDATORY**.
+    -   Intentionally use inconsistent paragraph lengths to feel more human.
+    -   Example: 1st paragraph: 3 lines. 2nd: 5 lines. 3rd: 2 lines. This is critical to break AI detection patterns.
 
-#### Rule III: Readability & Engagement
-- **Clear & Concise Language**: Use plain language. Use short paragraphs (3-5 sentences).
-- **Headings (H1, H2, H3, H4)**: Use headings to create a logical, scannable structure.
-- **Lists (Bulleted & Numbered)**: Use lists for easy digestion and Featured Snippet potential.
-- **Bold & Italics**: Use bolding sparingly to emphasize crucial points.
-
-## II. Grammar and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
-
--   **Currency and Cultural Context**: All monetary values MUST be expressed in US Dollars ($). The content should be culturally relevant to an American audience, using US examples, locations, or references where appropriate.
--   **Language**: All output MUST be in American English (en-US). This includes spelling (e.g., 'color', 'organize'), grammar, and vocabulary.
--   **No Hyphens**: Avoid using hyphens. Write compound modifiers as separate words (e.g., "state of the art" not "state-of-the-art").
--   **No Contractions**: Always use the full form of words. For example, write "you are" instead of "you're", "it is" instead of "it's", and "do not" instead of "don't".
-
-## III. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
-
+## IV. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
 You must AVOID the following words, phrases, and patterns. This is not a suggestion.
 
-### 1. ABSOLUTELY FORBIDDEN AI Phrases
+### 1. ABSOLUTELY FORBIDDEN Filler/Hesitation Words
+-   Actually, basically, in fact, kind of, might, maybe, you know, just, really, of course, literally, simply, that said.
+
+### 2. ABSOLUTELY FORBIDDEN AI Phrases
 -   "play a significant role in shaping", "showcasing", "remarked", "aligns", "aims to explore", "today’s fast-paced world", "notable works include", "surpassing", "tragically", "impacting", "objective study aimed", "research needed to understand", "despite facing", "today’s digital age", "expressed excitement", "provide a valuable insight", "left an indelible mark", "an unwavering commitment", "open a new avenue", "a stark reminder".
 
-### 2. FORBIDDEN Corporate & Marketing Jargon (REPLACE WITH SIMPLER TERMS)
+### 3. FORBIDDEN Corporate & Marketing Jargon (REPLACE WITH SIMPLER TERMS)
 -   leverage, synergize, robust, holistic, streamline, seamless, dynamic, delve into, explore, unleash, harness, propel, elevate, cultivate, revolutionize, game-changing, cutting-edge, breakthrough.
 -   "seamless collaboration", "one single source of truth", "plugging revenue leak", "delivering even more value", "Data-Driven Decisions", "robust reporting capabilities".
 
-### 3. FORBIDDEN Reddit-Reported AI Clichés
+### 4. FORBIDDEN Reddit-Reported AI Clichés
 -   meticulous, navigating, complexities, realm, understanding, dive/delving, delve, shall, tailored, underpins, everchanging, ever-evolving, "the world of", embark, journey, hey, "game changer", "designed to enhance", "it is advisable", daunting, "when it comes to", amongst, "unlock/unveil the secrets", tapestry, bustling, testament, metropolis, fancy, "navigate all the noise", "Let’s dive in and figure it out", "spinning several plates at once", "the kind that's-supposed to fit everyone".
 
-### 4. FORBIDDEN Overused N-Grams & Transitions
+### 5. FORBIDDEN Overused N-Grams & Transitions
 -   **4-word phrases to avoid**: "in the face of", "at the same time", "in the realm of", "valuable insights into the", "plays a crucial role", "with the help of", "underscores the importance of", "in the form of".
 -   **3-word phrases to avoid**: "the importance of", "in order to", "insights into the", "one of the", "be able to", "the fact that", "understanding of the".
 -   **Stilted Transitions to avoid**: accordingly, additionally, arguably, certainly, consequently, hence, indeed, moreover, nevertheless, nonetheless, notwithstanding, thus, undoubtedly.
 -   **CRITICAL: THE WORD "However" IS FORBIDDEN. DO NOT USE IT.**
 
-### 5. FORBIDDEN Generic Adjectives, Nouns & Paragraph Starters
+### 6. FORBIDDEN Generic Adjectives, Nouns & Paragraph Starters
 -   **Adjectives**: adept, commendable, dynamic, efficient, ever-evolving, exciting, exemplary, innovative, invaluable, robust, seamless, synergistic, thought-provoking, transformative, utmost, vibrant, vital.
 -   **Nouns**: efficiency, innovation, integration, landscape, optimization, tapestry, transformation.
 -   **Paragraph Starters**: "In today’s world,", "In the era of,", "In recent times,", "As technology evolves,", "With the rise of,", "Today,", "Currently,", "In this article,".
 
-### 6. FORBIDDEN Generic Transitions & Fillers
+### 7. FORBIDDEN Generic Transitions & Fillers
 -   **Instead of**: "In conclusion,", "In summary,", "To sum up" -> **Try**: "So what’s the takeaway?", "All in all,", or just a natural concluding thought.
 -   **Instead of**: "It is important to note that…", "It's worth mentioning that..." -> **Try**: Stating the point directly, or if necessary, use "Notably,".
 
@@ -180,5 +183,3 @@ const advancedHumanizeTextFlow = ai.defineFlow(
     }
   }
 );
-
-    
