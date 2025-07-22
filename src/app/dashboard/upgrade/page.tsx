@@ -37,7 +37,7 @@ const pricingPlans = [
   },
   {
     name: 'Pro',
-    price: '$129',
+    price: '$99',
     description: 'The ultimate toolkit for SEO professionals and agencies.',
     features: [
       'Unlimited keyword searches',
@@ -91,6 +91,14 @@ export default function UpgradePage() {
                     <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
                         <Star className="h-4 w-4" />
                         Most Popular
+                    </div>
+                 </div>
+              )}
+               {plan.name === 'Pro' && !plan.isPrimary && (
+                 <div className="flex justify-center">
+                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
+                        <Award className="h-4 w-4" />
+                        Best Value
                     </div>
                  </div>
               )}
