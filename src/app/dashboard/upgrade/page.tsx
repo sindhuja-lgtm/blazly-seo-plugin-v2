@@ -127,15 +127,7 @@ const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPla
                     </div>
                 </div>
             )}
-            {plan.isPrimary && (
-                <div className="flex justify-center">
-                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                        <Star className="h-4 w-4" />
-                        Most Popular
-                    </div>
-                </div>
-            )}
-            {plan.name === 'Pro' && !plan.isPrimary && (
+            {plan.name === 'Standard' && (
                 <div className="flex justify-center">
                     <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
                         <Award className="h-4 w-4" />
@@ -143,6 +135,15 @@ const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPla
                     </div>
                 </div>
             )}
+            {plan.isPrimary && plan.name === 'Pro' && (
+                <div className="flex justify-center">
+                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
+                        <Star className="h-4 w-4" />
+                        Most Popular
+                    </div>
+                </div>
+            )}
+            
             <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
             <div className="text-center mt-2">
                 <span className="text-5xl font-extrabold">{plan.price}</span>
