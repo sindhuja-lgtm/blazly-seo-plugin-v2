@@ -126,6 +126,7 @@ export default function AIBlogWriterPage() {
     const primaryKeyword = searchParams.get('primaryKeyword');
     const secondaryKeywords = searchParams.get('secondaryKeywords');
     const tone = searchParams.get('tone');
+    const wordCount = searchParams.get('wordCount');
     
     if (title) {
       form.setValue('blogTitle', title);
@@ -138,6 +139,9 @@ export default function AIBlogWriterPage() {
     }
     if (tone) {
         form.setValue('tone', tone);
+    }
+    if (wordCount) {
+        form.setValue('targetWordCount', wordCount);
     }
   }, [searchParams, form]);
 
