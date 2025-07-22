@@ -1,0 +1,139 @@
+
+'use client';
+
+import React from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { CheckCircle2, XCircle, Star, Award } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const pricingPlans = [
+  {
+    name: 'Free',
+    price: '$0',
+    description: 'Perfect for getting started and exploring the core features.',
+    features: [
+      '10 keyword searches per day',
+      '10 AI blogs per month',
+      '3 Content Strategies per month',
+      'No CMS integration',
+    ],
+    cta: 'Your Current Plan',
+    isCurrent: true,
+  },
+  {
+    name: 'Standard',
+    price: '$49',
+    description: 'For content creators and marketers scaling their output.',
+    features: [
+      'Unlimited keyword searches',
+      'Unlimited AI blog generation',
+      '10 Enhanced Strategies per month',
+      'No CMS integration',
+    ],
+    cta: 'Upgrade to Standard',
+    isPrimary: true,
+  },
+  {
+    name: 'Pro',
+    price: '$129',
+    description: 'The ultimate toolkit for SEO professionals and agencies.',
+    features: [
+      'Unlimited keyword searches',
+      'Unlimited AI blog generation',
+      'Unlimited Enhanced Strategies',
+      '1:1 onboarding call with SEO suggestions',
+      'Webflow & WordPress CMS integration',
+      'Dedicated support for guaranteed ranking',
+    ],
+    cta: 'Upgrade to Pro',
+  },
+];
+
+const Feature = ({ children, included = true }: { children: React.ReactNode, included?: boolean }) => (
+  <li className="flex items-center gap-3">
+    {included ? (
+      <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
+    ) : (
+      <XCircle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+    )}
+    <span className={cn(!included && 'text-muted-foreground')}>
+      {children}
+    </span>
+  </li>
+);
+
+export default function UpgradePage() {
+  return (
+    <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
+      <div className="text-center mb-12">
+        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+          Find the Perfect Plan
+        </h1>
+        <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
+          Unlock more power and take your content strategy to the next level. Choose the plan that fits your needs.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+        {pricingPlans.map((plan) => (
+          <Card
+            key={plan.name}
+            className={cn(
+              'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
+              plan.isPrimary && 'border-primary border-2 ring-4 ring-primary/20'
+            )}
+          >
+            <CardHeader className="p-8">
+              {plan.isPrimary && (
+                 <div className="flex justify-center">
+                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
+                        <Star className="h-4 w-4" />
+                        Most Popular
+                    </div>
+                 </div>
+              )}
+              <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
+              <div className="text-center mt-2">
+                <span className="text-5xl font-extrabold">{plan.price}</span>
+                <span className="text-lg text-muted-foreground">/month</span>
+              </div>
+              <CardDescription className="text-center mt-4 h-12">{plan.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="p-8 pt-0 flex-grow">
+              <ul className="space-y-4">
+                 {plan.features.map((feature, index) => {
+                    const isGuaranteed = feature.toLowerCase().includes('guaranteed');
+                    return (
+                        <Feature key={index} included={!feature.toLowerCase().startsWith('no ')}>
+                          {isGuaranteed ? (
+                            <span className="flex items-center gap-2">
+                              {feature}
+                              <Badge variant="default" className="bg-gradient-electric-sapphire text-white"><Award className="h-3 w-3 mr-1"/>PRO</Badge>
+                            </span>
+                          ) : (
+                            feature
+                          )}
+                        </Feature>
+                    );
+                })}
+              </ul>
+            </CardContent>
+            <CardFooter className="p-8 pt-0">
+              <Button
+                className={cn(
+                  'w-full text-lg py-6 font-bold',
+                  plan.isPrimary && 'cta-button'
+                )}
+                variant={plan.isCurrent || plan.isPrimary ? 'default' : 'outline'}
+                disabled={plan.isCurrent}
+              >
+                {plan.cta}
+              </Button>
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
