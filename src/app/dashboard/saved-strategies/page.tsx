@@ -247,13 +247,7 @@ export default function SavedStrategiesPage() {
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Tone</h4>
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <Mic className="h-4 w-4"/>
-                                                    <span>{selectedStrategy.pillarTopic.tone}</span>
-                                                </div>
-                                            </div>
+                                            
                                              <div>
                                                 <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Word Count</h4>
                                                 <div className="flex items-center gap-2 text-sm">
@@ -266,7 +260,7 @@ export default function SavedStrategiesPage() {
                                   </CardContent>
                                   <CardFooter>
                                      <Button asChild size="sm">
-                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(selectedStrategy.pillarTopic.secondaryKeywords.join(','))}&tone=${encodeURIComponent(selectedStrategy.pillarTopic.tone)}&wordCount=${encodeURIComponent(selectedStrategy.pillarTopic.wordCount)}`}>
+                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(selectedStrategy.pillarTopic.secondaryKeywords.join(','))}&wordCount=${encodeURIComponent(selectedStrategy.pillarTopic.wordCount)}`}>
                                             <PenTool className="mr-2 h-4 w-4"/> Write Now
                                         </Link>
                                     </Button>
@@ -294,13 +288,7 @@ export default function SavedStrategiesPage() {
                                                     </div>
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-4">
-                                                    <div>
-                                                        <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Tone</h4>
-                                                        <div className="flex items-center gap-2 text-sm">
-                                                            <Mic className="h-4 w-4"/>
-                                                            <span>{topic.tone}</span>
-                                                        </div>
-                                                    </div>
+                                                    
                                                     <div>
                                                         <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Word Count</h4>
                                                         <div className="flex items-center gap-2 text-sm">
@@ -313,7 +301,7 @@ export default function SavedStrategiesPage() {
                                           </CardContent>
                                            <CardFooter>
                                                <Button asChild size="sm">
-                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(topic.secondaryKeywords.join(','))}&tone=${encodeURIComponent(topic.tone)}&wordCount=${encodeURIComponent(topic.wordCount)}`}>
+                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(topic.secondaryKeywords.join(','))}&wordCount=${encodeURIComponent(topic.wordCount)}`}>
                                                       <PenTool className="mr-2 h-4 w-4"/> Write Now
                                                   </Link>
                                               </Button>

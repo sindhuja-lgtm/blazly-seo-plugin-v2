@@ -126,10 +126,6 @@ const TopicCard = ({ topic, isPillar = false }: { topic: TopicType, isPillar?: b
                 </div>
                  <div className="grid grid-cols-2 gap-4 pt-2">
                     <div className="flex items-center gap-2 text-sm">
-                        <Mic className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">{topic.tone}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm">
                         <FileText className="h-4 w-4 text-muted-foreground" />
                         <span className="font-medium">{topic.wordCount} words</span>
                     </div>

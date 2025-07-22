@@ -249,19 +249,6 @@ const TopicSchema = z.object({
   summary: z.string().describe('A brief summary of what the article will cover.'),
   primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
   secondaryKeywords: z.array(z.string()).describe('A list of 2-4 related secondary keywords.'),
-  tone: z
-    .enum([
-      'Informational',
-      'Casual',
-      'Formal',
-      'Humorous',
-      'Persuasive',
-      'Technical',
-      'Storytelling',
-      'Academic',
-      'Empathetic',
-    ])
-    .describe("The recommended tone for the article. Must be one of the specified values."),
   wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
 });
 export type Topic = z.infer<typeof TopicSchema>;

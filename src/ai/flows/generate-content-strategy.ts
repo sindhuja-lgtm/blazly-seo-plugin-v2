@@ -39,7 +39,6 @@ const generateStrategyPrompt = ai.definePrompt({
     *   Assign a relevant 'primaryKeyword'.
     *   **Crucially, also provide**:
         *   A list of 3-4 semantic 'secondaryKeywords'.
-        *   A recommended 'tone'. This MUST be one of the following values: 'Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'.
         *   A target 'wordCount' (e.g., 2000).
 
 3.  **Develop Cluster Topics (Adjust based on Competition):**
@@ -54,7 +53,6 @@ const generateStrategyPrompt = ai.definePrompt({
     *   For each cluster, assign a relevant 'primaryKeyword'.
     *   **Crucially, for each cluster, also provide**:
         *   A list of 3-4 semantic 'secondaryKeywords'.
-        *   A recommended 'tone'. This MUST be one of the following values: 'Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'.
         *   A target 'wordCount' (e.g., 800).
 
 4.  **Estimate Ranking Probability (Dynamic Score):**
