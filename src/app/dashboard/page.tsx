@@ -143,7 +143,7 @@ export default function AIBlogWriterPage() {
     if (wordCount) {
         form.setValue('targetWordCount', wordCount);
     }
-  }, [searchParams, form]);
+  }, [searchParams, form.setValue]);
 
 
   const { fields: competitorFields, append: appendCompetitor, remove: removeCompetitor } = useFieldArray({
@@ -956,5 +956,7 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
+
+    
 
     
