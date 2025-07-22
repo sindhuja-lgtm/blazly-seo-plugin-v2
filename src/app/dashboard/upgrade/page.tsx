@@ -4,7 +4,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircle2, XCircle, Star, Award } from 'lucide-react';
+import { CheckCircle2, XCircle, Star, Award, Rocket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
@@ -86,6 +86,14 @@ export default function UpgradePage() {
             )}
           >
             <CardHeader className="p-8">
+              {plan.name === 'Free' && (
+                 <div className="flex justify-center">
+                    <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-full mb-4">
+                        <Rocket className="h-4 w-4" />
+                        Get Started
+                    </div>
+                 </div>
+              )}
               {plan.isPrimary && (
                  <div className="flex justify-center">
                     <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
