@@ -124,12 +124,16 @@ export default function AIBlogWriterPage() {
   useEffect(() => {
     const title = searchParams.get('title');
     const primaryKeyword = searchParams.get('primaryKeyword');
+    const secondaryKeywords = searchParams.get('secondaryKeywords');
     
     if (title) {
       form.setValue('blogTitle', title);
     }
     if (primaryKeyword) {
       form.setValue('primaryKeyword', primaryKeyword);
+    }
+    if (secondaryKeywords) {
+      form.setValue('secondaryKeyword', secondaryKeywords);
     }
   }, [searchParams, form]);
 

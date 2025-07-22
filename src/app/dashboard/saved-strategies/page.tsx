@@ -236,9 +236,17 @@ export default function SavedStrategiesPage() {
                                       <CardTitle>{selectedStrategy.pillarTopic.title}</CardTitle>
                                       <CardDescription>{selectedStrategy.pillarTopic.summary}</CardDescription>
                                   </CardHeader>
+                                   <CardContent>
+                                    <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
+                                    <div className="flex flex-wrap gap-1">
+                                        {selectedStrategy.pillarTopic.secondaryKeywords.map((sk, i) => (
+                                            <Badge variant="secondary" key={i}>{sk}</Badge>
+                                        ))}
+                                    </div>
+                                  </CardContent>
                                   <CardFooter>
                                      <Button asChild size="sm">
-                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}`}>
+                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(selectedStrategy.pillarTopic.secondaryKeywords.join(','))}`}>
                                             <PenTool className="mr-2 h-4 w-4"/> Write Now
                                         </Link>
                                     </Button>
@@ -255,9 +263,17 @@ export default function SavedStrategiesPage() {
                                               <CardTitle>{topic.title}</CardTitle>
                                               <CardDescription>{topic.summary}</CardDescription>
                                           </CardHeader>
+                                           <CardContent>
+                                            <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
+                                            <div className="flex flex-wrap gap-1">
+                                                {topic.secondaryKeywords.map((sk, i) => (
+                                                    <Badge variant="secondary" key={i}>{sk}</Badge>
+                                                ))}
+                                            </div>
+                                          </CardContent>
                                            <CardFooter>
                                                <Button asChild size="sm">
-                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}`}>
+                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(topic.secondaryKeywords.join(','))}`}>
                                                       <PenTool className="mr-2 h-4 w-4"/> Write Now
                                                   </Link>
                                               </Button>
