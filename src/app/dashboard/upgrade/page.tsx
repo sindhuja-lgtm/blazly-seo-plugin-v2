@@ -36,7 +36,6 @@ const monthlyPlans = [
       'No CMS integration',
     ],
     cta: 'Upgrade to Standard',
-    isPrimary: true,
   },
   {
     name: 'Pro',
@@ -51,6 +50,7 @@ const monthlyPlans = [
       'Dedicated support for guaranteed ranking',
     ],
     cta: 'Upgrade to Pro',
+    isPrimary: true,
   },
 ];
 
@@ -79,7 +79,6 @@ const annualPlans = [
           'No CMS integration',
         ],
         cta: 'Upgrade to Standard',
-        isPrimary: true,
     },
     {
         name: 'Pro',
@@ -94,6 +93,7 @@ const annualPlans = [
           'Dedicated support for guaranteed ranking',
         ],
         cta: 'Upgrade to Pro',
+        isPrimary: true,
     },
 ];
 
@@ -185,7 +185,7 @@ const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPla
 );
 
 export default function UpgradePage() {
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('monthly');
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
 
   return (
     <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
