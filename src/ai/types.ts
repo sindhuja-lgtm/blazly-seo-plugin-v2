@@ -217,8 +217,28 @@ export const KeywordSuggestionSchema = z.object({
 });
 export type KeywordSuggestion = z.infer<typeof KeywordSuggestionSchema>;
 
+const TrendDataPointSchema = z.object({
+  month: z.string().describe('Month in "MMM" format (e.g., "Jan").'),
+  volume: z.number().describe('Estimated search volume for the month.'),
+});
+export type TrendDataPoint = z.infer<typeof TrendDataPointSchema>;
+
+const CountryVolumeSchema = z.object({
+  countryCode: z.string().describe('2-letter ISO country code, or "Other".'),
+  countryName: z.string().describe('Full country name, or "Other".'),
+  volume: z.number().describe('Estimated monthly search volume.'),
+  percentage: z.number().describe('Percentage of global volume.'),
+});
+export type CountryVolume = z.infer<typeof CountryVolumeSchema>;
+
 export const DiscoverSeoKeywordsOutputSchema = z.object({
-  keywords: z.array(KeywordSuggestionSchema).describe('A list of keyword suggestions.'),
+  keyword: z.string().describe('The keyword being analyzed.'),
+  keywordDifficulty: z.number().min(0).max(100).describe('Difficulty score from 0-100.'),
+  globalVolume: z.number().describe('Total estimated monthly search volume.'),
+  intent: z.enum(['Informational', 'Navigational', 'Commercial', 'Transactional']),
+  countryVolumes: z.array(CountryVolumeSchema).describe('Top 5 countries by volume + Other.'),
+  searchTrend: z.array(TrendDataPointSchema).length(12).describe('Last 12 months of search trend data.'),
+  relatedKeywords: z.array(KeywordSuggestionSchema).describe('A list of related keyword suggestions.'),
 });
 export type DiscoverSeoKeywordsOutput = z.infer<typeof DiscoverSeoKeywordsOutputSchema>;
 
@@ -275,5 +295,3 @@ export const SuggestKeywordIdeasOutputSchema = z.object({
     ideas: z.array(z.string()).describe('An array of 5-10 suggested blog post titles.'),
 });
 export type SuggestKeywordIdeasOutput = z.infer<typeof SuggestKeywordIdeasOutputSchema>;
-
-    

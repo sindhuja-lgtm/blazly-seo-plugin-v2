@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent that discovers relevant SEO keywords for a given topic.
@@ -22,28 +23,32 @@ const discoverKeywordsPrompt = ai.definePrompt({
   name: 'discoverSeoKeywordsPrompt',
   input: {schema: DiscoverSeoKeywordsInputSchema},
   output: {schema: DiscoverSeoKeywordsOutputSchema},
-  prompt: `You are an expert SEO strategist using a tool similar to Google Keyword Planner.
-Your task is to generate a list of relevant SEO keywords for the given topic: "{{topic}}".
+  prompt: `You are an expert SEO keyword analysis tool like Ahrefs or SEMrush.
+Your task is to provide a detailed analysis for the given keyword: "{{topic}}".
 
-The list should include:
-- The primary keyword itself.
-- A mix of related short-tail (1-2 words) and long-tail (3+ words) keywords.
-- Question-based keywords (e.g., "how to...", "what is...").
+You must provide the following information:
 
-For each keyword, you must provide:
-1.  'keyword': The keyword phrase.
-2.  'avgMonthlySearches': An estimated monthly search volume. Use common ranges like '10K - 100K', '1K - 10K', '100 - 1K', '10 - 100', or '0 - 10'.
-3.  'competition': An estimated competition level, which can be 'Low', 'Medium', or 'High'.
+1.  **keyword**: The keyword being analyzed.
+2.  **keywordDifficulty**: An integer score from 0 to 100 representing how hard it is to rank for this keyword.
+3.  **globalVolume**: The total estimated monthly search volume for the keyword across all countries.
+4.  **intent**: The primary search intent for the keyword. This must be one of: 'Informational', 'Navigational', 'Commercial', or 'Transactional'.
+5.  **countryVolumes**: An array of the top 5 countries by search volume, plus an 'Other' category. For each, provide:
+    *   'countryCode': The 2-letter ISO country code (e.g., 'US', 'IN', 'GB'). For 'Other', use 'Other'.
+    *   'countryName': The full country name. For 'Other', use 'Other'.
+    *   'volume': The estimated monthly search volume for that country.
+    *   'percentage': The percentage of the global volume this country represents. The sum of all percentages should be 100.
+6.  **searchTrend**: An array of 12 data points representing the search trend for the last 12 months. Each point should have:
+    *   'month': The month in "MMM" format (e.g., "Jan", "Feb").
+    *   'volume': An estimated search volume for that month. The volume should show realistic trends (e.g., seasonality for some keywords). The most recent month in the list should correspond to the last full month from today.
+7.  **relatedKeywords**: A list of 10-15 related keyword suggestions. For each, provide:
+    *   'keyword': The keyword phrase.
+    *   'avgMonthlySearches': An estimated monthly search volume range (e.g., '1K - 10K').
+    *   'competition': 'Low', 'Medium', or 'High'.
 
-Generate a list of 15-20 keyword suggestions.
-Prioritize keywords that are most relevant to the user's topic.
-
-Topic: {{{topic}}}
-
-Return the response as a JSON object matching the defined schema.
+Analyze the keyword "{{topic}}" and return the full analysis in the specified JSON format.
 `,
   config: {
-    temperature: 0.6,
+    temperature: 0.5,
   },
 });
 
@@ -55,7 +60,7 @@ const discoverSeoKeywordsFlow = ai.defineFlow(
   },
   async (input): Promise<DiscoverSeoKeywordsOutput> => {
     if (!input.topic.trim()) {
-      return { keywords: [] };
+        throw new Error("Topic cannot be empty.");
     }
     
     try {
@@ -65,15 +70,9 @@ const discoverSeoKeywordsFlow = ai.defineFlow(
       } else {
         throw new Error('Keyword discovery prompt did not return a valid output.');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error during keyword discovery flow:', error);
-      // Fallback response in case of error
-      const fallbackResponse: DiscoverSeoKeywordsOutput = {
-        keywords: [
-          { keyword: 'Error fetching keywords', avgMonthlySearches: 'N/A', competition: 'Low' }
-        ]
-      };
-      return fallbackResponse;
+      throw new Error(`Failed to get keyword analysis: ${error.message}`);
     }
   }
 );

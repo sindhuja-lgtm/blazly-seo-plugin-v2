@@ -1,13 +1,13 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { discoverSeoKeywords } from '@/ai/flows/discover-seo-keywords';
-import type { KeywordSuggestion } from '@/ai/types';
+import type { DiscoverSeoKeywordsOutput, KeywordSuggestion, CountryVolume, TrendDataPoint } from '@/ai/types';
 import { addSavedKeyword } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Bookmark, Lightbulb, TrendingUp, Check } from 'lucide-react';
+import { Loader2, Search, Bookmark, Lightbulb, TrendingUp, Check, Info } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Gauge } from '@mui/x-charts/Gauge';
+import { Progress } from '@/components/ui/progress';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const discoverSchema = z.object({
   topic: z.string().min(2, 'Topic must be at least 2 characters long.'),
@@ -36,12 +46,48 @@ const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   return <Badge variant={variant as any}>{level}</Badge>;
 };
 
+const DifficultyGauge = ({ value }: { value: number }) => {
+    const getDifficultyColor = (v: number) => {
+        if (v >= 70) return '#ef4444'; // red-500
+        if (v >= 40) return '#f97316'; // orange-500
+        return '#22c55e'; // green-500
+    };
+    const difficultyText = value >= 70 ? "Very Hard" : value >= 40 ? "Hard" : "Easy";
+
+    return (
+        <div className="flex flex-col items-center">
+            <Gauge
+                value={value}
+                startAngle={-110}
+                endAngle={110}
+                height={150}
+                sx={{
+                    [`& .MuiGauge-valueText`]: {
+                        fontSize: 40,
+                        fontWeight: 'bold',
+                        transform: 'translate(0px, 0px)',
+                    },
+                    [`& .MuiGauge-valueArc`]: {
+                        fill: getDifficultyColor(value),
+                    },
+                    [`& .MuiGauge-referenceArc`]: {
+                        fill: '#e5e7eb',
+                    }
+                }}
+                text={`${value}%`}
+            />
+            <p className="mt-2 text-lg font-semibold">{difficultyText}</p>
+            <p className="text-xs text-center text-muted-foreground mt-1">The hardest keyword to compete for. It will take a lot of on-page SEO, link building, and content promotion efforts.</p>
+        </div>
+    );
+};
+
+
 export default function DiscoverKeywordsPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
-  const [keywords, setKeywords] = useState<KeywordSuggestion[]>([]);
-  const [lastSearchedTopic, setLastSearchedTopic] = useState<string>('');
+  const [analysis, setAnalysis] = useState<DiscoverSeoKeywordsOutput | null>(null);
   const [savedKeywords, setSavedKeywords] = useState<Set<string>>(new Set());
 
   const form = useForm<DiscoverForm>({
@@ -61,7 +107,7 @@ export default function DiscoverKeywordsPage() {
         competition: keyword.competition,
       });
     },
-    onSuccess: (id, keyword) => {
+    onSuccess: (_, keyword) => {
       toast({ title: 'Keyword Saved!', description: `"${keyword.keyword}" has been added to your saved list.` });
       setSavedKeywords(prev => new Set(prev).add(keyword.keyword));
       queryClient.invalidateQueries({ queryKey: ['savedKeywords', currentUser?.uid] });
@@ -74,22 +120,21 @@ export default function DiscoverKeywordsPage() {
   const discoverMutation = useMutation({
     mutationFn: (topic: string) => discoverSeoKeywords({ topic }),
     onSuccess: (data) => {
-      setKeywords(data.keywords || []);
-      if (!data.keywords || data.keywords.length === 0) {
-        toast({ title: 'No keywords found', description: 'Try a different or broader topic.' });
+      setAnalysis(data);
+      if (!data) {
+        toast({ title: 'No keywords found', description: 'Try a different or broader topic.', variant: 'destructive' });
       } else {
-         toast({ title: 'Discovery Complete', description: `Found ${data.keywords.length} keyword ideas.` });
+         toast({ title: 'Analysis Complete', description: `Showing results for "${data.keyword}"` });
       }
     },
     onError: (error) => {
       toast({ title: 'Error discovering keywords', description: error.message, variant: 'destructive' });
-      setKeywords([]);
+      setAnalysis(null);
     },
   });
 
   const onSubmit: SubmitHandler<DiscoverForm> = (data) => {
-    setLastSearchedTopic(data.topic);
-    setKeywords([]); // Clear previous results immediately
+    setAnalysis(null);
     discoverMutation.mutate(data.topic);
   };
 
@@ -98,16 +143,10 @@ export default function DiscoverKeywordsPage() {
   };
 
   const renderSkeleton = () => (
-    <TableBody>
-      {[...Array(10)].map((_, i) => (
-        <TableRow key={i}>
-          <TableCell><Skeleton className="h-5 w-48" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-          <TableCell><Skeleton className="h-8 w-8 rounded-full" /></TableCell>
-        </TableRow>
-      ))}
-    </TableBody>
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+        {[...Array(3)].map((_,i) => <Skeleton key={i} className="h-64 w-full" />)}
+        <div className="md:col-span-3"><Skeleton className="h-96 w-full" /></div>
+    </div>
   );
 
   return (
@@ -118,7 +157,7 @@ export default function DiscoverKeywordsPage() {
             <Lightbulb className="w-8 h-8 text-primary" />
             <div>
               <CardTitle className="text-2xl">Discover New Keywords</CardTitle>
-              <CardDescription>Enter a topic to find related SEO keywords and ideas.</CardDescription>
+              <CardDescription>Enter a topic to get a detailed SEO analysis and related keyword ideas.</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -155,33 +194,105 @@ export default function DiscoverKeywordsPage() {
         </CardContent>
       </Card>
 
-      {(discoverMutation.isPending || keywords.length > 0) && (
-         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                    <TrendingUp className="w-8 h-8 text-primary"/>
-                    <div>
-                        <CardTitle className="text-2xl">Keyword Ideas</CardTitle>
-                        <CardDescription>
-                          {discoverMutation.isPending ? `Searching for keywords related to "${lastSearchedTopic}"...` : `Showing ${keywords.length} results for "${lastSearchedTopic}"`}
-                        </CardDescription>
-                    </div>
+      {discoverMutation.isPending && renderSkeleton()}
+
+      {analysis && !discoverMutation.isPending && (
+         <div className="max-w-6xl mx-auto mt-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                {/* Left Column */}
+                <Card className="lg:col-span-1">
+                    <CardHeader>
+                        <CardTitle>Keyword Difficulty</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <DifficultyGauge value={analysis.keywordDifficulty} />
+                    </CardContent>
+                </Card>
+
+                {/* Center Column */}
+                 <Card className="lg:col-span-1">
+                    <CardHeader>
+                        <CardTitle>Global Volume</CardTitle>
+                        <CardDescription>{analysis.globalVolume.toLocaleString()}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        {analysis.countryVolumes.map(country => (
+                            <div key={country.countryCode}>
+                                <div className="flex justify-between text-sm mb-1">
+                                    <span className="flex items-center">
+                                        {country.countryCode !== 'Other' && (
+                                            <img
+                                                src={`https://flagsapi.com/${country.countryCode}/flat/24.png`}
+                                                alt={country.countryName}
+                                                className="w-4 h-4 mr-2"
+                                            />
+                                        )}
+                                        {country.countryName}
+                                    </span>
+                                    <span>{country.volume.toLocaleString()}</span>
+                                </div>
+                                <Progress value={country.percentage} />
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+
+                {/* Right Column */}
+                <div className="lg:col-span-1 space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Intent</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Badge variant="outline" className="text-base py-1 px-3">{analysis.intent}</Badge>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Trend</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                           <ResponsiveContainer width="100%" height={200}>
+                                <BarChart data={analysis.searchTrend} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false}/>
+                                    <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                                    <YAxis tick={{ fontSize: 12 }} />
+                                    <Tooltip
+                                        contentStyle={{
+                                            background: "hsl(var(--background))",
+                                            border: "1px solid hsl(var(--border))",
+                                            borderRadius: "var(--radius)",
+                                        }}
+                                        labelStyle={{ color: "hsl(var(--foreground))" }}
+                                     />
+                                    <Bar dataKey="volume" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
                 </div>
-            </CardHeader>
-            <CardContent>
-                <div className="border rounded-lg overflow-hidden">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Keyword</TableHead>
-                                <TableHead>Avg. Monthly Searches</TableHead>
-                                <TableHead>Competition</TableHead>
-                                <TableHead className="text-right">Save</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        {discoverMutation.isPending ? renderSkeleton() : (
+            </div>
+            
+            {/* Related Keywords Table */}
+            <Card className="mt-8">
+                 <CardHeader>
+                    <CardTitle>Related Keywords</CardTitle>
+                    <CardDescription>Discover more keyword ideas related to your topic.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                     <div className="border rounded-lg overflow-hidden">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Keyword</TableHead>
+                                    <TableHead>Avg. Monthly Searches</TableHead>
+                                    <TableHead>Competition</TableHead>
+                                    <TableHead className="text-right">Save</TableHead>
+                                </TableRow>
+                            </TableHeader>
                             <TableBody>
-                                {keywords.map((kw, index) => {
+                                {analysis.relatedKeywords.map((kw, index) => {
                                   const isSaving = saveKeywordMutation.isPending && saveKeywordMutation.variables?.keyword === kw.keyword;
                                   const isSaved = savedKeywords.has(kw.keyword);
                                   return (
@@ -206,11 +317,11 @@ export default function DiscoverKeywordsPage() {
                                   );
                                 })}
                             </TableBody>
-                        )}
-                    </Table>
-                </div>
-            </CardContent>
-         </Card>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
       )}
     </div>
   );
