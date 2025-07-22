@@ -86,7 +86,7 @@ const GaugeDisplay = ({ value, isLoading, isInitial }: { value: number | null, i
                 fontSize: 28,
                 fontWeight: 'bold',
                 transform: 'translate(0px, -5px)',
-                fill: theme.palette.mode === 'dark' ? 'white' : 'black',
+                fill: '#fff',
               },
               [`& .MuiGauge-valueArc`]: {
                 fill: `url(#${gradientId})`,

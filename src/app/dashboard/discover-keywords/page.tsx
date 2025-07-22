@@ -66,6 +66,7 @@ const DifficultyGauge = ({ value }: { value: number }) => {
                         fontSize: 40,
                         fontWeight: 'bold',
                         transform: 'translate(0px, 0px)',
+                        fill: '#fff',
                     },
                     [`& .MuiGauge-valueArc`]: {
                         fill: getDifficultyColor(value),
