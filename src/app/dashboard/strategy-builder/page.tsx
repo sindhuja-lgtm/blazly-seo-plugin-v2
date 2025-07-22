@@ -262,7 +262,7 @@ export default function StrategyBuilderPage() {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-center gap-2">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-2">
               <FormField
                 control={form.control}
                 name="keyword"
