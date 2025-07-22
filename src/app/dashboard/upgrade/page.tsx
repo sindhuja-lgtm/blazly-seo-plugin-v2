@@ -40,7 +40,7 @@ const monthlyPlans = [
   {
     name: 'Pro',
     price: '$99',
-    description: 'The ultimate toolkit for SEO professionals and agencies.',
+    description: 'The ultimate hack to grow faster and save plenty of time',
     features: [
       'Unlimited keyword searches',
       'Unlimited AI blog generation',
@@ -83,7 +83,7 @@ const annualPlans = [
     {
         name: 'Pro',
         price: '$90',
-        description: 'Billed annually. Save 10%!',
+        description: 'The ultimate hack to grow faster and save plenty of time',
         features: [
           'Unlimited keyword searches',
           'Unlimited AI blog generation',
