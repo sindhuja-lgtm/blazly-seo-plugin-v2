@@ -77,31 +77,32 @@ const docsContent = [
   {
     icon: Search,
     title: "Keyword Tools",
-    description: "Find high-potential content opportunities and manage your best ideas with integrated keyword research and management tools.",
+    description: "Get a comprehensive SEO analysis for any keyword, find high-potential content opportunities, and manage your best ideas.",
     features: [
       {
-        title: "Discover Keywords",
-        description: "Enter a topic to get a list of 15-20 related keywords, with estimated monthly search volume and competition level."
+        title: "Detailed Keyword Analysis",
+        description: "Enter a topic to receive a full breakdown including Keyword Difficulty, Search Intent, Global Search Volume, and a 12-month trend chart."
       },
       {
-        title: "Saved Keywords",
-        description: "Save your best keywords for later. From your saved list, you can instantly generate blog ideas to send to the AI Blog Writer."
+        title: "Country Volume Split",
+        description: "See the estimated search volume for the top 5 countries, helping you tailor content to a global audience."
       },
       {
-        title: "Generate Ideas",
-        description: "From your saved keywords list, generate a list of 7 compelling, SEO-friendly blog titles in various formats (lists, how-to's, questions)."
+        title: "Related Keywords & Saved List",
+        description: "Discover 10-15 related keywords with volume and competition data. Save your best ideas to a dedicated list for future use."
       },
       {
-        title: "Direct to Writer",
-        description: "Clicking on a generated idea sends the title and keyword directly to the AI Blog Writer, streamlining your workflow."
+        title: "Generate Ideas & Write",
+        description: "From your saved list, instantly generate 7 blog titles for any keyword and send your chosen title directly to the AI Blog Writer."
       }
     ],
     bestPractices: [
-      "Focus on 'Low' and 'Medium' Competition keywords when starting out. It's easier to rank and build momentum before tackling high-volume terms.",
-      "Use Saved Keywords as an idea bank. When you need new content, use the 'Generate Ideas' feature. It's a powerful way to brainstorm angles you might not have considered.",
-      "Don't just look at search volume. A lower-volume, high-intent keyword can often be more valuable than a generic, high-volume one."
+      "Use the Keyword Difficulty score to find opportunities. Targeting keywords with scores under 40 is a great way to gain initial traction.",
+      "Check the Search Intent. If it's 'Informational', a how-to guide or explainer article is best. If it's 'Commercial', a product review or comparison post will perform better.",
+      "Don't just look at search volume. A lower-volume, high-intent keyword can often be more valuable than a generic, high-volume one.",
+      "Use the 'Saved Keywords' list as your content idea bank. When you need inspiration, generate ideas from a saved term to brainstorm angles you might not have considered."
     ],
-    howItWorks: "The 'Discover Keywords' flow queries the AI with instructions to act like an SEO tool, providing estimated data for volume and competition. The 'Generate Ideas' flow uses a creative prompt to brainstorm a variety of headline styles based on your chosen keyword."
+    howItWorks: "The 'Discover Keywords' flow queries the AI to act as an expert SEO tool, returning a structured data object with difficulty, volume, intent, and trend data. The 'Generate Ideas' flow uses a creative prompt to brainstorm a variety of headline styles based on your chosen keyword."
   },
   {
     icon: GaugeCircle,
@@ -230,4 +231,3 @@ export default function DocsPage() {
     </div>
   );
 }
-
