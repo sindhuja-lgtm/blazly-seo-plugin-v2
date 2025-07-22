@@ -419,33 +419,6 @@ export default function StrategyBuilderPage() {
                        ))}
                     </div>
                 </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>On-Page SEO Checklist</h3>
-                        <div className="space-y-3">
-                        {enhancedStrategyResult.onPageSeoIdeas.map((idea, index) => (
-                            <Alert key={index}>
-                                <DraftingCompass className="h-4 w-4" />
-                                <AlertTitle>Step {index + 1}</AlertTitle>
-                                <AlertDescription>{idea}</AlertDescription>
-                            </Alert>
-                        ))}
-                        </div>
-                    </div>
-                     <div>
-                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><CheckCircle2 className="w-6 h-6 text-green-500"/>Off-Page SEO Checklist</h3>
-                         <div className="space-y-3">
-                        {enhancedStrategyResult.offPageSeoIdeas.map((idea, index) => (
-                            <Alert key={index}>
-                                <DraftingCompass className="h-4 w-4" />
-                                <AlertTitle>Step {index + 1}</AlertTitle>
-                                <AlertDescription>{idea}</AlertDescription>
-                            </Alert>
-                        ))}
-                        </div>
-                    </div>
-                </div>
             </CardContent>
             <CardFooter>
                  <Button className="w-full" variant="outline" onClick={handleSaveEnhancedStrategy} disabled={isEnhancedStrategySaved || saveStrategyMutation.isPending}>

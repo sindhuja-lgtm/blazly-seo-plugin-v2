@@ -43,19 +43,11 @@ const enhanceStrategyPrompt = ai.definePrompt({
     *   You MUST generate at least 5-10 **NEW**, highly specific, and in-depth cluster topics. Do not repeat or slightly rephrase the original topics.
     *   These new topics should cover every conceivable angle of the main keyword: address expert-level questions, tackle niche sub-topics, provide step-by-step tutorials, and create comparison articles. Think about what would make this content hub the undisputed best resource on the internet for this topic.
 
-3.  **Provide Concrete On-Page SEO Boosts:**
-    *   Generate a list of 3-5 specific, actionable on-page SEO ideas. These are not generic tips. They should be concrete actions for the content itself.
-    *   Examples: "Add a 'Key Takeaways' box at the top of the pillar post," "Create a comparison table of 3 tools mentioned," "Include 2-3 expert quotes from known figures in the industry to build E-A-T signals."
-
-4.  **Provide Actionable Off-Page SEO Actions:**
-    *   Generate a list of 3-5 specific, actionable off-page SEO ideas for promotion and link-building.
-    *   Examples: "Pitch the pillar article as a resource to 10 blogs that have written about this topic but have outdated information," "Create 3 short video clips summarizing key points for LinkedIn and TikTok," "Answer 5 relevant questions on Quora and Reddit, linking back to the pillar post."
-
-5.  **Set the New Ranking Probability & Justify It:**
+3.  **Set the New Ranking Probability & Justify It:**
     *   Set the 'newRankingProbability' to a value between 90 and 100.
     *   Write a 'newStrategySummary' that confidently explains why this enhanced, comprehensive plan will dominate the search results.
 
-6.  **Final Output:** Return ALL the requested information as a single JSON object matching the defined output schema. You must populate 'originalPillarTopic' and 'originalClusterTopics' with the data from the input.
+4.  **Final Output:** Return ALL the requested information as a single JSON object matching the defined output schema. You must populate 'originalPillarTopic' and 'originalClusterTopics' with the data from the input.
 `,
   config: {
     temperature: 0.8,
