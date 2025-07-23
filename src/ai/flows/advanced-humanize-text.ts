@@ -148,13 +148,21 @@ const advancedHumanizeTextFlow = ai.defineFlow(
   },
   async (input: AdvancedHumanizeTextInput): Promise<AdvancedHumanizeTextOutput> => {
     try {
+      // Create a mutable copy of the input
+      const mutableInput = { ...input };
+
+      // Remove any asterisks from the content before passing to the AI
+      if (mutableInput.htmlContent) {
+        mutableInput.htmlContent = mutableInput.htmlContent.replace(/\*/g, '');
+      }
+
       // Increase temperature for subsequent, stricter humanization passes to encourage creativity
-      const temperature = (input.humanizationLevel && input.humanizationLevel > 1) ? 0.85 : 0.75;
+      const temperature = (mutableInput.humanizationLevel && mutableInput.humanizationLevel > 1) ? 0.85 : 0.75;
       
-      const isStricterPass = input.humanizationLevel && input.humanizationLevel > 1;
+      const isStricterPass = mutableInput.humanizationLevel && mutableInput.humanizationLevel > 1;
 
       const response = await advancedHumanizeTextPrompt(
-        {...input, isStricterPass: isStricterPass } as any,
+        {...mutableInput, isStricterPass: isStricterPass } as any,
         {
           config: { temperature },
         }
