@@ -72,15 +72,15 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
   };
 
   const handleCreateLink = () => {
+    const selection = window.getSelection();
+    if (!selection || selection.toString().length === 0) {
+        alert("Please select the text you want to hyperlink.");
+        return;
+    }
+    
     const url = prompt("Enter the URL for the link:");
     if (url) {
-        // Ensure there's a selection
-        const selection = window.getSelection();
-        if (selection && selection.toString().length > 0) {
-            execCommand('createLink', url);
-        } else {
-            alert("Please select the text you want to hyperlink.");
-        }
+        execCommand('createLink', url);
     }
   };
   
