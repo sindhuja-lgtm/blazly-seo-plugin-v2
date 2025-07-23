@@ -86,11 +86,12 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
   
   const handleSetLink = (url: string) => {
     setIsLinkDialogOpen(false);
-    if (selectionRange) {
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(selectionRange);
-        execCommand('createLink', url);
+    if (selectionRange && editorRef.current) {
+      editorRef.current.focus(); // Explicitly focus the editor first
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(selectionRange);
+      execCommand('createLink', url);
     }
   };
 
