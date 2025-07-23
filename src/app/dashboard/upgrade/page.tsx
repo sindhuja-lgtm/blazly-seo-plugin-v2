@@ -35,7 +35,7 @@ const monthlyPlans = [
       '10 Enhanced Strategies per month',
       'No CMS integration',
     ],
-    cta: 'Upgrade to Standard',
+    cta: 'Start Free Trial',
   },
   {
     name: 'Pro',
@@ -49,7 +49,7 @@ const monthlyPlans = [
       'Webflow & WordPress CMS integration',
       'Dedicated support for guaranteed ranking',
     ],
-    cta: 'Upgrade to Pro',
+    cta: 'Start Free Trial',
     isPrimary: true,
   },
 ];
@@ -78,7 +78,7 @@ const annualPlans = [
           '10 Enhanced Strategies per month',
           'No CMS integration',
         ],
-        cta: 'Upgrade to Standard',
+        cta: 'Start Free Trial',
     },
     {
         name: 'Pro',
@@ -92,7 +92,7 @@ const annualPlans = [
           'Webflow & WordPress CMS integration',
           'Dedicated support for guaranteed ranking',
         ],
-        cta: 'Upgrade to Pro',
+        cta: 'Start Free Trial',
         isPrimary: true,
     },
 ];
