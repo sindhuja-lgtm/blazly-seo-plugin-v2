@@ -96,10 +96,13 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
         editorRef.current.focus();
         
         const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(selectionRange);
+        if (selection) {
+          selection.removeAllRanges();
+          selection.addRange(selectionRange);
+        }
 
         document.execCommand('createLink', false, linkUrlToApply);
+        document.execCommand('underline', false);
         handleInput();
 
         // Reset for next use
