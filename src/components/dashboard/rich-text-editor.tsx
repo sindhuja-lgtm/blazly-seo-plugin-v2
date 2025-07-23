@@ -52,6 +52,8 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
   const [wordCount, setWordCount] = useState(0);
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
+  const [linkUrlToApply, setLinkUrlToApply] = useState<string | null>(null);
+
 
   useEffect(() => {
     if (editorRef.current && value !== editorRef.current.innerHTML) {
@@ -80,20 +82,31 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
         alert("Please select the text you want to hyperlink.");
         return;
     }
-    setSelectionRange(selection.getRangeAt(0));
+    setSelectionRange(selection.getRangeAt(0).cloneRange());
     setIsLinkDialogOpen(true);
   };
   
   const handleSetLink = (url: string) => {
     setIsLinkDialogOpen(false);
-    if (selectionRange && editorRef.current) {
-      editorRef.current.focus(); // Explicitly focus the editor first
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(selectionRange);
-      execCommand('createLink', url);
-    }
+    setLinkUrlToApply(url); // Trigger the useEffect to apply the link
   };
+
+  useEffect(() => {
+    if (linkUrlToApply && selectionRange && editorRef.current) {
+        editorRef.current.focus();
+        
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(selectionRange);
+
+        document.execCommand('createLink', false, linkUrlToApply);
+        handleInput();
+
+        // Reset for next use
+        setLinkUrlToApply(null);
+        setSelectionRange(null);
+    }
+  }, [linkUrlToApply, selectionRange]);
 
 
   const ToolbarButton = ({ command, value, children, tooltip, onClick }: { command?: string, value?: string, children: React.ReactNode, tooltip: string, onClick?: () => void }) => (
