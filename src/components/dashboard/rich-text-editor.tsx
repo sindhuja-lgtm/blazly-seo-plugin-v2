@@ -28,6 +28,7 @@ import {
   Link,
 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { LinkDialog } from './link-dialog';
 
 interface RichTextEditorProps {
   value: string;
@@ -49,6 +50,8 @@ const countWords = (htmlString: string) => {
 export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const [wordCount, setWordCount] = useState(0);
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+  const [selectionRange, setSelectionRange] = useState<Range | null>(null);
 
   useEffect(() => {
     if (editorRef.current && value !== editorRef.current.innerHTML) {
@@ -70,20 +73,28 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
     editorRef.current?.focus();
     handleInput();
   };
-
-  const handleCreateLink = () => {
+  
+  const openLinkDialog = () => {
     const selection = window.getSelection();
-    if (!selection || selection.toString().length === 0) {
+    if (!selection || selection.rangeCount === 0 || selection.toString().trim() === '') {
         alert("Please select the text you want to hyperlink.");
         return;
     }
-    
-    const url = prompt("Enter the URL for the link:");
-    if (url) {
+    setSelectionRange(selection.getRangeAt(0));
+    setIsLinkDialogOpen(true);
+  };
+  
+  const handleSetLink = (url: string) => {
+    setIsLinkDialogOpen(false);
+    if (selectionRange) {
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(selectionRange);
         execCommand('createLink', url);
     }
   };
-  
+
+
   const ToolbarButton = ({ command, value, children, tooltip, onClick }: { command?: string, value?: string, children: React.ReactNode, tooltip: string, onClick?: () => void }) => (
     <Tooltip>
         <TooltipTrigger asChild>
@@ -120,7 +131,7 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
           <ToolbarButton command="italic" tooltip="Italic (Ctrl+I)"><Italic className="w-4 h-4" /></ToolbarButton>
           <ToolbarButton command="underline" tooltip="Underline (Ctrl+U)"><Underline className="w-4 h-4" /></ToolbarButton>
           <ToolbarButton command="strikethrough" tooltip="Strikethrough"><Strikethrough className="w-4 h-4" /></ToolbarButton>
-          <ToolbarButton onClick={handleCreateLink} tooltip="Add Link (Ctrl+K)"><Link className="w-4 h-4" /></ToolbarButton>
+          <ToolbarButton onClick={openLinkDialog} tooltip="Add Link (Ctrl+K)"><Link className="w-4 h-4" /></ToolbarButton>
           <Separator orientation="vertical" className="h-6" />
           <ToolbarButton command="formatBlock" value="H1" tooltip="Heading 1"><Heading1 className="w-4 h-4" /></ToolbarButton>
           <ToolbarButton command="formatBlock" value="H2" tooltip="Heading 2"><Heading2 className="w-4 h-4" /></ToolbarButton>
@@ -157,6 +168,11 @@ export function RichTextEditor({ value, onChange, onRegenerate, isGenerating }: 
           {wordCount} words
         </div>
       </div>
+      <LinkDialog
+        isOpen={isLinkDialogOpen}
+        onClose={() => setIsLinkDialogOpen(false)}
+        onSetLink={handleSetLink}
+      />
     </TooltipProvider>
   );
 }
