@@ -94,13 +94,18 @@ export default function EditBlogPage() {
     },
     onSuccess: (result) => {
       if (result.success) {
-        toast({ title: 'Published Successfully!', description: 'Your blog has been sent to Webflow.' });
+        toast({ title: 'Published Successfully!', description: 'Your blog has been sent to Webflow as a draft.' });
         updateBlogPost(blogId, { status: 'Published' });
         queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
+        setIsPublishDialogOpen(false);
       } else {
-        throw new Error(result.error || 'An unknown error occurred during publishing.');
+        // Display the specific error from the flow
+        toast({
+          title: 'Publish Failed',
+          description: result.error || 'An unknown error occurred during publishing.',
+          variant: 'destructive',
+        });
       }
-      setIsPublishDialogOpen(false);
     },
     onError: (error: Error) => {
       toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });

@@ -58,7 +58,11 @@ const publishToWebflowFlow = ai.defineFlow(
       });
 
       if (!result.success) {
-        throw new Error(result.error || 'The webflowPublisherTool failed without a specific error.');
+        // Pass the specific error from the tool back to the client
+        return {
+          success: false,
+          error: result.error || 'The webflowPublisherTool failed without a specific error.',
+        };
       }
 
       return {
