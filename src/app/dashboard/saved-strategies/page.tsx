@@ -5,10 +5,11 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { getSavedStrategies, deleteSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { initiateStrategy } from '@/ai/flows/initiate-strategy';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Trash2, FolderClock, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Mic, FileText } from 'lucide-react';
+import { Loader2, Trash2, FolderClock, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Mic, FileText, Zap } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   AlertDialog,
@@ -33,6 +34,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useRouter } from 'next/navigation';
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -47,6 +49,7 @@ export default function SavedStrategiesPage() {
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const router = useRouter();
   const [selectedStrategy, setSelectedStrategy] = useState<SavedStrategy | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
@@ -57,6 +60,23 @@ export default function SavedStrategiesPage() {
       return getSavedStrategies(currentUser.uid);
     },
     enabled: !!currentUser?.uid,
+  });
+
+  const initiateStrategyMutation = useMutation({
+    mutationFn: (strategy: SavedStrategy) => {
+        if (!currentUser?.uid) throw new Error("User not authenticated.");
+        return initiateStrategy({ strategy, userId: currentUser.uid });
+    },
+    onSuccess: (result, strategy) => {
+        toast({
+            title: "Blog Generation Started!",
+            description: "Your blogs are being generated. You will be redirected momentarily."
+        });
+        router.push(`/dashboard/deploy/${result.generatedBlogIds.join(',')}`);
+    },
+    onError: (error: Error) => {
+        toast({ title: 'Strategy Initiation Failed', description: error.message, variant: 'destructive' });
+    }
   });
 
   const deleteMutation = useMutation({
@@ -169,34 +189,48 @@ export default function SavedStrategiesPage() {
                     <p className="text-sm text-muted-foreground">{strategy.rankingProbability}%</p>
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-between items-center">
-                <Button variant="outline" size="sm" onClick={() => handleViewStrategy(strategy)}>
-                    <Eye className="mr-2 h-4 w-4"/>
-                    View Strategy
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" disabled={deleteMutation.isPending && deleteMutation.variables === strategy.id}>
-                      {deleteMutation.isPending && deleteMutation.variables === strategy.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-                      Delete
+              <CardFooter className="flex-col items-stretch gap-2">
+                 <Button
+                    className="w-full cta-button"
+                    onClick={() => initiateStrategyMutation.mutate(strategy)}
+                    disabled={initiateStrategyMutation.isPending && initiateStrategyMutation.variables?.id === strategy.id}
+                  >
+                    {(initiateStrategyMutation.isPending && initiateStrategyMutation.variables?.id === strategy.id) ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Zap className="mr-2 h-4 w-4" />
+                    )}
+                    Generate All Blogs
+                  </Button>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1" onClick={() => handleViewStrategy(strategy)}>
+                        <Eye className="mr-2 h-4 w-4"/>
+                        View
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will permanently delete the strategy for "{strategy.keyword}". This action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => strategy.id && handleDeleteStrategy(strategy.id)} disabled={deleteMutation.isPending && deleteMutation.variables === strategy.id}>
-                        {deleteMutation.isPending && deleteMutation.variables === strategy.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        Continue
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" size="sm" className="flex-1" disabled={deleteMutation.isPending && deleteMutation.variables === strategy.id}>
+                          {deleteMutation.isPending && deleteMutation.variables === strategy.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                          Delete
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete the strategy for "{strategy.keyword}". This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => strategy.id && handleDeleteStrategy(strategy.id)} disabled={deleteMutation.isPending && deleteMutation.variables === strategy.id}>
+                            {deleteMutation.isPending && deleteMutation.variables === strategy.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            Continue
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
               </CardFooter>
             </Card>
           ))}
@@ -323,3 +357,5 @@ export default function SavedStrategiesPage() {
     </div>
   );
 }
+
+    
