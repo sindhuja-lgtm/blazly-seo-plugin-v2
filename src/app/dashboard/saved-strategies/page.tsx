@@ -8,7 +8,7 @@ import { getSavedStrategies, deleteSavedStrategy, type SavedStrategy } from '@/l
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Trash2, FolderGit2, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Mic, FileText } from 'lucide-react';
+import { Loader2, Trash2, FolderClock, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Mic, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   AlertDialog,
@@ -130,7 +130,7 @@ export default function SavedStrategiesPage() {
   return (
     <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold flex items-center gap-3"><FolderGit2 className="w-8 h-8" /> Saved Strategies</h1>
+        <h1 className="text-3xl font-bold flex items-center gap-3"><FolderClock className="w-8 h-8" /> Saved Strategies</h1>
         <Button asChild>
           <Link href="/dashboard/strategy-builder">
             <PlusCircle className="mr-2 h-5 w-5" /> Create New Strategy
@@ -203,7 +203,7 @@ export default function SavedStrategiesPage() {
         </div>
       ) : (
         <div className="text-center py-12 border-2 border-dashed rounded-lg">
-          <FolderGit2 className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
+          <FolderClock className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
           <h2 className="text-xl font-semibold mb-2">No Saved Strategies</h2>
           <p className="text-muted-foreground mb-4">You haven't saved any content strategies yet.</p>
           <Button asChild>

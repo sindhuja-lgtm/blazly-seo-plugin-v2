@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PenTool, LayoutList, LogOut, Search, Bookmark, Zap, Network, FolderGit2, BookText, Share2 } from 'lucide-react';
+import { Loader2, PenTool, LayoutList, LogOut, Search, Bookmark, Zap, Network, FolderClock, BookText, Share2, Rocket } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -166,8 +166,21 @@ export default function DashboardLayout({
                 className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
               >
                 <Link href="/dashboard/saved-strategies">
-                  <FolderGit2 />
+                  <FolderClock />
                   <span className="group-data-[collapsible=icon]:hidden">Saved Strategies</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith('/dashboard/deploy')}
+                tooltip="Deploy"
+                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
+              >
+                <Link href="/dashboard/deploy/placeholder">
+                  <Rocket />
+                  <span className="group-data-[collapsible=icon]:hidden">Deploy</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
