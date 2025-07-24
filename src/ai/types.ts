@@ -301,6 +301,7 @@ export type SuggestKeywordIdeasOutput = z.infer<typeof SuggestKeywordIdeasOutput
 export const InitiateStrategyInputSchema = z.object({
     strategy: GenerateContentStrategyOutputSchema.describe('The full content strategy to be executed.'),
     userId: z.string().describe('The ID of the user initiating the strategy.'),
+    generatedTitles: z.array(z.string()).describe('A list of titles of the blogs that have already been generated for this strategy.'),
 });
 export type InitiateStrategyInput = z.infer<typeof InitiateStrategyInputSchema>;
 

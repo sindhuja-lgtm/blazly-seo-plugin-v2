@@ -21,7 +21,7 @@ import {
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
-import { addBlogPost, getUserBlogPosts } from '@/lib/firebase/firestoreService';
+import { addBlogPost } from '@/lib/firebase/firestoreService';
 
 
 export async function initiateStrategy(input: InitiateStrategyInput): Promise<InitiateStrategyOutput> {
@@ -36,14 +36,13 @@ const initiateStrategyFlow = ai.defineFlow(
     outputSchema: InitiateStrategyOutputSchema,
   },
   async (input) => {
-    const { strategy, userId } = input;
+    const { strategy, userId, generatedTitles } = input;
     
     // 1. Find the next topic to generate
     const allTopics = [strategy.pillarTopic, ...strategy.clusterTopics];
-    const generatedBlogs = await getUserBlogPosts(userId);
-    const generatedTitles = new Set(generatedBlogs.map(b => b.title));
+    const generatedTitlesSet = new Set(generatedTitles);
 
-    const nextTopic = allTopics.find(topic => !generatedTitles.has(topic.title));
+    const nextTopic = allTopics.find(topic => !generatedTitlesSet.has(topic.title));
 
     if (!nextTopic) {
         return { generatedBlogIds: [], message: 'All blog posts for this strategy have already been generated.' };

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -40,21 +41,6 @@ export default function DeployPage() {
         enabled: !!currentUser,
     });
 
-    const initiateStrategyMutation = useMutation({
-        mutationFn: () => {
-            if (!strategy || !currentUser) throw new Error("Strategy or user not available.");
-            return initiateStrategy({ strategy, userId: currentUser.uid });
-        },
-        onSuccess: () => {
-            toast({ title: 'Blog Post Generated!', description: "The next blog in your strategy is ready." });
-            queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-            queryClient.invalidateQueries({ queryKey: ['savedStrategy', strategyId] }); // Potentially update strategy status
-        },
-        onError: (error: Error) => {
-            toast({ title: 'Generation Failed', description: error.message, variant: 'destructive' });
-        }
-    });
-
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
         if (!strategy || !generatedBlogs) return [];
         
@@ -71,6 +57,21 @@ export default function DeployPage() {
             };
         });
     }, [strategy, generatedBlogs]);
+
+    const initiateStrategyMutation = useMutation({
+        mutationFn: () => {
+            if (!strategy || !currentUser) throw new Error("Strategy or user not available.");
+            const generatedTitles = topicsWithStatus.filter(t => t.status === 'Generated').map(t => t.title);
+            return initiateStrategy({ strategy, userId: currentUser.uid, generatedTitles });
+        },
+        onSuccess: () => {
+            toast({ title: 'Blog Post Generated!', description: "The next blog in your strategy is ready." });
+            queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Generation Failed', description: error.message, variant: 'destructive' });
+        }
+    });
     
     const nextTopicToGenerate = useMemo(() => {
         return topicsWithStatus.find(t => t.status === 'Pending');
