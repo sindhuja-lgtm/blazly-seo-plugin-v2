@@ -4,94 +4,34 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // =============================================
-    // Helper Functions
-    // =============================================
-    
-    // Check if the user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    // Check if the user is the owner of a document
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-    
-    // Get the user's subscription plan from their user document
-    function getUserPlan() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan;
-    }
-    
-    // Check if the user is on a paid plan (any standard or pro plan)
-    function isPaidUser() {
-      let plan = getUserPlan();
-      return plan == 'standard_monthly' || plan == 'standard_yearly' || plan == 'pro_monthly' || plan == 'pro_yearly';
-    }
-
-    // =============================================
-    // User Profiles & Subscriptions
-    // =============================================
-    
-    match /users/{userId} {
-      // Users can create their own profile upon signup, defaulting to a free plan.
-      allow create: if isAuthenticated() && isOwner(userId) && request.resource.data.plan == 'free';
-      
-      // Users can read their own profile data.
-      allow read: if isAuthenticated() && isOwner(userId);
-      
-      // Users cannot update their own plan. This must be handled by a secure backend after payment.
-      allow update, delete: if false; 
-    }
-    
-    // =============================================
-    // Blogs Collection Rules
-    // =============================================
-    
+    // Users can only read/write their own blog posts
     match /blogs/{blogId} {
-      // ANY authenticated user can read ANY blog post. 
-      // If you want to restrict reads to owners only, change this to:
-      // allow read: if isAuthenticated() && isOwner(resource.data.userId);
-      allow read: if isAuthenticated();
-
-      // For creating blog posts:
-      // - Paid users can create unlimited posts.
-      // - Free users can only create if they have fewer than 10 existing posts.
-      allow create: if isAuthenticated() && isOwner(request.resource.data.userId) &&
-                       (isPaidUser() || (
-                         getUserPlan() == 'free' && 
-                         getAfter(/databases/$(database)/documents/blogs/{blogId})
-                           .size() < 10
-                       ));
-      
-      // Only the owner of a blog post can update or delete it.
-      allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+      allow read, update, delete: if request.auth.uid == resource.data.userId;
+      allow create: if request.auth.uid == request.resource.data.userId;
     }
-    
-    // =============================================
-    // Saved Keywords Collection Rules
-    // =============================================
-    
+
+    // Users can only read/write their own saved keywords
     match /saved_keywords/{keywordId} {
-      // Only the owner can read, create, update, or delete their own saved keywords.
-      allow read, write: if isAuthenticated() && isOwner(request.auth.uid);
-      
-       // More granular rules (optional, `write` covers these)
-       allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
-       allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+      allow read, delete: if request.auth.uid == resource.data.userId;
+      allow create: if request.auth.uid == request.resource.data.userId;
+    }
+
+    // Users can only read/write their own saved strategies
+    match /saved_strategies/{strategyId} {
+      allow read, delete: if request.auth.uid == resource.data.userId;
+      allow create: if request.auth.uid == request.resource.data.userId;
+    }
+
+    // Users can only read/write their own deploys
+    match /deploys/{deployId} {
+      allow read: if request.auth.uid == resource.data.userId;
+      allow create: if request.auth.uid == request.resource.data.userId;
     }
     
-    // =============================================
-    // Saved Strategies Collection Rules
-    // =============================================
-    
-    match /saved_strategies/{strategyId} {
-      // Only the owner can read, create, update, or delete their own saved strategies.
-       allow read, write: if isAuthenticated() && isOwner(request.auth.uid);
-
-       // More granular rules (optional, `write` covers these)
-       allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
-       allow update, delete: if isAuthenticated() && isOwner(resource.data.userId);
+    // Users can only read/write their own integrations
+    match /integrations/{integrationId} {
+       allow read, update, delete: if request.auth.uid == resource.data.userId;
+       allow create: if request.auth.uid == request.resource.data.userId;
     }
   }
 }
