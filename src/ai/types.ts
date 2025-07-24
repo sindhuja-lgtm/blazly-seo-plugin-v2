@@ -323,3 +323,59 @@ export const VerifyWebflowCredentialsOutputSchema = z.object({
     error: z.string().optional().describe('An error message if verification failed.'),
 });
 export type VerifyWebflowCredentialsOutput = z.infer<typeof VerifyWebflowCredentialsOutputSchema>;
+
+
+// Schemas for Webflow tools and flows
+export const GetWebflowCollectionsInputSchema = z.object({
+  userId: z.string().describe('The user ID to fetch credentials for.'),
+});
+export type GetWebflowCollectionsInput = z.infer<typeof GetWebflowCollectionsInputSchema>;
+
+export const WebflowCollectionSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  singularName: z.string(),
+});
+export type WebflowCollection = z.infer<typeof WebflowCollectionSchema>;
+
+export const GetWebflowCollectionsOutputSchema = z.object({
+  collections: z.array(WebflowCollectionSchema).optional(),
+  error: z.string().optional(),
+});
+export type GetWebflowCollectionsOutput = z.infer<typeof GetWebflowCollectionsOutputSchema>;
+
+export const GetWebflowCollectionFieldsInputSchema = z.object({
+  userId: z.string().describe('The user ID to fetch credentials for.'),
+  collectionId: z.string().describe('The ID of the collection to fetch fields from.'),
+});
+export type GetWebflowCollectionFieldsInput = z.infer<typeof GetWebflowCollectionFieldsInputSchema>;
+
+export const WebflowFieldSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  slug: z.string(),
+  type: z.string(),
+  isRequired: z.boolean(),
+});
+export type WebflowField = z.infer<typeof WebflowFieldSchema>;
+
+export const GetWebflowCollectionFieldsOutputSchema = z.object({
+  fields: z.array(WebflowFieldSchema).optional(),
+  error: z.string().optional(),
+});
+export type GetWebflowCollectionFieldsOutput = z.infer<typeof GetWebflowCollectionFieldsOutputSchema>;
+
+export const PublishToWebflowInputSchema = z.object({
+  userId: z.string().describe('The ID of the user initiating the publish action.'),
+  blogId: z.string().describe('The ID of the blog post in Firestore.'),
+  collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
+  richTextFieldSlug: z.string().describe('The slug of the rich text field in the Webflow collection (e.g., "post-body").'),
+});
+export type PublishToWebflowInput = z.infer<typeof PublishToWebflowInputSchema>;
+
+export const PublishToWebflowOutputSchema = z.object({
+  success: z.boolean().describe('Whether the publishing was successful.'),
+  webflowItemId: z.string().optional().describe('The ID of the newly created item in Webflow.'),
+  error: z.string().optional().describe('An error message if the publishing failed.'),
+});
+export type PublishToWebflowOutput = z.infer<typeof PublishToWebflowOutputSchema>;

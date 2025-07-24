@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -5,9 +6,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { getBlogPost, updateBlogPost, deleteBlogPost } from '@/lib/firebase/firestoreService';
+import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import type { Blog } from '@/types/blog';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
-import { Loader2, ArrowLeft, Trash2, FileUp } from 'lucide-react';
+import { Loader2, ArrowLeft, Trash2, FileUp, Share } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -20,8 +22,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+    DialogClose,
+  } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function EditBlogPage() {
   const params = useParams();
@@ -31,6 +43,9 @@ export default function EditBlogPage() {
   const blogId = typeof params.blogId === 'string' ? params.blogId : '';
   const { currentUser } = useAuth();
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+  const [isPublishDialogOpen, setIsPublishDialogOpen] = useState(false);
+  const [collectionId, setCollectionId] = useState('');
+  const [richTextFieldSlug, setRichTextFieldSlug] = useState('');
 
 
   const { data: blog, isLoading, error } = useQuery<Blog | null, Error>({
@@ -63,6 +78,34 @@ export default function EditBlogPage() {
       toast({ title: 'Delete Failed', description: error.message, variant: 'destructive' });
     }
   });
+  
+  const publishMutation = useMutation({
+    mutationFn: () => {
+      if (!currentUser || !blog) throw new Error("User or blog data not available.");
+      if (!collectionId.trim() || !richTextFieldSlug.trim()) {
+        throw new Error("Collection ID and Rich Text Field Slug are required.");
+      }
+      return publishToWebflow({
+        userId: currentUser.uid,
+        blogId: blog.id,
+        collectionId,
+        richTextFieldSlug,
+      });
+    },
+    onSuccess: (result) => {
+      if (result.success) {
+        toast({ title: 'Published Successfully!', description: 'Your blog has been sent to Webflow.' });
+        updateBlogPost(blogId, { status: 'Published' });
+        queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
+      } else {
+        throw new Error(result.error || 'An unknown error occurred during publishing.');
+      }
+      setIsPublishDialogOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
+    }
+  });
 
   const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount'>>) => {
     if (!dataToUpdate.title?.trim()) {
@@ -78,6 +121,10 @@ export default function EditBlogPage() {
   
   const handleDeleteBlog = () => {
     deleteMutation.mutate();
+  };
+  
+  const handlePublish = () => {
+    publishMutation.mutate();
   };
 
   const handleDownloadWord = () => {
@@ -210,6 +257,10 @@ export default function EditBlogPage() {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blogs
         </Button>
         <div className="flex gap-2">
+           <Button variant="default" onClick={() => setIsPublishDialogOpen(true)}>
+            <Share className="mr-2 h-4 w-4" />
+            Publish
+          </Button>
           <Button variant="outline" onClick={handleDownloadWord} disabled={isDownloadingWord || updateMutation.isPending}>
             {isDownloadingWord ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
             Download as Word
@@ -240,6 +291,37 @@ export default function EditBlogPage() {
         </div>
       </div>
       <SavedBlogPostEditor blog={blog} onSave={handleUpdateBlog} isSaving={updateMutation.isPending} />
+
+      <Dialog open={isPublishDialogOpen} onOpenChange={setIsPublishDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Publish to Webflow</DialogTitle>
+                <DialogDescription>
+                    Enter your Webflow Collection details to publish this post.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="collection-id">Collection ID</Label>
+                    <Input id="collection-id" placeholder="e.g., 60c7e2..." value={collectionId} onChange={(e) => setCollectionId(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="rich-text-slug">Rich Text Field Slug</Label>
+                    <Input id="rich-text-slug" placeholder="e.g., post-body" value={richTextFieldSlug} onChange={(e) => setRichTextFieldSlug(e.target.value)} />
+                </div>
+            </div>
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button type="button" variant="secondary">Cancel</Button>
+                </DialogClose>
+                <Button onClick={handlePublish} disabled={publishMutation.isPending}>
+                    {publishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Publish Now
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }

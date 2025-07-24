@@ -21,5 +21,8 @@ import '@/ai/flows/suggest-keyword-ideas.ts';
 import '@/ai/flows/initiate-strategy.ts';
 import '@/ai/tools/webflow-publisher-tool.ts';
 import '@/ai/flows/verify-webflow-credentials.ts';
+import '@/ai/tools/get-webflow-collections-tool.ts';
+import '@/ai/tools/get-webflow-collection-fields-tool.ts';
+import '@/ai/flows/publish-to-webflow-flow.ts';
 
     
