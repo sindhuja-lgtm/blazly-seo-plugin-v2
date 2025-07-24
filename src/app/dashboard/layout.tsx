@@ -161,26 +161,13 @@ export default function DashboardLayout({
              <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
-                isActive={pathname.startsWith('/dashboard/saved-strategies')}
+                isActive={pathname.startsWith('/dashboard/saved-strategies') || pathname.startsWith('/dashboard/deploy')}
                 tooltip="Saved Strategies"
                 className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
               >
                 <Link href="/dashboard/saved-strategies">
                   <FolderClock />
                   <span className="group-data-[collapsible=icon]:hidden">Saved Strategies</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/deploy')}
-                tooltip="Deploy"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/deploy/placeholder">
-                  <Rocket />
-                  <span className="group-data-[collapsible=icon]:hidden">Deploy</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
