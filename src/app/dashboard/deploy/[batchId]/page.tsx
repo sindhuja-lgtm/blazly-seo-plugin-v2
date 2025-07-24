@@ -44,10 +44,11 @@ export default function DeployPage() {
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!strategy || !generatedBlogs) return [];
+        if (!strategy) return [];
         
         const allTopics = [strategy.pillarTopic, ...strategy.clusterTopics];
-        const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
+        // Handle case where generatedBlogs might be loading or undefined
+        const blogMapByTitle = new Map(generatedBlogs?.map(b => [b.title, b]) ?? []);
 
         return allTopics.map(topic => {
             const existingBlog = blogMapByTitle.get(topic.title);
@@ -111,6 +112,8 @@ export default function DeployPage() {
         onSuccess: (data) => {
             toast({ title: 'Blog Post Generated!', description: `"${data.title}" is ready.` });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+            // Also invalidate the specific strategy query to refetch data if needed, though not strictly necessary here
+            queryClient.invalidateQueries({ queryKey: ['savedStrategy', strategyId] });
         },
         onError: (error: Error, variables) => {
             toast({ 
@@ -150,7 +153,7 @@ export default function DeployPage() {
                 <Card className="bg-destructive/10 border-destructive">
                     <CardHeader><CardTitle className="text-destructive">Error Fetching Strategy</CardTitle></CardHeader>
                     <CardContent>
-                        <p className="text-destructive-foreground">There was an error fetching the content strategy. Please go back and try again.</p>
+                        <p className="text-destructive-foreground">There was an error fetching the content strategy. It may not exist or you may not have access.</p>
                         <Button asChild className="mt-4"><Link href="/dashboard/saved-strategies">Back to Saved Strategies</Link></Button>
                     </CardContent>
                 </Card>
@@ -165,6 +168,9 @@ export default function DeployPage() {
                   <h1 className="text-3xl font-bold">Execute Strategy: {strategy.keyword}</h1>
                   <p className="text-muted-foreground">Generate your blog posts one by one by clicking "Write Blog".</p>
                 </div>
+                 <Button asChild variant="outline">
+                    <Link href="/dashboard/saved-strategies">Back to Strategies</Link>
+                </Button>
             </div>
 
             <div className="space-y-6">
@@ -181,7 +187,7 @@ export default function DeployPage() {
                             <div className="flex-shrink-0">
                                 {topic.status === 'Generated' ? (
                                     <div className="flex flex-col sm:flex-row gap-2 items-center">
-                                       <Badge variant="default" className="bg-green-600">
+                                       <Badge variant="default" className="bg-green-600 hover:bg-green-700">
                                             <CheckCircle className="mr-2 h-4 w-4" />
                                             Generated
                                         </Badge>
@@ -212,5 +218,3 @@ export default function DeployPage() {
         </div>
     );
 }
-
-    
