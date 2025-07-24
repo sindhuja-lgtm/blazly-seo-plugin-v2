@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { getDeploy, addBlogPost, getUserBlogPosts } from '@/lib/firebase/firestoreService';
@@ -9,7 +9,7 @@ import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,10 +17,14 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
+import { Progress } from '@/components/ui/progress';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
+type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Error';
 type TopicWithStatus = Topic & {
-  status: 'Generated' | 'Pending';
+  status: TopicStatus;
   blogId?: string;
+  errorMessage?: string;
 };
 
 export default function DeployPage() {
@@ -30,6 +34,12 @@ export default function DeployPage() {
     const { toast } = useToast();
     const { currentUser } = useAuth();
     const deployId = typeof params.batchId === 'string' ? params.batchId : '';
+
+    // State for the generation process
+    const [isGeneratingAll, setIsGeneratingAll] = useState(false);
+    const [generationProgress, setGenerationProgress] = useState(0);
+    const [currentGeneratingTopic, setCurrentGeneratingTopic] = useState<string | null>(null);
+    const [topicStatuses, setTopicStatuses] = useState<Record<string, { status: TopicStatus; blogId?: string; errorMessage?: string }>>({});
 
     const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
@@ -46,26 +56,35 @@ export default function DeployPage() {
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
         if (!deploy) return [];
-        if (!generatedBlogs) return (deploy.pillarTopic ? [deploy.pillarTopic, ...deploy.clusterTopics] : []).map(topic => ({...topic, status: 'Pending'}));
-        
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
-        const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
+        if (!generatedBlogs && Object.keys(topicStatuses).length === 0) {
+            return allTopics.map(topic => ({ ...topic, status: 'Pending' }));
+        }
+
+        const blogMapByTitle = new Map(generatedBlogs?.map(b => [b.title, b]));
 
         return allTopics.map(topic => {
+            const dynamicStatus = topicStatuses[topic.title];
+            if (dynamicStatus) {
+                return { ...topic, ...dynamicStatus };
+            }
+
             const existingBlog = blogMapByTitle.get(topic.title);
-            return {
-                ...topic,
-                status: existingBlog ? 'Generated' : 'Pending',
-                blogId: existingBlog?.id,
-            };
+            if (existingBlog) {
+                return { ...topic, status: 'Generated', blogId: existingBlog.id };
+            }
+            
+            return { ...topic, status: 'Pending' };
         });
-    }, [deploy, generatedBlogs]);
+    }, [deploy, generatedBlogs, topicStatuses]);
+
+    const pendingTopics = useMemo(() => {
+        return topicsWithStatus.filter(t => t.status === 'Pending');
+    }, [topicsWithStatus]);
 
     const generateBlogMutation = useMutation({
         mutationFn: async (topic: Topic) => {
             if (!currentUser) throw new Error("User not authenticated.");
-
-            toast({ title: "Generating Blog...", description: `AI is writing "${topic.title}".` });
 
             // 1. Generate the blog post with 'Storytelling' tone
             const generatedResult = await generateBlogPost({
@@ -81,8 +100,6 @@ export default function DeployPage() {
                 throw new Error("Blog generation failed to produce content.");
             }
 
-            toast({ title: "Humanizing Content...", description: "Applying a human touch to the generated text." });
-
             // 2. Humanize the content, also forcing 'Storytelling' tone
             const humanizedResult = await advancedHumanizeText({
                 htmlContent: generatedResult.blogPost,
@@ -96,7 +113,6 @@ export default function DeployPage() {
             }
             
             // 3. Save the final blog post to Firestore
-            toast({ title: "Saving to Database...", description: "Finalizing and saving your new blog post." });
             const blogId = await addBlogPost({
                 userId: currentUser.uid,
                 title: topic.title,
@@ -112,19 +128,46 @@ export default function DeployPage() {
             return { ...topic, blogId };
         },
         onSuccess: (data) => {
-            toast({ title: 'Blog Post Generated!', description: `"${data.title}" is ready.` });
+            setTopicStatuses(prev => ({ ...prev, [data.title]: { status: 'Generated', blogId: data.blogId } }));
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
-            toast({ 
-                title: `Failed to generate "${variables.title}"`,
-                description: error.message,
-                variant: 'destructive' 
-            });
+            setTopicStatuses(prev => ({ ...prev, [variables.title]: { status: 'Error', errorMessage: error.message } }));
         }
     });
 
-    const isLoading = isLoadingDeploy || isLoadingBlogs;
+    const handleGenerateAll = async () => {
+        setIsGeneratingAll(true);
+        setGenerationProgress(0);
+        const totalToGenerate = pendingTopics.length;
+        if (totalToGenerate === 0) {
+            toast({ title: 'All blogs already generated!', description: 'There are no pending topics to write.' });
+            setIsGeneratingAll(false);
+            return;
+        }
+
+        toast({ title: 'Starting Generation...', description: `Preparing to write ${totalToGenerate} blog posts.` });
+
+        for (let i = 0; i < totalToGenerate; i++) {
+            const topic = pendingTopics[i];
+            setCurrentGeneratingTopic(topic.title);
+            setTopicStatuses(prev => ({ ...prev, [topic.title]: { status: 'Generating' } }));
+            
+            try {
+                await generateBlogMutation.mutateAsync(topic);
+            } catch (e) {
+                // onError already handles state update
+            }
+
+            setGenerationProgress(((i + 1) / totalToGenerate) * 100);
+        }
+
+        setCurrentGeneratingTopic(null);
+        setIsGeneratingAll(false);
+        toast({ title: 'Generation Complete!', description: 'All pending blogs have been processed.' });
+    };
+
+    const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
 
     if (isLoadingDeploy) {
         return (
@@ -170,12 +213,47 @@ export default function DeployPage() {
         );
     }
 
+    const renderTopicStatus = (topic: TopicWithStatus) => {
+        switch (topic.status) {
+            case 'Generated':
+                return (
+                    <div className="flex flex-col sm:flex-row gap-2 items-center">
+                        <Badge variant="default" className="bg-green-600 hover:bg-green-700">
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Generated
+                        </Badge>
+                        <Button asChild size="sm">
+                            <Link href={`/dashboard/blogs/${topic.blogId}`}>
+                                <FileText className="mr-2 h-4 w-4" /> View & Edit
+                            </Link>
+                        </Button>
+                    </div>
+                );
+            case 'Generating':
+                return (
+                    <Badge variant="secondary">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Generating...
+                    </Badge>
+                );
+            case 'Error':
+                return (
+                    <Badge variant="destructive">
+                        Error
+                    </Badge>
+                );
+            case 'Pending':
+            default:
+                 return <Badge variant="outline">Pending</Badge>;
+        }
+    };
+
     return (
         <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-            <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
+            <div className="flex flex-wrap gap-4 justify-between items-center mb-4">
                 <div>
                   <h1 className="text-3xl font-bold">Deploy Strategy: {deploy.keyword}</h1>
-                  <p className="text-muted-foreground">Generate your blog posts one by one by clicking "Write Blog".</p>
+                  <p className="text-muted-foreground">Generate all your blog posts with a single click.</p>
                 </div>
                  <Button asChild variant="outline">
                     <Link href="/dashboard/saved-strategies">
@@ -185,7 +263,38 @@ export default function DeployPage() {
                 </Button>
             </div>
 
-            {isLoadingBlogs ? (
+            <Card className="mb-8 shadow-lg">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-3"><Bot className="w-6 h-6"/>Auto-Blog Generator</CardTitle>
+                    <CardDescription>Click the button below to start generating all pending blog posts for this strategy one by one.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {isGeneratingAll && (
+                        <div className="space-y-3">
+                            <Progress value={generationProgress} className="w-full" />
+                            <p className="text-sm text-center text-muted-foreground">
+                                {currentGeneratingTopic ? `Writing: "${currentGeneratingTopic}"...` : "Finishing up..."}
+                            </p>
+                        </div>
+                    )}
+                </CardContent>
+                <CardFooter>
+                    <Button 
+                        className="w-full cta-button" 
+                        onClick={handleGenerateAll}
+                        disabled={isGeneratingAll || pendingTopics.length === 0}
+                    >
+                        {isGeneratingAll ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : (
+                            <Wand2 className="mr-2 h-4 w-4" />
+                        )}
+                        {isGeneratingAll ? 'Generating in Progress...' : `Generate All (${pendingTopics.length} Remaining)`}
+                    </Button>
+                </CardFooter>
+            </Card>
+
+            {isLoading ? (
                  <div className="space-y-6">
                  {[...Array(topicsWithStatus.length || 4)].map((_, i) => (
                      <Card key={i}>
@@ -213,34 +322,20 @@ export default function DeployPage() {
                                     </CardTitle>
                                     <CardDescription>{topic.primaryKeyword}</CardDescription>
                                 </div>
-                                <div className="flex-shrink-0">
-                                    {topic.status === 'Generated' ? (
-                                        <div className="flex flex-col sm:flex-row gap-2 items-center">
-                                        <Badge variant="default" className="bg-green-600 hover:bg-green-700">
-                                                <CheckCircle className="mr-2 h-4 w-4" />
-                                                Generated
-                                            </Badge>
-                                            <Button asChild size="sm">
-                                                <Link href={`/dashboard/blogs/${topic.blogId}`}>
-                                                    <FileText className="mr-2 h-4 w-4" /> View & Edit
-                                                </Link>
-                                            </Button>
-                                        </div>
-                                    ) : (
-                                        <Button
-                                        onClick={() => generateBlogMutation.mutate(topic)}
-                                        disabled={generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title}
-                                        >
-                                        {generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title ? (
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                        ) : (
-                                            <Wand2 className="mr-2 h-4 w-4" />
-                                        )}
-                                        Write Blog
-                                        </Button>
-                                    )}
+                                <div className="flex-shrink-0 min-h-[40px] flex items-center">
+                                    {renderTopicStatus(topic)}
                                 </div>
                             </CardHeader>
+                            {topic.status === 'Error' && (
+                                <CardContent>
+                                    <Alert variant="destructive">
+                                        <AlertTitle>Generation Failed</AlertTitle>
+                                        <AlertDescription className="text-xs">
+                                            {topic.errorMessage || 'An unknown error occurred.'}
+                                        </AlertDescription>
+                                    </Alert>
+                                </CardContent>
+                            )}
                         </Card>
                     ))}
                 </div>
@@ -248,3 +343,5 @@ export default function DeployPage() {
         </div>
     );
 }
+
+    
