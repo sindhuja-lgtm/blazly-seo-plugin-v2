@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addIntegration, getIntegrations, deleteIntegration, type Integration } from '@/lib/firebase/firestoreService';
+import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration } from '@/lib/firebase/firestoreService';
 import {
     Dialog,
     DialogContent,
@@ -17,18 +17,27 @@ import {
     DialogFooter,
     DialogClose,
   } from '@/components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 
-
-// Placeholder for integration platforms
 const integrationPlatforms = [
   {
     name: 'Webflow',
-    logo: '/webflow-logo.svg', // Assuming you have a logo in public
+    logo: '/webflow-logo.svg',
     description: 'Connect your Webflow account to publish blogs directly to your CMS collections.',
   },
   {
@@ -44,7 +53,7 @@ export default function IntegrationsPage() {
     const { toast } = useToast();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-
+    const [editingIntegration, setEditingIntegration] = useState<Integration | null>(null);
     const [apiKey, setApiKey] = useState('');
     const [siteId, setSiteId] = useState('');
 
@@ -56,6 +65,13 @@ export default function IntegrationsPage() {
         },
         enabled: !!currentUser,
     });
+
+    const resetForm = () => {
+        setApiKey('');
+        setSiteId('');
+        setSelectedPlatform(null);
+        setEditingIntegration(null);
+    };
 
     const addIntegrationMutation = useMutation({
         mutationFn: (newIntegration: Omit<Integration, 'id' | 'createdAt'>) => addIntegration(newIntegration),
@@ -70,14 +86,42 @@ export default function IntegrationsPage() {
         }
     });
 
+    const updateIntegrationMutation = useMutation({
+        mutationFn: (data: { integrationId: string; credentials: Integration['credentials'] }) =>
+            updateIntegration(data.integrationId, data.credentials),
+        onSuccess: () => {
+            toast({ title: 'Integration Updated!', description: 'Your connection details have been saved.' });
+            queryClient.invalidateQueries({ queryKey: ['integrations', currentUser?.uid] });
+            setIsDialogOpen(false);
+            resetForm();
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
+        },
+    });
+
+    const deleteIntegrationMutation = useMutation({
+        mutationFn: (integrationId: string) => deleteIntegration(integrationId),
+        onSuccess: () => {
+            toast({ title: 'Integration Disconnected', description: 'The connection has been removed.' });
+            queryClient.invalidateQueries({ queryKey: ['integrations', currentUser?.uid] });
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Disconnection Failed', description: error.message, variant: 'destructive' });
+        }
+    });
+
     const handleConnectClick = (platformName: string) => {
         setSelectedPlatform(platformName);
         setIsDialogOpen(true);
     };
 
-    const resetForm = () => {
-        setApiKey('');
-        setSiteId('');
+    const handleEditClick = (integration: Integration) => {
+        setEditingIntegration(integration);
+        setSelectedPlatform(integration.provider);
+        setApiKey(integration.credentials.apiKey || '');
+        setSiteId(integration.credentials.siteId || '');
+        setIsDialogOpen(true);
     };
 
     const handleSaveConnection = () => {
@@ -88,14 +132,22 @@ export default function IntegrationsPage() {
                 toast({ title: 'Missing Information', description: 'Please provide both an API Key and a Site ID.', variant: 'destructive' });
                 return;
             }
-            addIntegrationMutation.mutate({
-                userId: currentUser.uid,
-                provider: 'Webflow',
-                credentials: { apiKey, siteId }
-            });
+            
+            const credentials = { apiKey, siteId };
+
+            if (editingIntegration) {
+                updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
+            } else {
+                addIntegrationMutation.mutate({
+                    userId: currentUser.uid,
+                    provider: 'Webflow',
+                    credentials,
+                });
+            }
         }
-        // Logic for other platforms can be added here
     };
+
+    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending;
 
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -128,8 +180,8 @@ export default function IntegrationsPage() {
       {isLoading ? renderSkeleton() : (
          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {integrationPlatforms.map(platform => {
-                const isConnected = integrations?.some(integ => integ.provider === platform.name);
                 const connectionDetails = integrations?.find(integ => integ.provider === platform.name);
+                const isConnected = !!connectionDetails;
 
                 return (
                     <Card key={platform.name} className="shadow-lg flex flex-col">
@@ -146,8 +198,35 @@ export default function IntegrationsPage() {
                              <div className="w-full">
                                 <Badge variant="default" className="mb-4 bg-green-600">Connected</Badge>
                                 <div className="flex gap-2">
-                                     <Button variant="outline"><Edit className="mr-2 h-4 w-4"/>Edit Connection</Button>
-                                    <Button variant="destructive"><Trash2 className="mr-2 h-4 w-4"/>Delete</Button>
+                                     <Button variant="outline" onClick={() => handleEditClick(connectionDetails)}>
+                                        <Edit className="mr-2 h-4 w-4"/>Edit Connection
+                                     </Button>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="destructive" disabled={deleteIntegrationMutation.isPending}>
+                                                {deleteIntegrationMutation.isPending && deleteIntegrationMutation.variables === connectionDetails.id ? (
+                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                ) : (
+                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                )}
+                                                Delete
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This will disconnect your {platform.name} integration. You will need to re-enter your credentials to connect again.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => deleteIntegrationMutation.mutate(connectionDetails.id)} disabled={deleteIntegrationMutation.isPending}>
+                                                    Disconnect
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                              </div>
                            ) : (
@@ -204,9 +283,9 @@ export default function IntegrationsPage() {
             <DialogClose asChild>
               <Button type="button" variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button onClick={handleSaveConnection} disabled={addIntegrationMutation.isPending}>
-                {addIntegrationMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Save Connection
+            <Button onClick={handleSaveConnection} disabled={isMutationPending}>
+                {isMutationPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {editingIntegration ? 'Update Connection' : 'Save Connection'}
             </Button>
           </DialogFooter>
         </DialogContent>

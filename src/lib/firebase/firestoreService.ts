@@ -274,6 +274,14 @@ export const getIntegration = async (integrationId: string): Promise<Integration
     return null;
 };
 
+export const updateIntegration = async (integrationId: string, dataToUpdate: Partial<Integration['credentials']>) => {
+    const docRef = doc(db, 'integrations', integrationId);
+    await updateDoc(docRef, {
+        credentials: dataToUpdate,
+        updatedAt: serverTimestamp(),
+    });
+};
+
 export const deleteIntegration = async (integrationId: string): Promise<void> => {
     const docRef = doc(db, 'integrations', integrationId);
     await deleteDoc(docRef);
