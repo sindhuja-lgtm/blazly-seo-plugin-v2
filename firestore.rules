@@ -4,34 +4,50 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Users can only read/write their own blog posts
+    // Helper function to check if the user is the owner of a document.
+    // It verifies that the user is authenticated and their UID matches the document's userId field.
+    function isOwner() {
+      return request.auth != null && request.auth.uid == resource.data.userId;
+    }
+
+    // Secure the 'blogs' collection
     match /blogs/{blogId} {
-      allow read, update, delete: if request.auth.uid == resource.data.userId;
-      allow create: if request.auth.uid == request.resource.data.userId;
+      // Allow read and write access only to the user who owns the blog post.
+      allow read, update, delete: if isOwner();
+      // Any authenticated user can create a blog post, as long as they set themselves as the owner.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
     }
 
-    // Users can only read/write their own saved keywords
+    // Secure the 'saved_keywords' collection
     match /saved_keywords/{keywordId} {
-      allow read, delete: if request.auth.uid == resource.data.userId;
-      allow create: if request.auth.uid == request.resource.data.userId;
+      // Allow read and write access only to the user who owns the keyword.
+      allow read, update, delete: if isOwner();
+      // Any authenticated user can create a saved keyword, as long as they set themselves as the owner.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
     }
 
-    // Users can only read/write their own saved strategies
+    // Secure the 'saved_strategies' collection
     match /saved_strategies/{strategyId} {
-      allow read, delete: if request.auth.uid == resource.data.userId;
-      allow create: if request.auth.uid == request.resource.data.userId;
-    }
-
-    // Users can only read/write their own deploys
-    match /deploys/{deployId} {
-      allow read: if request.auth.uid == resource.data.userId;
-      allow create: if request.auth.uid == request.resource.data.userId;
+      // Allow read and write access only to the user who owns the strategy.
+      allow read, update, delete: if isOwner();
+      // Any authenticated user can create a saved strategy, as long as they set themselves as the owner.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
     }
     
-    // Users can only read/write their own integrations
+    // Secure the 'deploys' collection
+    match /deploys/{deployId} {
+        // Allow read and write access only to the user who owns the deployment.
+        allow read, update, delete: if isOwner();
+        // Any authenticated user can create a deployment, as long as they set themselves as the owner.
+        allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    // Secure the 'integrations' collection
     match /integrations/{integrationId} {
-       allow read, update, delete: if request.auth.uid == resource.data.userId;
-       allow create: if request.auth.uid == request.resource.data.userId;
+      // Allow read and write access only to the user who owns the integration.
+      allow read, update, delete: if isOwner();
+      // Any authenticated user can create an integration, as long as they set themselves as the owner.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
     }
   }
 }
