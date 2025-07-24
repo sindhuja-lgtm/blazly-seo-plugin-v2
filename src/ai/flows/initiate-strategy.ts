@@ -33,7 +33,7 @@ const initiateStrategyFlow = ai.defineFlow(
   {
     name: 'initiateStrategyFlow',
     inputSchema: InitiateStrategyInputSchema,
-    outputSchema: InitiateateStrategyOutputSchema,
+    outputSchema: InitiateStrategyOutputSchema,
   },
   async (input) => {
     const { strategy, userId } = input;
