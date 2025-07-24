@@ -22,7 +22,6 @@ import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { addBlogPost } from '@/lib/firebase/firestoreService';
-import { convertHtmlToText } from '@/lib/utils';
 
 
 export async function initiateStrategy(input: InitiateStrategyInput): Promise<InitiateStrategyOutput> {
@@ -34,7 +33,7 @@ const initiateStrategyFlow = ai.defineFlow(
   {
     name: 'initiateStrategyFlow',
     inputSchema: InitiateStrategyInputSchema,
-    outputSchema: InitiateStrategyOutputSchema,
+    outputSchema: InitiateateStrategyOutputSchema,
   },
   async (input) => {
     const { strategy, userId } = input;
@@ -54,9 +53,8 @@ const initiateStrategyFlow = ai.defineFlow(
         
         let blogPostContent = generatedResult.blogPost;
 
-        // Step 2: Analyze the AI score
-        const textContent = convertHtmlToText(blogPostContent);
-        const analysisResult = await analyzeContentAuthenticity({ textContent });
+        // Step 2: Analyze the AI score using the HTML content directly
+        const analysisResult = await analyzeContentAuthenticity({ textContent: blogPostContent });
         const aiScore = analysisResult.aiLikelihoodScore;
 
         // Step 3: Conditionally humanize the content
@@ -82,7 +80,7 @@ const initiateStrategyFlow = ai.defineFlow(
         }
 
         // Re-analyze the final score
-        const finalAnalysis = await analyzeContentAuthenticity({ textContent: convertHtmlToText(blogPostContent) });
+        const finalAnalysis = await analyzeContentAuthenticity({ textContent: blogPostContent });
         const finalAiScore = finalAnalysis.aiLikelihoodScore;
 
         // Step 4: Save the final blog post to Firestore
