@@ -8,7 +8,6 @@ import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
-import { initiateStrategy } from '@/ai/flows/initiate-strategy';
 import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
@@ -197,20 +196,6 @@ export default function StrategyBuilderPage() {
     }
   });
   
-  const initiateStrategyMutation = useMutation({
-    mutationFn: (strategy: GenerateContentStrategyOutput) => {
-        if (!currentUser) throw new Error("User not authenticated.");
-        return initiateStrategy({ strategy, userId: currentUser.uid });
-    },
-    onSuccess: (data) => {
-        toast({ title: 'Strategy Initiated!', description: 'All blog posts are being generated and processed.' });
-        const batchId = data.generatedBlogIds.join(',');
-        router.push(`/dashboard/deploy/${batchId}`);
-    },
-    onError: (error) => {
-        toast({ title: 'Error Initiating Strategy', description: error.message, variant: 'destructive' });
-    }
-  });
 
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
     setStrategyResult(null);
@@ -227,57 +212,45 @@ export default function StrategyBuilderPage() {
       enhanceStrategyMutation.mutate(strategyResult);
     }
   };
-
-  const handleInitiateStrategy = () => {
-    const strategyToInitiate = enhancedStrategyResult 
-      ? { ...strategyResult, ...enhancedStrategyResult } as GenerateContentStrategyOutput
-      : strategyResult;
-      
-    if (strategyToInitiate) {
-        if(enhancedStrategyResult) {
-            strategyToInitiate.pillarTopic = enhancedStrategyResult.originalPillarTopic;
-            strategyToInitiate.clusterTopics = [...enhancedStrategyResult.originalClusterTopics, ...enhancedStrategyResult.newClusterTopics];
-            strategyToInitiate.rankingProbability = enhancedStrategyResult.newRankingProbability;
-            strategyToInitiate.strategySummary = enhancedStrategyResult.newStrategySummary;
-        }
-        initiateStrategyMutation.mutate(strategyToInitiate);
-    }
-  };
   
   const handleSaveStrategy = () => {
     if (!strategyResult || !currentUser) return;
-    const strategyToSave: Omit<SavedStrategy, 'id' | 'createdAt'> = {
-        ...strategyResult,
-        userId: currentUser.uid,
-        keyword: form.getValues('keyword'),
-    };
-    saveStrategyMutation.mutate(strategyToSave, {
-        onSuccess: () => setIsStrategySaved(true)
-    });
-  };
+    
+    let strategyToSave: Omit<SavedStrategy, 'id' | 'createdAt'>;
 
-  const handleSaveEnhancedStrategy = () => {
-    if (!enhancedStrategyResult || !strategyResult || !currentUser) return;
+    if (enhancedStrategyResult) {
+        const combinedStrategyData: GenerateContentStrategyOutput = {
+            pillarTopic: enhancedStrategyResult.originalPillarTopic,
+            clusterTopics: [
+                ...enhancedStrategyResult.originalClusterTopics,
+                ...enhancedStrategyResult.newClusterTopics
+            ],
+            rankingProbability: enhancedStrategyResult.newRankingProbability,
+            strategySummary: enhancedStrategyResult.newStrategySummary,
+            competition: strategyResult.competition,
+        };
+        strategyToSave = {
+            ...combinedStrategyData,
+            userId: currentUser.uid,
+            keyword: form.getValues('keyword'),
+        };
+    } else {
+        strategyToSave = {
+            ...strategyResult,
+            userId: currentUser.uid,
+            keyword: form.getValues('keyword'),
+        };
+    }
     
-    // Create a new strategy object that merges the original with the enhanced data
-    const combinedStrategyData: GenerateContentStrategyOutput = {
-        pillarTopic: enhancedStrategyResult.originalPillarTopic,
-        clusterTopics: [
-            ...enhancedStrategyResult.originalClusterTopics,
-            ...enhancedStrategyResult.newClusterTopics
-        ],
-        rankingProbability: enhancedStrategyResult.newRankingProbability,
-        strategySummary: enhancedStrategyResult.newStrategySummary,
-        competition: strategyResult.competition,
-    };
-    
-    const strategyToSave: Omit<SavedStrategy, 'id' | 'createdAt'> = {
-        ...combinedStrategyData,
-        userId: currentUser.uid,
-        keyword: form.getValues('keyword'),
-    };
     saveStrategyMutation.mutate(strategyToSave, {
-        onSuccess: () => setIsEnhancedStrategySaved(true)
+        onSuccess: () => {
+            if (enhancedStrategyResult) {
+                setIsEnhancedStrategySaved(true);
+            } else {
+                setIsStrategySaved(true);
+            }
+            router.push('/dashboard/saved-strategies');
+        }
     });
   };
 
@@ -314,7 +287,7 @@ export default function StrategyBuilderPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending || initiateStrategyMutation.isPending}>
+              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
                 {strategyMutation.isPending ? (
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 ) : (
@@ -327,7 +300,7 @@ export default function StrategyBuilderPage() {
         </CardContent>
       </Card>
 
-      {(strategyMutation.isPending || initiateStrategyMutation.isPending) && (
+      {strategyMutation.isPending && (
         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
           <CardHeader>
             <Skeleton className="h-8 w-3/4" />
@@ -335,12 +308,12 @@ export default function StrategyBuilderPage() {
           </CardHeader>
           <CardContent className="space-y-4 text-center">
              <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
-             <p className="text-muted-foreground">{initiateStrategyMutation.isPending ? "Initiating strategy... This may take several minutes." : "Building strategy..."}</p>
+             <p className="text-muted-foreground">Building strategy...</p>
           </CardContent>
         </Card>
       )}
 
-      {strategyResult && !strategyMutation.isPending && !initiateStrategyMutation.isPending && (
+      {strategyResult && !strategyMutation.isPending && (
          <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
             <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2">
@@ -384,10 +357,6 @@ export default function StrategyBuilderPage() {
 
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                <Button className="w-full" variant="outline" onClick={handleSaveStrategy} disabled={isStrategySaved || saveStrategyMutation.isPending || enhanceStrategyMutation.isPending}>
-                    {saveStrategyMutation.isPending && !enhancedStrategyResult ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2"/>} 
-                    {isStrategySaved ? 'Strategy Saved!' : 'Save Strategy'}
-                </Button>
                 <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
                      {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
                      {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
@@ -420,7 +389,7 @@ export default function StrategyBuilderPage() {
         </Card>
       )}
 
-      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && !initiateStrategyMutation.isPending && (
+      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && (
          <Card className="max-w-4xl mx-auto mt-8 shadow-lg border-primary">
             <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2 text-primary">
@@ -443,19 +412,14 @@ export default function StrategyBuilderPage() {
                     </div>
                 </div>
             </CardContent>
-            <CardFooter>
-                 <Button className="w-full" variant="outline" onClick={handleSaveEnhancedStrategy} disabled={isEnhancedStrategySaved || saveStrategyMutation.isPending}>
-                     {saveStrategyMutation.isPending && enhancedStrategyResult ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2"/>} 
-                     {isEnhancedStrategySaved ? 'Enhanced Strategy Saved!' : 'Save Enhanced Strategy'}
-                 </Button>
-            </CardFooter>
          </Card>
       )}
 
-      {(strategyResult || enhancedStrategyResult) && !strategyMutation.isPending && !enhanceStrategyMutation.isPending && !initiateStrategyMutation.isPending && (
+      {(strategyResult) && !strategyMutation.isPending && (
         <div className="max-w-4xl mx-auto mt-4">
-             <Button className="w-full text-lg py-6 cta-button" onClick={handleInitiateStrategy}>
-                <Zap className="mr-2 h-5 w-5"/> Initiate Strategy
+             <Button className="w-full text-lg py-6 cta-button" onClick={handleSaveStrategy} disabled={saveStrategyMutation.isPending}>
+                {saveStrategyMutation.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin"/> : <Save className="mr-2 h-5 w-5"/>} 
+                Save Strategy & Generate Later
              </Button>
         </div>
       )}
