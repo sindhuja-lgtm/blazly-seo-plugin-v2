@@ -146,7 +146,7 @@ export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 
 
 // Get all saved strategies for a user
 export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[]> => {
-    const q = query(savedStrategiesCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    const q = query(savedStrategiesCollection, where('userId', '==', userId));
     const querySnapshot = await getDocs(q);
     const strategies: SavedStrategy[] = [];
     querySnapshot.forEach((doc) => {
@@ -157,7 +157,8 @@ export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[
             createdAt: data.createdAt?.toDate(),
         } as SavedStrategy);
     });
-    return strategies;
+    // Sort on the client-side to avoid needing a composite index
+    return strategies.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
 // Get a single saved strategy
