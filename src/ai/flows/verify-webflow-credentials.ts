@@ -31,14 +31,23 @@ export async function verifyWebflowCredentials(input: VerifyWebflowCredentialsIn
 
     if (response.ok) {
       return { success: true };
-    } else {
-      const errorData = await response.json();
-      const errorMessage = errorData?.message || `API returned status ${response.status}`;
-      if (response.status === 401) {
-          return { success: false, error: 'The provided API Key is invalid or does not have the required permissions.' };
-      }
-      return { success: false, error: errorMessage };
+    } 
+    
+    const errorData = await response.json();
+    const errorMessage = errorData?.message || `API returned status ${response.status}`;
+
+    if (response.status === 401) {
+        return { success: false, error: 'The provided API Key is invalid.' };
     }
+    
+    if (response.status === 403) {
+      if (errorMessage.includes('sites:read')) {
+        return { success: false, error: "Verification failed. Your API key is missing required permissions. Please ensure the 'sites:read' scope is enabled for your token in your Webflow settings." };
+      }
+      return { success: false, error: `Permission Denied: ${errorMessage}`};
+    }
+
+    return { success: false, error: errorMessage };
 
   } catch (error: any) {
     console.error('Webflow credential verification failed:', error);
