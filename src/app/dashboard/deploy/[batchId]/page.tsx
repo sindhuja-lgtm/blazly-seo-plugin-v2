@@ -10,7 +10,7 @@ import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import type { Blog } from '@/types/blog';
 import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -343,5 +343,3 @@ export default function DeployPage() {
         </div>
     );
 }
-
-    
