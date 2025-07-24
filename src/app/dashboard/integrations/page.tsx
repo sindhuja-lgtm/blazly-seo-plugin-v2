@@ -140,7 +140,6 @@ export default function IntegrationsPage() {
             }
 
             try {
-                // Step 1: Verify credentials
                 const verificationResult = await verificationMutation.mutateAsync(apiKey);
                 
                 if (!verificationResult.success) {
@@ -149,12 +148,11 @@ export default function IntegrationsPage() {
                         description: verificationResult.error || 'The credentials could not be verified.',
                         variant: 'destructive',
                     });
-                    return; // Stop the process if verification fails
+                    return;
                 }
                 
                 toast({ title: "Verification Successful!", description: "Saving your connection..." });
 
-                // Step 2: Save credentials if verification passes
                 const credentials = { apiKey, siteId };
 
                 if (editingIntegration) {
@@ -174,7 +172,6 @@ export default function IntegrationsPage() {
                 });
             }
         }
-        // Placeholder for WordPress logic
         if (selectedPlatform === 'WordPress') {
             toast({title: "Coming Soon!", description: "WordPress integration is not yet available."})
         }

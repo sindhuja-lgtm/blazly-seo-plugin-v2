@@ -274,10 +274,10 @@ export const getIntegration = async (integrationId: string): Promise<Integration
     return null;
 };
 
-export const updateIntegration = async (integrationId: string, dataToUpdate: Partial<Integration['credentials']>) => {
+export const updateIntegration = async (integrationId: string, credentials: Integration['credentials']) => {
     const docRef = doc(db, 'integrations', integrationId);
     await updateDoc(docRef, {
-        credentials: dataToUpdate,
+        credentials,
         updatedAt: serverTimestamp(),
     });
 };

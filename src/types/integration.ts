@@ -7,7 +7,7 @@ export interface Integration {
     provider: IntegrationProvider;
     credentials: {
         apiKey: string;
-        siteId?: string; // For Webflow
+        siteId: string; // For Webflow
         username?: string; // For WordPress
         appPassword?: string; // For WordPress
         siteUrl?: string; // For WordPress
