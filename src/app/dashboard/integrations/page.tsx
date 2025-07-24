@@ -8,6 +8,7 @@ import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit } from 'luc
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration } from '@/lib/firebase/firestoreService';
+import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
 import {
     Dialog,
     DialogContent,
@@ -110,6 +111,10 @@ export default function IntegrationsPage() {
             toast({ title: 'Disconnection Failed', description: error.message, variant: 'destructive' });
         }
     });
+    
+    const verificationMutation = useMutation({
+        mutationFn: (apiKey: string) => verifyWebflowCredentials({ apiKey }),
+    });
 
     const handleConnectClick = (platformName: string) => {
         setSelectedPlatform(platformName);
@@ -124,7 +129,7 @@ export default function IntegrationsPage() {
         setIsDialogOpen(true);
     };
 
-    const handleSaveConnection = () => {
+    const handleSaveConnection = async () => {
         if (!currentUser || !selectedPlatform) return;
 
         if (selectedPlatform === 'Webflow') {
@@ -132,22 +137,49 @@ export default function IntegrationsPage() {
                 toast({ title: 'Missing Information', description: 'Please provide both an API Key and a Site ID.', variant: 'destructive' });
                 return;
             }
-            
-            const credentials = { apiKey, siteId };
 
-            if (editingIntegration) {
-                updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
-            } else {
-                addIntegrationMutation.mutate({
-                    userId: currentUser.uid,
-                    provider: 'Webflow',
-                    credentials,
+            try {
+                // Step 1: Verify credentials
+                const verificationResult = await verificationMutation.mutateAsync(apiKey);
+                
+                if (!verificationResult.success) {
+                    toast({
+                        title: 'Verification Failed',
+                        description: verificationResult.error || 'The credentials could not be verified.',
+                        variant: 'destructive',
+                    });
+                    return; // Stop the process if verification fails
+                }
+                
+                toast({ title: "Verification Successful!", description: "Saving your connection..." });
+
+                // Step 2: Save credentials if verification passes
+                const credentials = { apiKey, siteId };
+
+                if (editingIntegration) {
+                    updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
+                } else {
+                    addIntegrationMutation.mutate({
+                        userId: currentUser.uid,
+                        provider: 'Webflow',
+                        credentials,
+                    });
+                }
+            } catch (error: any) {
+                toast({
+                    title: 'An Error Occurred',
+                    description: error.message || 'Something went wrong during verification.',
+                    variant: 'destructive',
                 });
             }
         }
+        // Placeholder for WordPress logic
+        if (selectedPlatform === 'WordPress') {
+            toast({title: "Coming Soon!", description: "WordPress integration is not yet available."})
+        }
     };
 
-    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending;
+    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || verificationMutation.isPending;
 
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -246,7 +278,7 @@ export default function IntegrationsPage() {
           <DialogHeader>
             <DialogTitle>Connect to {selectedPlatform}</DialogTitle>
             <DialogDescription>
-              Enter your credentials to connect. These are stored securely.
+              Enter your credentials to connect. These are stored securely after verification.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
@@ -285,7 +317,7 @@ export default function IntegrationsPage() {
             </DialogClose>
             <Button onClick={handleSaveConnection} disabled={isMutationPending}>
                 {isMutationPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {editingIntegration ? 'Update Connection' : 'Save Connection'}
+              {editingIntegration ? 'Update Connection' : 'Verify & Save'}
             </Button>
           </DialogFooter>
         </DialogContent>

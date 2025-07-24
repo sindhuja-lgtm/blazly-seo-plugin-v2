@@ -20,5 +20,6 @@ import '@/ai/flows/enhance-content-strategy.ts';
 import '@/ai/flows/suggest-keyword-ideas.ts';
 import '@/ai/flows/initiate-strategy.ts';
 import '@/ai/tools/webflow-publisher-tool.ts';
+import '@/ai/flows/verify-webflow-credentials.ts';
 
     
