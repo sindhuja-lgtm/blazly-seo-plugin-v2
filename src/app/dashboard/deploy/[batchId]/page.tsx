@@ -31,7 +31,7 @@ export default function DeployPage() {
     const { currentUser } = useAuth();
     const deployId = typeof params.batchId === 'string' ? params.batchId : '';
 
-    const { data: deploy, isLoading: isLoadingDeploy } = useQuery<Deploy | null, Error>({
+    const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
         queryFn: () => getDeploy(deployId),
         enabled: !!deployId,
@@ -40,14 +40,14 @@ export default function DeployPage() {
     const { data: generatedBlogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
         queryKey: ['userBlogs', currentUser?.uid],
         queryFn: () => getUserBlogPosts(currentUser!.uid),
-        enabled: !!currentUser,
+        enabled: !!currentUser && !!deploy, // Only fetch blogs after the deploy plan is loaded
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!deploy) return [];
+        if (!deploy || !generatedBlogs) return [];
         
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
-        const blogMapByTitle = new Map(generatedBlogs?.map(b => [b.title, b]) ?? []);
+        const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
 
         return allTopics.map(topic => {
             const existingBlog = blogMapByTitle.get(topic.title);
@@ -111,7 +111,6 @@ export default function DeployPage() {
         onSuccess: (data) => {
             toast({ title: 'Blog Post Generated!', description: `"${data.title}" is ready.` });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-            queryClient.invalidateQueries({ queryKey: ['deploy', deployId] });
         },
         onError: (error: Error, variables) => {
             toast({ 
@@ -122,21 +121,29 @@ export default function DeployPage() {
         }
     });
 
-    const isLoading = isLoadingDeploy || isLoadingBlogs;
+    const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
 
     if (isLoading) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-                <Skeleton className="h-9 w-64 mb-8" />
+                <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
+                    <div>
+                        <Skeleton className="h-9 w-64 mb-2" />
+                        <Skeleton className="h-5 w-80" />
+                    </div>
+                    <Skeleton className="h-10 w-44" />
+                </div>
                 <div className="space-y-6">
-                    {[...Array(3)].map((_, i) => (
+                    {[...Array(4)].map((_, i) => (
                         <Card key={i}>
-                            <CardHeader className="flex flex-row justify-between items-center">
-                                <div className="space-y-1">
+                            <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-start">
+                                <div className="flex-1 space-y-2">
                                     <Skeleton className="h-6 w-3/4" />
                                     <Skeleton className="h-4 w-1/2" />
                                 </div>
-                                <Skeleton className="h-10 w-24" />
+                                <div className="flex-shrink-0">
+                                   <Skeleton className="h-10 w-32" />
+                                </div>
                             </CardHeader>
                         </Card>
                     ))}
@@ -145,7 +152,7 @@ export default function DeployPage() {
         );
     }
     
-    if (!deploy) {
+    if (isDeployError || !deploy) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
                 <Card className="bg-destructive/10 border-destructive">
