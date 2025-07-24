@@ -10,7 +10,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import Webflow from 'webflow-api';
 
 export const VerifyWebflowCredentialsInputSchema = z.object({
   apiKey: z.string().describe('The Webflow API key to verify.'),
@@ -29,22 +28,28 @@ export async function verifyWebflowCredentials(input: VerifyWebflowCredentialsIn
       throw new Error('API Key is required for verification.');
     }
 
-    const webflow = new Webflow({ token: input.apiKey });
+    // A lightweight API endpoint to check if the token is valid.
+    const response = await fetch('https://api.webflow.com/v2/sites', {
+      method: 'GET',
+      headers: {
+        'accept': 'application/json',
+        'authorization': `Bearer ${input.apiKey}`,
+      },
+    });
 
-    // The 'info' call is a lightweight way to check if the token is valid.
-    // It will throw an error if the token is unauthorized.
-    await webflow.info();
+    if (response.ok) {
+      return { success: true };
+    } else {
+      const errorData = await response.json();
+      const errorMessage = errorData?.message || `API returned status ${response.status}`;
+      if (response.status === 401) {
+          return { success: false, error: 'The provided API Key is invalid or does not have the required permissions.' };
+      }
+      return { success: false, error: errorMessage };
+    }
 
-    return { success: true };
   } catch (error: any) {
     console.error('Webflow credential verification failed:', error);
-    // Provide a user-friendly error message.
-    let errorMessage = 'An unknown error occurred during verification.';
-    if (error.response && error.response.status === 401) {
-      errorMessage = 'The provided API Key is invalid or does not have the required permissions.';
-    } else if (error.message) {
-      errorMessage = error.message;
-    }
-    return { success: false, error: errorMessage };
+    return { success: false, error: error.message || 'An unknown error occurred during verification.' };
   }
 }

@@ -9,7 +9,6 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
-import Webflow from 'webflow-api';
 import { getIntegrations } from '@/lib/firebase/firestoreService';
 
 // Input schema for the Webflow publisher tool
@@ -54,10 +53,7 @@ export const webflowPublisherTool = ai.defineTool(
         throw new Error('Webflow API key is missing from the integration credentials.');
       }
 
-      // 2. Initialize the Webflow API client
-      const webflow = new Webflow({ token: apiKey });
-
-      // 3. Prepare the fields for the new CMS item
+      // 2. Prepare the fields for the new CMS item
       // The field names 'name' and 'slug' are standard in Webflow.
       // The rich text field name is dynamic based on user input.
       const fields = {
@@ -68,8 +64,23 @@ export const webflowPublisherTool = ai.defineTool(
         _draft: false, // Set to false to publish immediately. Change to true to create a draft.
       };
 
-      // 4. Create the new item in the specified collection
-      const newItem = await webflow.collections.createItem(input.collectionId, { fields });
+      // 3. Create the new item in the specified collection using fetch
+      const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}/items`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'accept': 'application/json',
+            'authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ fields }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Webflow API Error: ${response.status}`);
+      }
+
+      const newItem = await response.json();
 
       if (!newItem || !newItem.id) {
           throw new Error('Failed to create item in Webflow, no item returned from API.');
