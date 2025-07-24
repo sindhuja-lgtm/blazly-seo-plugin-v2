@@ -1,3 +1,4 @@
+
 import {z} from 'genkit';
 import { FetchUrlContentOutputSchema } from './tools/fetch-url-content-tool';
 
@@ -294,3 +295,16 @@ export const SuggestKeywordIdeasOutputSchema = z.object({
     ideas: z.array(z.string()).describe('An array of 5-10 suggested blog post titles.'),
 });
 export type SuggestKeywordIdeasOutput = z.infer<typeof SuggestKeywordIdeasOutputSchema>;
+
+
+// Schemas for: initiate-strategy.ts
+export const InitiateStrategyInputSchema = z.object({
+    strategy: GenerateContentStrategyOutputSchema.describe('The full content strategy to be executed.'),
+    userId: z.string().describe('The ID of the user initiating the strategy.'),
+});
+export type InitiateStrategyInput = z.infer<typeof InitiateStrategyInputSchema>;
+
+export const InitiateStrategyOutputSchema = z.object({
+    generatedBlogIds: z.array(z.string()).describe('An array of the document IDs for the newly created blog posts in Firestore.'),
+});
+export type InitiateStrategyOutput = z.infer<typeof InitiateStrategyOutputSchema>;

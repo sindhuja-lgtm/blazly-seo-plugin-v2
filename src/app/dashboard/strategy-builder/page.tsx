@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
+import { initiateStrategy } from '@/ai/flows/initiate-strategy';
 import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
@@ -16,13 +17,14 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot, CalendarDays } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot, CalendarDays, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Gauge } from '@mui/x-charts/Gauge';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useRouter } from 'next/navigation';
 
 const strategySchema = z.object({
   keyword: z.string().min(2, 'Keyword must be at least 2 characters long.'),
@@ -144,6 +146,7 @@ export default function StrategyBuilderPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [strategyResult, setStrategyResult] = useState<GenerateContentStrategyOutput | null>(null);
   const [enhancedStrategyResult, setEnhancedStrategyResult] = useState<EnhancedContentStrategyOutput | null>(null);
   const [isStrategySaved, setIsStrategySaved] = useState(false);
@@ -193,6 +196,21 @@ export default function StrategyBuilderPage() {
       toast({ title: 'Error enhancing strategy', description: error.message, variant: 'destructive' });
     }
   });
+  
+  const initiateStrategyMutation = useMutation({
+    mutationFn: (strategy: GenerateContentStrategyOutput) => {
+        if (!currentUser) throw new Error("User not authenticated.");
+        return initiateStrategy({ strategy, userId: currentUser.uid });
+    },
+    onSuccess: (data) => {
+        toast({ title: 'Strategy Initiated!', description: 'All blog posts are being generated and processed.' });
+        const batchId = data.generatedBlogIds.join(',');
+        router.push(`/dashboard/deploy/${batchId}`);
+    },
+    onError: (error) => {
+        toast({ title: 'Error Initiating Strategy', description: error.message, variant: 'destructive' });
+    }
+  });
 
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
     setStrategyResult(null);
@@ -207,6 +225,22 @@ export default function StrategyBuilderPage() {
       setEnhancedStrategyResult(null);
       setIsEnhancedStrategySaved(false);
       enhanceStrategyMutation.mutate(strategyResult);
+    }
+  };
+
+  const handleInitiateStrategy = () => {
+    const strategyToInitiate = enhancedStrategyResult 
+      ? { ...strategyResult, ...enhancedStrategyResult } as GenerateContentStrategyOutput
+      : strategyResult;
+      
+    if (strategyToInitiate) {
+        if(enhancedStrategyResult) {
+            strategyToInitiate.pillarTopic = enhancedStrategyResult.originalPillarTopic;
+            strategyToInitiate.clusterTopics = [...enhancedStrategyResult.originalClusterTopics, ...enhancedStrategyResult.newClusterTopics];
+            strategyToInitiate.rankingProbability = enhancedStrategyResult.newRankingProbability;
+            strategyToInitiate.strategySummary = enhancedStrategyResult.newStrategySummary;
+        }
+        initiateStrategyMutation.mutate(strategyToInitiate);
     }
   };
   
@@ -280,7 +314,7 @@ export default function StrategyBuilderPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
+              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending || initiateStrategyMutation.isPending}>
                 {strategyMutation.isPending ? (
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                 ) : (
@@ -293,31 +327,20 @@ export default function StrategyBuilderPage() {
         </CardContent>
       </Card>
 
-      {strategyMutation.isPending && (
+      {(strategyMutation.isPending || initiateStrategyMutation.isPending) && (
         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
           <CardHeader>
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-4 w-1/2" />
           </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="flex justify-around items-center p-4 border rounded-lg">
-                 <div className="flex flex-col items-center space-y-2">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-6 w-16" />
-                 </div>
-                 <GaugeDisplay value={null} isLoading={true} isInitial={false} />
-             </div>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Separator/>
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
+          <CardContent className="space-y-4 text-center">
+             <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+             <p className="text-muted-foreground">{initiateStrategyMutation.isPending ? "Initiating strategy... This may take several minutes." : "Building strategy..."}</p>
           </CardContent>
         </Card>
       )}
 
-      {strategyResult && !strategyMutation.isPending && (
+      {strategyResult && !strategyMutation.isPending && !initiateStrategyMutation.isPending && (
          <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
             <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2">
@@ -397,7 +420,7 @@ export default function StrategyBuilderPage() {
         </Card>
       )}
 
-      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && (
+      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && !initiateStrategyMutation.isPending && (
          <Card className="max-w-4xl mx-auto mt-8 shadow-lg border-primary">
             <CardHeader>
                 <CardTitle className="text-2xl flex items-center gap-2 text-primary">
@@ -427,6 +450,14 @@ export default function StrategyBuilderPage() {
                  </Button>
             </CardFooter>
          </Card>
+      )}
+
+      {(strategyResult || enhancedStrategyResult) && !strategyMutation.isPending && !enhanceStrategyMutation.isPending && !initiateStrategyMutation.isPending && (
+        <div className="max-w-4xl mx-auto mt-4">
+             <Button className="w-full text-lg py-6 cta-button" onClick={handleInitiateStrategy}>
+                <Zap className="mr-2 h-5 w-5"/> Initiate Strategy
+             </Button>
+        </div>
       )}
     </div>
   );

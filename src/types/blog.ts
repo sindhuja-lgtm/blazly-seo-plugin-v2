@@ -1,12 +1,16 @@
+
 export type Blog = {
   id: string;
   userId: string;
   title: string;
   content: string;
+  primaryKeyword?: string;
+  secondaryKeywords?: string[];
   aiScore?: number;
   humanizationCount?: number;
   createdAt: Date;
   updatedAt: Date;
   writerName?: string;
   tone?: string;
+  status?: 'Published' | 'Not Published';
 };

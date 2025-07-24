@@ -1,3 +1,4 @@
+
 import {
   getFirestore,
   collection,
@@ -24,7 +25,7 @@ const savedStrategiesCollection = collection(db, 'saved_strategies');
 
 
 // Create a new blog post
-export const addBlogPost = async (blogData: Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>) => {
+export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
   const docRef = await addDoc(blogsCollection, {
     ...blogData,
     createdAt: serverTimestamp(),
@@ -54,6 +55,7 @@ export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
 
 // Get a single blog post by ID
 export const getBlogPost = async (blogId: string): Promise<Blog | null> => {
+  if (!blogId) return null;
   const docRef = doc(db, 'blogs', blogId);
   const docSnap = await getDoc(docRef);
 
@@ -66,6 +68,7 @@ export const getBlogPost = async (blogId: string): Promise<Blog | null> => {
       updatedAt: data.updatedAt?.toDate(),
     } as Blog;
   } else {
+    console.error(`No blog post found with id: ${blogId}`);
     return null;
   }
 };
