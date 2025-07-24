@@ -122,26 +122,13 @@ export default function DashboardLayout({
             <SidebarMenuItem className="mb-2">
               <SidebarMenuButton
                 asChild
-                isActive={pathname.startsWith('/dashboard/discover-keywords')}
+                isActive={pathname.startsWith('/dashboard/discover-keywords') || pathname.startsWith('/dashboard/saved-keywords')}
                 tooltip="Discover Keywords"
                 className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
               >
                 <Link href="/dashboard/discover-keywords">
                   <Search />
                   <span className="group-data-[collapsible=icon]:hidden">Discover Keywords</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/saved-keywords')}
-                tooltip="Saved Keywords"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/saved-keywords">
-                  <Bookmark />
-                  <span className="group-data-[collapsible=icon]:hidden">Saved Keywords</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

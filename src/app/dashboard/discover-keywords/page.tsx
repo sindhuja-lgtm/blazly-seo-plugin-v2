@@ -29,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import Link from 'next/link';
 
 const discoverSchema = z.object({
   topic: z.string().min(2, 'Topic must be at least 2 characters long.'),
@@ -154,12 +155,20 @@ export default function DiscoverKeywordsPage() {
     <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
       <Card className="max-w-4xl mx-auto shadow-lg">
         <CardHeader>
-          <div className="flex items-center gap-3">
-            <Lightbulb className="w-8 h-8 text-primary" />
-            <div>
-              <CardTitle className="text-2xl">Discover New Keywords</CardTitle>
-              <CardDescription>Enter a topic to get a detailed SEO analysis and related keyword ideas.</CardDescription>
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <div className="flex items-center gap-3">
+              <Lightbulb className="w-8 h-8 text-primary" />
+              <div>
+                <CardTitle className="text-2xl">Discover New Keywords</CardTitle>
+                <CardDescription>Enter a topic to get a detailed SEO analysis and related keyword ideas.</CardDescription>
+              </div>
             </div>
+            <Button asChild>
+              <Link href="/dashboard/saved-keywords">
+                <Bookmark className="mr-2 h-4 w-4" />
+                View Saved Keywords
+              </Link>
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
