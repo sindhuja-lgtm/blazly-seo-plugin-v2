@@ -91,7 +91,6 @@ export default function IntegrationsPage() {
                 return (
                     <Card key={platform.name} className="shadow-lg flex flex-col">
                         <CardHeader className="flex flex-row items-center gap-4">
-                            <img src={platform.logo} alt={`${platform.name} Logo`} className="h-12 w-12"/>
                             <div className="flex-1">
                                 <CardTitle className="text-2xl">{platform.name}</CardTitle>
                             </div>
