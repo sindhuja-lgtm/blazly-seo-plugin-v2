@@ -306,5 +306,6 @@ export type InitiateStrategyInput = z.infer<typeof InitiateStrategyInputSchema>;
 
 export const InitiateStrategyOutputSchema = z.object({
     generatedBlogIds: z.array(z.string()).describe('An array of the document IDs for the newly created blog posts in Firestore.'),
+    message: z.string().optional().describe('A message indicating the result of the operation.'),
 });
 export type InitiateStrategyOutput = z.infer<typeof InitiateStrategyOutputSchema>;

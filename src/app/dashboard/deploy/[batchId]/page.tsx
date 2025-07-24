@@ -1,56 +1,97 @@
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useQueries } from '@tanstack/react-query';
-import { useParams } from 'next/navigation';
-import { getBlogPost } from '@/lib/firebase/firestoreService';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useParams, useRouter } from 'next/navigation';
+import { getBlogPost, getSavedStrategy, getUserBlogPosts, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { initiateStrategy } from '@/ai/flows/initiate-strategy';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, XCircle, FileText, Target, ChevronsRight, Bot } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle, FileText, Target, ChevronsRight, Bot, Anchor, Star, Wand2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+
+type TopicWithStatus = (SavedStrategy['pillarTopic'] | SavedStrategy['clusterTopics'][number]) & {
+  status: 'Generated' | 'Pending';
+  blogId?: string;
+};
 
 export default function DeployPage() {
     const params = useParams();
-    // In a real app, batchId would be used to fetch a "batch" document
-    // For now, we'll parse the blog IDs from the URL query param
-    const blogIdsString = typeof params.batchId === 'string' ? params.batchId : '';
-    const blogIds = blogIdsString.split(',');
+    const router = useRouter();
+    const queryClient = useQueryClient();
+    const { toast } = useToast();
+    const { currentUser } = useAuth();
+    const strategyId = typeof params.batchId === 'string' ? params.batchId : '';
 
-    const blogPostQueries = useQueries({
-        queries: blogIds.map((id) => {
-            return {
-                queryKey: ['blogPost', id],
-                queryFn: () => getBlogPost(id),
-                enabled: !!id,
-            };
-        }),
+    const { data: strategy, isLoading: isLoadingStrategy } = useQuery<SavedStrategy | null, Error>({
+        queryKey: ['savedStrategy', strategyId],
+        queryFn: () => getSavedStrategy(strategyId),
+        enabled: !!strategyId,
     });
 
-    const isLoading = blogPostQueries.some(query => query.isLoading);
-    const blogs = blogPostQueries.map(query => query.data).filter((b): b is Blog => b !== null && b !== undefined);
-    const hasError = blogPostQueries.some(query => query.isError);
+    const { data: generatedBlogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
+        queryKey: ['userBlogs', currentUser?.uid],
+        queryFn: () => getUserBlogPosts(currentUser!.uid),
+        enabled: !!currentUser,
+    });
+
+    const initiateStrategyMutation = useMutation({
+        mutationFn: () => {
+            if (!strategy || !currentUser) throw new Error("Strategy or user not available.");
+            return initiateStrategy({ strategy, userId: currentUser.uid });
+        },
+        onSuccess: () => {
+            toast({ title: 'Blog Post Generated!', description: "The next blog in your strategy is ready." });
+            queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+            queryClient.invalidateQueries({ queryKey: ['savedStrategy', strategyId] }); // Potentially update strategy status
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Generation Failed', description: error.message, variant: 'destructive' });
+        }
+    });
+
+    const topicsWithStatus = useMemo((): TopicWithStatus[] => {
+        if (!strategy || !generatedBlogs) return [];
+        
+        const allTopics = [strategy.pillarTopic, ...strategy.clusterTopics];
+        const blogTitles = new Set(generatedBlogs.map(b => b.title));
+
+        return allTopics.map(topic => {
+            const isGenerated = blogTitles.has(topic.title);
+            const blog = isGenerated ? generatedBlogs.find(b => b.title === topic.title) : undefined;
+            return {
+                ...topic,
+                status: isGenerated ? 'Generated' : 'Pending',
+                blogId: blog?.id,
+            };
+        });
+    }, [strategy, generatedBlogs]);
+    
+    const nextTopicToGenerate = useMemo(() => {
+        return topicsWithStatus.find(t => t.status === 'Pending');
+    }, [topicsWithStatus]);
+
+    const isLoading = isLoadingStrategy || isLoadingBlogs;
 
     if (isLoading) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-                <div className="flex justify-between items-center mb-8">
-                    <Skeleton className="h-9 w-64" />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <Skeleton className="h-9 w-64 mb-8" />
+                <div className="space-y-6">
                     {[...Array(3)].map((_, i) => (
                         <Card key={i}>
-                            <CardHeader>
-                                <Skeleton className="h-6 w-3/4 mb-2" />
-                                <Skeleton className="h-4 w-1/2" />
+                            <CardHeader className="flex flex-row justify-between items-center">
+                                <div className="space-y-1">
+                                    <Skeleton className="h-6 w-3/4" />
+                                    <Skeleton className="h-4 w-1/2" />
+                                </div>
+                                <Skeleton className="h-10 w-24" />
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <Skeleton className="h-5 w-full" />
-                                <Skeleton className="h-5 w-5/6" />
-                            </CardContent>
                         </Card>
                     ))}
                 </div>
@@ -58,14 +99,14 @@ export default function DeployPage() {
         );
     }
     
-    if (hasError) {
+    if (!strategy) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
                 <Card className="bg-destructive/10 border-destructive">
-                    <CardHeader><CardTitle className="text-destructive">Error Fetching Generated Blogs</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-destructive">Error Fetching Strategy</CardTitle></CardHeader>
                     <CardContent>
-                        <p className="text-destructive-foreground">There was an error fetching some of the generated blog posts. Please try again later.</p>
-                        <Button asChild className="mt-4"><Link href="/dashboard/strategy-builder">Back to Strategy Builder</Link></Button>
+                        <p className="text-destructive-foreground">There was an error fetching the content strategy. Please go back and try again.</p>
+                        <Button asChild className="mt-4"><Link href="/dashboard/saved-strategies">Back to Saved Strategies</Link></Button>
                     </CardContent>
                 </Card>
             </div>
@@ -74,57 +115,54 @@ export default function DeployPage() {
 
     return (
         <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-            <div className="flex justify-between items-center mb-8">
-                <h1 className="text-3xl font-bold">Deploy Strategy</h1>
-                <Button asChild>
-                  <Link href="/dashboard/blogs">
-                    View All in My Blogs <ChevronsRight className="ml-2 h-4 w-4" />
-                  </Link>
+            <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
+                <div>
+                  <h1 className="text-3xl font-bold">Execute Strategy: {strategy.keyword}</h1>
+                  <p className="text-muted-foreground">Generate your blog posts one by one.</p>
+                </div>
+                <Button 
+                    onClick={() => initiateStrategyMutation.mutate()}
+                    disabled={initiateStrategyMutation.isPending || !nextTopicToGenerate}
+                >
+                    {initiateStrategyMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
+                    {initiateStrategyMutation.isPending ? "Generating..." : (nextTopicToGenerate ? "Generate Next Blog" : "All Blogs Generated")}
                 </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {blogs.map(blog => (
-                    <Card key={blog.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
-                        <CardHeader>
-                            <CardTitle className="text-xl truncate">{blog.title}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="flex-grow space-y-4">
-                             <div>
-                                <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2 flex items-center gap-2"><Target className="h-4 w-4"/>Keywords</h4>
-                                <div className="flex flex-wrap gap-1">
-                                    <Badge variant="outline">{blog.primaryKeyword}</Badge>
-                                    {blog.secondaryKeywords?.map((sk, i) => (
-                                        <Badge variant="secondary" key={i}>{sk}</Badge>
-                                    ))}
-                                </div>
+            <div className="space-y-6">
+                 {topicsWithStatus.map((topic, index) => (
+                    <Card key={index} className="shadow-md hover:shadow-lg transition-shadow duration-300">
+                        <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-center">
+                            <div className="flex-1">
+                                <CardTitle className="text-xl flex items-center gap-2">
+                                    {index === 0 ? <Anchor className="w-5 h-5 text-primary" /> : <Star className="w-5 h-5 text-primary" />}
+                                    {topic.title}
+                                </CardTitle>
+                                <CardDescription>{topic.primaryKeyword}</CardDescription>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2 flex items-center gap-2"><Bot className="h-4 w-4"/>AI Score</h4>
-                                    <Badge variant={blog.aiScore && blog.aiScore < 30 ? 'default' : 'destructive'}>{blog.aiScore ?? 'N/A'}%</Badge>
-                                </div>
-                                 <div>
-                                    <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Status</h4>
-                                    <div className="flex items-center gap-2 text-sm">
-                                        {blog.status === 'Published' ? 
-                                            <CheckCircle className="h-4 w-4 text-green-500" /> : 
-                                            <XCircle className="h-4 w-4 text-muted-foreground" />
-                                        }
-                                        <span>{blog.status}</span>
+                            <div>
+                                {topic.status === 'Generated' ? (
+                                    <div className="flex flex-col sm:flex-row gap-2 items-center">
+                                       <Badge variant="default" className="bg-green-600">
+                                            <CheckCircle className="mr-2 h-4 w-4" />
+                                            Generated
+                                        </Badge>
+                                        <Button asChild size="sm">
+                                            <Link href={`/dashboard/blogs/${topic.blogId}`}>
+                                                <FileText className="mr-2 h-4 w-4" /> View & Edit
+                                            </Link>
+                                        </Button>
                                     </div>
-                                </div>
+                                ) : (
+                                    <Badge variant="secondary">
+                                        <XCircle className="mr-2 h-4 w-4" />
+                                        Pending
+                                    </Badge>
+                                )}
                             </div>
-                        </CardContent>
-                        <CardContent>
-                             <Button asChild className="w-full">
-                                <Link href={`/dashboard/blogs/${blog.id}`}>
-                                    <FileText className="mr-2 h-4 w-4" /> View & Edit Post
-                                </Link>
-                            </Button>
-                        </CardContent>
+                        </CardHeader>
                     </Card>
-                ))}
+                 ))}
             </div>
         </div>
     );

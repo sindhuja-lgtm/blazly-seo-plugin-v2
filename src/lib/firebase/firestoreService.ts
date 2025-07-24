@@ -146,7 +146,7 @@ export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 
 
 // Get all saved strategies for a user
 export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[]> => {
-    const q = query(savedStrategiesCollection, where('userId', '==', userId));
+    const q = query(savedStrategiesCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
     const querySnapshot = await getDocs(q);
     const strategies: SavedStrategy[] = [];
     querySnapshot.forEach((doc) => {
@@ -157,10 +157,24 @@ export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[
             createdAt: data.createdAt?.toDate(),
         } as SavedStrategy);
     });
-    
-    // Sort on the client side
-    return strategies.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+    return strategies;
 };
+
+// Get a single saved strategy
+export const getSavedStrategy = async (strategyId: string): Promise<SavedStrategy | null> => {
+  if (!strategyId) return null;
+  const docRef = doc(db, 'saved_strategies', strategyId);
+  const docSnap = await getDoc(docRef);
+  if (docSnap.exists()) {
+    const data = docSnap.data();
+    return {
+      id: docSnap.id,
+      ...data,
+      createdAt: data.createdAt?.toDate(),
+    } as SavedStrategy;
+  }
+  return null;
+}
 
 // Delete a saved strategy
 export const deleteSavedStrategy = async (strategyId: string): Promise<void> => {

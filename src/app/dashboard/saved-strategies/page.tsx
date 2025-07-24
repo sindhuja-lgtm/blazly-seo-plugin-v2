@@ -5,11 +5,10 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { getSavedStrategies, deleteSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
-import { initiateStrategy } from '@/ai/flows/initiate-strategy';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Trash2, FolderClock, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Mic, FileText, Zap } from 'lucide-react';
+import { Loader2, Trash2, FolderClock, PlusCircle, Anchor, Star, Target, CalendarDays, Eye, Workflow, PenTool, Zap } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   AlertDialog,
@@ -62,23 +61,6 @@ export default function SavedStrategiesPage() {
     enabled: !!currentUser?.uid,
   });
 
-  const initiateStrategyMutation = useMutation({
-    mutationFn: (strategy: SavedStrategy) => {
-        if (!currentUser?.uid) throw new Error("User not authenticated.");
-        return initiateStrategy({ strategy, userId: currentUser.uid });
-    },
-    onSuccess: (result, strategy) => {
-        toast({
-            title: "Blog Generation Started!",
-            description: "Your blogs are being generated. You will be redirected momentarily."
-        });
-        router.push(`/dashboard/deploy/${result.generatedBlogIds.join(',')}`);
-    },
-    onError: (error: Error) => {
-        toast({ title: 'Strategy Initiation Failed', description: error.message, variant: 'destructive' });
-    }
-  });
-
   const deleteMutation = useMutation({
     mutationFn: (strategyId: string) => deleteSavedStrategy(strategyId),
     onSuccess: () => {
@@ -98,7 +80,6 @@ export default function SavedStrategiesPage() {
     setSelectedStrategy(strategy);
     setIsDialogOpen(true);
   };
-
 
   const renderSkeleton = () => (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -190,22 +171,16 @@ export default function SavedStrategiesPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex-col items-stretch gap-2">
-                 <Button
-                    className="w-full cta-button"
-                    onClick={() => initiateStrategyMutation.mutate(strategy)}
-                    disabled={initiateStrategyMutation.isPending && initiateStrategyMutation.variables?.id === strategy.id}
-                  >
-                    {(initiateStrategyMutation.isPending && initiateStrategyMutation.variables?.id === strategy.id) ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
+                 <Button asChild className="w-full cta-button">
+                    <Link href={`/dashboard/deploy/${strategy.id}`}>
                       <Zap className="mr-2 h-4 w-4" />
-                    )}
-                    Generate All Blogs
+                      Execute Strategy
+                    </Link>
                   </Button>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" className="flex-1" onClick={() => handleViewStrategy(strategy)}>
                         <Eye className="mr-2 h-4 w-4"/>
-                        View
+                        View Details
                     </Button>
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
@@ -248,7 +223,7 @@ export default function SavedStrategiesPage() {
         </div>
       )}
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="max-w-3xl">
               <DialogHeader>
                   <DialogTitle className="text-2xl flex items-center gap-2">
@@ -256,52 +231,23 @@ export default function SavedStrategiesPage() {
                     Strategy for: {selectedStrategy?.keyword}
                   </DialogTitle>
                   <DialogDescription>
-                    Here is the full content plan. Click "Write Now" to start generating a blog post.
+                    Here is the full content plan. You can start writing by executing the strategy.
                   </DialogDescription>
               </DialogHeader>
               {selectedStrategy && (
                   <ScrollArea className="max-h-[70vh] pr-4">
                       <div className="space-y-6 py-4">
-                          {/* Pillar Topic */}
                           <div>
                               <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><Anchor className="w-5 h-5 text-primary"/>Pillar Topic</h3>
                               <Card>
                                   <CardHeader>
                                       <CardTitle>{selectedStrategy.pillarTopic.title}</CardTitle>
-                                      <CardDescription>{selectedStrategy.pillarTopic.summary}</CardDescription>
                                   </CardHeader>
-                                   <CardContent>
-                                    <div className='space-y-3'>
-                                        <div>
-                                            <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
-                                            <div className="flex flex-wrap gap-1">
-                                                {selectedStrategy.pillarTopic.secondaryKeywords.map((sk, i) => (
-                                                    <Badge variant="secondary" key={i}>{sk}</Badge>
-                                                ))}
-                                            </div>
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            
-                                             <div>
-                                                <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Word Count</h4>
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <FileText className="h-4 w-4"/>
-                                                    <span>{selectedStrategy.pillarTopic.wordCount} words</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                                  <CardContent>
+                                      <p className="text-sm text-muted-foreground">{selectedStrategy.pillarTopic.summary}</p>
                                   </CardContent>
-                                  <CardFooter>
-                                     <Button asChild size="sm">
-                                        <Link href={`/dashboard?title=${encodeURIComponent(selectedStrategy.pillarTopic.title)}&primaryKeyword=${encodeURIComponent(selectedStrategy.pillarTopic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(selectedStrategy.pillarTopic.secondaryKeywords.join(','))}&wordCount=${encodeURIComponent(selectedStrategy.pillarTopic.wordCount)}`}>
-                                            <PenTool className="mr-2 h-4 w-4"/> Write Now
-                                        </Link>
-                                    </Button>
-                                  </CardFooter>
                               </Card>
                           </div>
-                          {/* Cluster Topics */}
                           <div>
                               <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><Star className="w-5 h-5 text-primary"/>Cluster Topics ({selectedStrategy.clusterTopics.length})</h3>
                               <div className="space-y-4">
@@ -309,37 +255,10 @@ export default function SavedStrategiesPage() {
                                       <Card key={index}>
                                           <CardHeader>
                                               <CardTitle>{topic.title}</CardTitle>
-                                              <CardDescription>{topic.summary}</CardDescription>
                                           </CardHeader>
                                            <CardContent>
-                                            <div className="space-y-3">
-                                                <div>
-                                                    <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
-                                                    <div className="flex flex-wrap gap-1">
-                                                        {topic.secondaryKeywords.map((sk, i) => (
-                                                            <Badge variant="secondary" key={i}>{sk}</Badge>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    
-                                                    <div>
-                                                        <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Word Count</h4>
-                                                        <div className="flex items-center gap-2 text-sm">
-                                                            <FileText className="h-4 w-4"/>
-                                                            <span>{topic.wordCount} words</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
+                                            <p className="text-sm text-muted-foreground">{topic.summary}</p>
                                           </CardContent>
-                                           <CardFooter>
-                                               <Button asChild size="sm">
-                                                  <Link href={`/dashboard?title=${encodeURIComponent(topic.title)}&primaryKeyword=${encodeURIComponent(topic.primaryKeyword)}&secondaryKeywords=${encodeURIComponent(topic.secondaryKeywords.join(','))}&wordCount=${encodeURIComponent(topic.wordCount)}`}>
-                                                      <PenTool className="mr-2 h-4 w-4"/> Write Now
-                                                  </Link>
-                                              </Button>
-                                          </CardFooter>
                                       </Card>
                                   ))}
                               </div>
@@ -357,5 +276,3 @@ export default function SavedStrategiesPage() {
     </div>
   );
 }
-
-    
