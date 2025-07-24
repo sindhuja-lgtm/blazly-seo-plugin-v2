@@ -35,18 +35,16 @@ export default function DeployPage() {
         queryKey: ['deploy', deployId],
         queryFn: () => getDeploy(deployId),
         enabled: !!deployId,
-        retry: false, // Don't retry if it fails, we'll show an error.
+        retry: false,
     });
 
     const { data: generatedBlogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
         queryKey: ['userBlogs', currentUser?.uid],
-        // Only fetch blogs if we have a user and the deploy plan has successfully loaded.
         queryFn: () => getUserBlogPosts(currentUser!.uid),
         enabled: !!currentUser && !!deploy, 
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        // If deploy or blogs are not loaded yet, return an empty array.
         if (!deploy || !generatedBlogs) return (deploy?.pillarTopic ? [deploy.pillarTopic, ...deploy.clusterTopics] : []).map(topic => ({...topic, status: 'Pending'}));
         
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
