@@ -24,6 +24,7 @@ const db = getFirestore(app);
 const blogsCollection = collection(db, 'blogs');
 const savedKeywordsCollection = collection(db, 'saved_keywords');
 const savedStrategiesCollection = collection(db, 'saved_strategies');
+const deploysCollection = collection(db, 'deploys');
 
 
 // Create a new blog post
@@ -160,7 +161,6 @@ export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[
             createdAt: data.createdAt?.toDate(),
         } as SavedStrategy);
     });
-    // Sort on the client-side to avoid needing a composite index
     return strategies.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
@@ -184,4 +184,51 @@ export const getSavedStrategy = async (strategyId: string): Promise<SavedStrateg
 export const deleteSavedStrategy = async (strategyId: string): Promise<void> => {
     const docRef = doc(db, 'saved_strategies', strategyId);
     await deleteDoc(docRef);
+};
+
+
+// --- Deploy Functions (NEW) ---
+
+export type Deploy = {
+    id: string;
+    userId: string;
+    strategyId: string;
+    keyword: string;
+    pillarTopic: Topic;
+    clusterTopics: Topic[];
+    createdAt: Date;
+};
+
+// Create a new deploy document from a strategy
+export const addDeploy = async (strategy: SavedStrategy): Promise<string> => {
+    if (!strategy.id || !strategy.userId) {
+        throw new Error("Strategy must have an ID and userId to be deployed.");
+    }
+    const deployData = {
+        userId: strategy.userId,
+        strategyId: strategy.id,
+        keyword: strategy.keyword,
+        pillarTopic: strategy.pillarTopic,
+        clusterTopics: strategy.clusterTopics,
+        createdAt: serverTimestamp(),
+    };
+    const docRef = await addDoc(deploysCollection, deployData);
+    return docRef.id;
+};
+
+
+// Get a single deploy document
+export const getDeploy = async (deployId: string): Promise<Deploy | null> => {
+    if (!deployId) return null;
+    const docRef = doc(db, 'deploys', deployId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        return {
+            id: docSnap.id,
+            ...data,
+            createdAt: data.createdAt?.toDate(),
+        } as Deploy;
+    }
+    return null;
 };

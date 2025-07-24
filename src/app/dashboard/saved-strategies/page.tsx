@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getSavedStrategies, deleteSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { getSavedStrategies, deleteSavedStrategy, addDeploy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +71,17 @@ export default function SavedStrategiesPage() {
       toast({ title: 'Delete Failed', description: error.message, variant: 'destructive' });
     }
   });
+  
+  const deployMutation = useMutation({
+    mutationFn: (strategy: SavedStrategy) => addDeploy(strategy),
+    onSuccess: (deployId) => {
+        toast({ title: "Strategy Deployed!", description: "Redirecting to the deploy page." });
+        router.push(`/dashboard/deploy/${deployId}`);
+    },
+    onError: (error: Error) => {
+        toast({ title: "Deployment Failed", description: error.message, variant: 'destructive' });
+    }
+  });
 
   const handleDeleteStrategy = (strategyId: string) => {
     deleteMutation.mutate(strategyId);
@@ -79,6 +90,10 @@ export default function SavedStrategiesPage() {
   const handleViewStrategy = (strategy: SavedStrategy) => {
     setSelectedStrategy(strategy);
     setIsDialogOpen(true);
+  };
+  
+  const handleExecuteStrategy = (strategy: SavedStrategy) => {
+    deployMutation.mutate(strategy);
   };
 
   const renderSkeleton = () => (
@@ -171,11 +186,17 @@ export default function SavedStrategiesPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex-col items-stretch gap-2">
-                 <Button asChild className="w-full cta-button">
-                    <Link href={`/dashboard/deploy/${strategy.id}`}>
-                      <Zap className="mr-2 h-4 w-4" />
+                 <Button 
+                    className="w-full cta-button" 
+                    onClick={() => handleExecuteStrategy(strategy)}
+                    disabled={deployMutation.isPending && deployMutation.variables?.id === strategy.id}
+                 >
+                    {(deployMutation.isPending && deployMutation.variables?.id === strategy.id) ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                     ) : (
+                        <Zap className="mr-2 h-4 w-4" />
+                     )}
                       Execute Strategy
-                    </Link>
                   </Button>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" className="flex-1" onClick={() => handleViewStrategy(strategy)}>

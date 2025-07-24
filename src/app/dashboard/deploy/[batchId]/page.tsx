@@ -4,12 +4,12 @@
 import React, { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { getSavedStrategy, getUserBlogPosts, addBlogPost } from '@/lib/firebase/firestoreService';
-import type { SavedStrategy, Topic } from '@/lib/firebase/firestoreService';
+import { getDeploy, addBlogPost, getUserBlogPosts } from '@/lib/firebase/firestoreService';
+import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2 } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,12 +29,12 @@ export default function DeployPage() {
     const queryClient = useQueryClient();
     const { toast } = useToast();
     const { currentUser } = useAuth();
-    const strategyId = typeof params.batchId === 'string' ? params.batchId : '';
+    const deployId = typeof params.batchId === 'string' ? params.batchId : '';
 
-    const { data: strategy, isLoading: isLoadingStrategy } = useQuery<SavedStrategy | null, Error>({
-        queryKey: ['savedStrategy', strategyId],
-        queryFn: () => getSavedStrategy(strategyId),
-        enabled: !!strategyId,
+    const { data: deploy, isLoading: isLoadingDeploy } = useQuery<Deploy | null, Error>({
+        queryKey: ['deploy', deployId],
+        queryFn: () => getDeploy(deployId),
+        enabled: !!deployId,
     });
 
     const { data: generatedBlogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
@@ -44,10 +44,9 @@ export default function DeployPage() {
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!strategy) return [];
+        if (!deploy) return [];
         
-        const allTopics = [strategy.pillarTopic, ...strategy.clusterTopics];
-        // Handle case where generatedBlogs might be loading or undefined
+        const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
         const blogMapByTitle = new Map(generatedBlogs?.map(b => [b.title, b]) ?? []);
 
         return allTopics.map(topic => {
@@ -58,7 +57,7 @@ export default function DeployPage() {
                 blogId: existingBlog?.id,
             };
         });
-    }, [strategy, generatedBlogs]);
+    }, [deploy, generatedBlogs]);
 
     const generateBlogMutation = useMutation({
         mutationFn: async (topic: Topic) => {
@@ -112,8 +111,7 @@ export default function DeployPage() {
         onSuccess: (data) => {
             toast({ title: 'Blog Post Generated!', description: `"${data.title}" is ready.` });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-            // Also invalidate the specific strategy query to refetch data if needed, though not strictly necessary here
-            queryClient.invalidateQueries({ queryKey: ['savedStrategy', strategyId] });
+            queryClient.invalidateQueries({ queryKey: ['deploy', deployId] });
         },
         onError: (error: Error, variables) => {
             toast({ 
@@ -124,7 +122,7 @@ export default function DeployPage() {
         }
     });
 
-    const isLoading = isLoadingStrategy || isLoadingBlogs;
+    const isLoading = isLoadingDeploy || isLoadingBlogs;
 
     if (isLoading) {
         return (
@@ -147,13 +145,13 @@ export default function DeployPage() {
         );
     }
     
-    if (!strategy) {
+    if (!deploy) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
                 <Card className="bg-destructive/10 border-destructive">
-                    <CardHeader><CardTitle className="text-destructive">Error Fetching Strategy</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-destructive">Error Fetching Deployment</CardTitle></CardHeader>
                     <CardContent>
-                        <p className="text-destructive-foreground">There was an error fetching the content strategy. It may not exist or you may not have access.</p>
+                        <p className="text-destructive-foreground">There was an error fetching the deployment details. It may not exist or you may not have access.</p>
                         <Button asChild className="mt-4"><Link href="/dashboard/saved-strategies">Back to Saved Strategies</Link></Button>
                     </CardContent>
                 </Card>
@@ -165,11 +163,14 @@ export default function DeployPage() {
         <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
             <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
                 <div>
-                  <h1 className="text-3xl font-bold">Execute Strategy: {strategy.keyword}</h1>
+                  <h1 className="text-3xl font-bold">Deploy Strategy: {deploy.keyword}</h1>
                   <p className="text-muted-foreground">Generate your blog posts one by one by clicking "Write Blog".</p>
                 </div>
                  <Button asChild variant="outline">
-                    <Link href="/dashboard/saved-strategies">Back to Strategies</Link>
+                    <Link href="/dashboard/saved-strategies">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Strategies
+                    </Link>
                 </Button>
             </div>
 
