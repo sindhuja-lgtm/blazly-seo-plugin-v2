@@ -311,4 +311,15 @@ export const InitiateStrategyOutputSchema = z.object({
 });
 export type InitiateStrategyOutput = z.infer<typeof InitiateStrategyOutputSchema>;
 
-    
+
+// Schemas for: verify-webflow-credentials.ts
+export const VerifyWebflowCredentialsInputSchema = z.object({
+    apiKey: z.string().describe('The Webflow API key to verify.'),
+});
+export type VerifyWebflowCredentialsInput = z.infer<typeof VerifyWebflowCredentialsInputSchema>;
+  
+export const VerifyWebflowCredentialsOutputSchema = z.object({
+    success: z.boolean().describe('Whether the credentials are valid or not.'),
+    error: z.string().optional().describe('An error message if verification failed.'),
+});
+export type VerifyWebflowCredentialsOutput = z.infer<typeof VerifyWebflowCredentialsOutputSchema>;

@@ -9,6 +9,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
+import type { VerifyWebflowCredentialsOutput } from '@/ai/types';
 import {
     Dialog,
     DialogContent,
@@ -113,7 +114,7 @@ export default function IntegrationsPage() {
     });
     
     const verificationMutation = useMutation({
-        mutationFn: (apiKey: string) => verifyWebflowCredentials({ apiKey }),
+        mutationFn: (apiKey: string): Promise<VerifyWebflowCredentialsOutput> => verifyWebflowCredentials({ apiKey }),
     });
 
     const handleConnectClick = (platformName: string) => {

@@ -4,23 +4,15 @@
  * @fileOverview A Genkit flow to verify Webflow API credentials.
  *
  * - verifyWebflowCredentials - A function that checks if an API key is valid.
- * - VerifyWebflowCredentialsInputSchema - The input schema for the verification function.
- * - VerifyWebflowCredentialsOutputSchema - The output schema for the verification function.
  */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'zod';
+import {
+    VerifyWebflowCredentialsInputSchema,
+    type VerifyWebflowCredentialsInput,
+    VerifyWebflowCredentialsOutputSchema,
+    type VerifyWebflowCredentialsOutput
+} from '@/ai/types';
 
-export const VerifyWebflowCredentialsInputSchema = z.object({
-  apiKey: z.string().describe('The Webflow API key to verify.'),
-});
-export type VerifyWebflowCredentialsInput = z.infer<typeof VerifyWebflowCredentialsInputSchema>;
-
-export const VerifyWebflowCredentialsOutputSchema = z.object({
-  success: z.boolean().describe('Whether the credentials are valid or not.'),
-  error: z.string().optional().describe('An error message if verification failed.'),
-});
-export type VerifyWebflowCredentialsOutput = z.infer<typeof VerifyWebflowCredentialsOutputSchema>;
 
 export async function verifyWebflowCredentials(input: VerifyWebflowCredentialsInput): Promise<VerifyWebflowCredentialsOutput> {
   try {
