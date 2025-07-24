@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getSavedStrategies, deleteSavedStrategy, addDeploy, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { getSavedStrategies, deleteSavedStrategy, addDeploy, getDeploy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -74,7 +74,15 @@ export default function SavedStrategiesPage() {
   
   const deployMutation = useMutation({
     mutationFn: (strategy: SavedStrategy) => addDeploy(strategy),
-    onSuccess: (deployId) => {
+    onSuccess: async (deployId) => {
+        toast({ title: "Deploying Strategy...", description: "Please wait while we set up the deployment." });
+        
+        // Pre-fetch the data for the new deploy page to ensure it exists before navigating.
+        await queryClient.prefetchQuery({
+          queryKey: ['deploy', deployId],
+          queryFn: () => getDeploy(deployId),
+        });
+
         toast({ title: "Strategy Deployed!", description: "Redirecting to the deploy page." });
         router.push(`/dashboard/deploy/${deployId}`);
     },

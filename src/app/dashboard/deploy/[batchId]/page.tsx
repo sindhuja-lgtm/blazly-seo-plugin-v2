@@ -31,20 +31,23 @@ export default function DeployPage() {
     const { currentUser } = useAuth();
     const deployId = typeof params.batchId === 'string' ? params.batchId : '';
 
-    const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError } = useQuery<Deploy | null, Error>({
+    const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
         queryFn: () => getDeploy(deployId),
         enabled: !!deployId,
+        retry: false, // Don't retry if it fails, we'll show an error.
     });
 
     const { data: generatedBlogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
         queryKey: ['userBlogs', currentUser?.uid],
+        // Only fetch blogs if we have a user and the deploy plan has successfully loaded.
         queryFn: () => getUserBlogPosts(currentUser!.uid),
-        enabled: !!currentUser && !!deploy, // Only fetch blogs after the deploy plan is loaded
+        enabled: !!currentUser && !!deploy, 
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!deploy || !generatedBlogs) return [];
+        // If deploy or blogs are not loaded yet, return an empty array.
+        if (!deploy || !generatedBlogs) return (deploy?.pillarTopic ? [deploy.pillarTopic, ...deploy.clusterTopics] : []).map(topic => ({...topic, status: 'Pending'}));
         
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
         const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
@@ -121,9 +124,9 @@ export default function DeployPage() {
         }
     });
 
-    const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
+    const isLoading = isLoadingDeploy || isLoadingBlogs;
 
-    if (isLoading) {
+    if (isLoadingDeploy) {
         return (
             <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
                 <div className="flex flex-wrap gap-4 justify-between items-center mb-8">
@@ -159,6 +162,7 @@ export default function DeployPage() {
                     <CardHeader><CardTitle className="text-destructive">Error Fetching Deployment</CardTitle></CardHeader>
                     <CardContent>
                         <p className="text-destructive-foreground">There was an error fetching the deployment details. It may not exist or you may not have access.</p>
+                        <p className="text-xs text-destructive-foreground/80 mt-2">Error: {deployError?.message || 'Unknown error'}</p>
                         <Button asChild className="mt-4"><Link href="/dashboard/saved-strategies">Back to Saved Strategies</Link></Button>
                     </CardContent>
                 </Card>
@@ -181,48 +185,66 @@ export default function DeployPage() {
                 </Button>
             </div>
 
-            <div className="space-y-6">
-                 {topicsWithStatus.map((topic, index) => (
-                    <Card key={index} className="shadow-md hover:shadow-lg transition-shadow duration-300">
-                        <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-start">
-                            <div className="flex-1">
-                                <CardTitle className="text-xl flex items-center gap-2">
-                                    {index === 0 ? <Anchor className="w-5 h-5 text-primary" /> : <Star className="w-5 h-5 text-primary" />}
-                                    {topic.title}
-                                </CardTitle>
-                                <CardDescription>{topic.primaryKeyword}</CardDescription>
-                            </div>
-                            <div className="flex-shrink-0">
-                                {topic.status === 'Generated' ? (
-                                    <div className="flex flex-col sm:flex-row gap-2 items-center">
-                                       <Badge variant="default" className="bg-green-600 hover:bg-green-700">
-                                            <CheckCircle className="mr-2 h-4 w-4" />
-                                            Generated
-                                        </Badge>
-                                        <Button asChild size="sm">
-                                            <Link href={`/dashboard/blogs/${topic.blogId}`}>
-                                                <FileText className="mr-2 h-4 w-4" /> View & Edit
-                                            </Link>
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <Button
-                                      onClick={() => generateBlogMutation.mutate(topic)}
-                                      disabled={generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title}
-                                    >
-                                      {generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title ? (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                      ) : (
-                                        <Wand2 className="mr-2 h-4 w-4" />
-                                      )}
-                                      Write Blog
-                                    </Button>
-                                )}
-                            </div>
-                        </CardHeader>
-                    </Card>
+            {isLoadingBlogs ? (
+                 <div className="space-y-6">
+                 {[...Array(4)].map((_, i) => (
+                     <Card key={i}>
+                         <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-start">
+                             <div className="flex-1 space-y-2">
+                                 <Skeleton className="h-6 w-3/4" />
+                                 <Skeleton className="h-4 w-1/2" />
+                             </div>
+                             <div className="flex-shrink-0">
+                                <Skeleton className="h-10 w-32" />
+                             </div>
+                         </CardHeader>
+                     </Card>
                  ))}
-            </div>
+             </div>
+            ) : (
+                <div className="space-y-6">
+                    {topicsWithStatus.map((topic, index) => (
+                        <Card key={index} className="shadow-md hover:shadow-lg transition-shadow duration-300">
+                            <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-start">
+                                <div className="flex-1">
+                                    <CardTitle className="text-xl flex items-center gap-2">
+                                        {index === 0 ? <Anchor className="w-5 h-5 text-primary" /> : <Star className="w-5 h-5 text-primary" />}
+                                        {topic.title}
+                                    </CardTitle>
+                                    <CardDescription>{topic.primaryKeyword}</CardDescription>
+                                </div>
+                                <div className="flex-shrink-0">
+                                    {topic.status === 'Generated' ? (
+                                        <div className="flex flex-col sm:flex-row gap-2 items-center">
+                                        <Badge variant="default" className="bg-green-600 hover:bg-green-700">
+                                                <CheckCircle className="mr-2 h-4 w-4" />
+                                                Generated
+                                            </Badge>
+                                            <Button asChild size="sm">
+                                                <Link href={`/dashboard/blogs/${topic.blogId}`}>
+                                                    <FileText className="mr-2 h-4 w-4" /> View & Edit
+                                                </Link>
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Button
+                                        onClick={() => generateBlogMutation.mutate(topic)}
+                                        disabled={generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title}
+                                        >
+                                        {generateBlogMutation.isPending && generateBlogMutation.variables?.title === topic.title ? (
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Wand2 className="mr-2 h-4 w-4" />
+                                        )}
+                                        Write Blog
+                                        </Button>
+                                    )}
+                                </div>
+                            </CardHeader>
+                        </Card>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

@@ -229,6 +229,7 @@ export const getDeploy = async (deployId: string): Promise<Deploy | null> => {
             ...data,
             createdAt: data.createdAt?.toDate(),
         } as Deploy;
+    } else {
+        throw new Error(`Deployment document not found for ID: ${deployId}`);
     }
-    return null;
 };
