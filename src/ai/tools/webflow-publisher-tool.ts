@@ -62,18 +62,9 @@ export const webflowPublisherTool = ai.defineTool(
       });
 
       if (!response.ok) {
+        // Always try to parse the error from Webflow's response body
         const errorData = await response.json();
         const errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
-
-        if (response.status === 403) {
-            if (errorMessage.includes('cms:write')) {
-                throw new Error("Publishing failed. Your API key is missing required permissions. Please edit your API token in Webflow and add the 'cms:write' scope.");
-            }
-            if (errorMessage.includes('sites:publish')) {
-                throw new Error("Publishing live failed. Your API key is missing the 'sites:publish' scope. The item can be created as a draft instead.");
-            }
-        }
-
         throw new Error(errorMessage);
       }
 
