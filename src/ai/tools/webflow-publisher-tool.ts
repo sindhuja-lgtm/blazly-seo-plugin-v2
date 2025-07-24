@@ -8,27 +8,13 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
 import { getIntegrations } from '@/lib/firebase/firestoreService';
-
-// Input schema for the Webflow publisher tool
-export const WebflowPublisherInputSchema = z.object({
-  userId: z.string().describe('The ID of the user initiating the publish action.'),
-  collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
-  title: z.string().describe('The title of the blog post, which will be used for the "name" field.'),
-  slug: z.string().describe('The URL-friendly slug for the blog post.'),
-  content: z.string().describe('The full HTML content of the blog post for the rich text field.'),
-  richTextFieldSlug: z.string().describe('The slug of the rich text field in the Webflow collection (e.g., "post-body").'),
-});
-export type WebflowPublisherInput = z.infer<typeof WebflowPublisherInputSchema>;
-
-// Output schema for the Webflow publisher tool
-export const WebflowPublisherOutputSchema = z.object({
-  success: z.boolean().describe('Whether the publishing was successful.'),
-  webflowItemId: z.string().optional().describe('The ID of the newly created item in Webflow.'),
-  error: z.string().optional().describe('An error message if the publishing failed.'),
-});
-export type WebflowPublisherOutput = z.infer<typeof WebflowPublisherOutputSchema>;
+import {
+    WebflowPublisherInputSchema,
+    type WebflowPublisherInput,
+    WebflowPublisherOutputSchema,
+    type WebflowPublisherOutput
+} from '@/ai/types';
 
 
 export const webflowPublisherTool = ai.defineTool(
