@@ -45,7 +45,8 @@ export default function DeployPage() {
     });
 
     const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!deploy || !generatedBlogs) return (deploy?.pillarTopic ? [deploy.pillarTopic, ...deploy.clusterTopics] : []).map(topic => ({...topic, status: 'Pending'}));
+        if (!deploy) return [];
+        if (!generatedBlogs) return (deploy.pillarTopic ? [deploy.pillarTopic, ...deploy.clusterTopics] : []).map(topic => ({...topic, status: 'Pending'}));
         
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
         const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
@@ -66,7 +67,7 @@ export default function DeployPage() {
 
             toast({ title: "Generating Blog...", description: `AI is writing "${topic.title}".` });
 
-            // 1. Generate the blog post
+            // 1. Generate the blog post with 'Storytelling' tone
             const generatedResult = await generateBlogPost({
                 blogTitle: topic.title,
                 primaryKeyword: topic.primaryKeyword,
@@ -82,11 +83,12 @@ export default function DeployPage() {
 
             toast({ title: "Humanizing Content...", description: "Applying a human touch to the generated text." });
 
-            // 2. Humanize the content
+            // 2. Humanize the content, also forcing 'Storytelling' tone
             const humanizedResult = await advancedHumanizeText({
                 htmlContent: generatedResult.blogPost,
                 blogTitle: topic.title,
-                humanizationLevel: 1, // First pass
+                tone: 'Storytelling',
+                humanizationLevel: 1,
             });
 
             if (humanizedResult.error || !humanizedResult.humanizedHtmlContent) {
@@ -101,7 +103,7 @@ export default function DeployPage() {
                 content: humanizedResult.humanizedHtmlContent,
                 primaryKeyword: topic.primaryKeyword,
                 secondaryKeywords: topic.secondaryKeywords,
-                aiScore: 0, // Placeholder, can be analyzed later
+                aiScore: 0,
                 humanizationCount: 1,
                 tone: 'Storytelling',
                 status: 'Not Published',
@@ -185,7 +187,7 @@ export default function DeployPage() {
 
             {isLoadingBlogs ? (
                  <div className="space-y-6">
-                 {[...Array(4)].map((_, i) => (
+                 {[...Array(topicsWithStatus.length || 4)].map((_, i) => (
                      <Card key={i}>
                          <CardHeader className="flex flex-row flex-wrap gap-4 justify-between items-start">
                              <div className="flex-1 space-y-2">
