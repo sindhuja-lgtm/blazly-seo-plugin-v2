@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot, CalendarDays } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -128,6 +128,10 @@ const TopicCard = ({ topic, isPillar = false }: { topic: TopicType, isPillar?: b
                     <div className="flex items-center gap-2 text-sm">
                         <FileText className="h-4 w-4 text-muted-foreground" />
                         <span className="font-medium">{topic.wordCount} words</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                        <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">{topic.publishDate}</span>
                     </div>
                  </div>
             </CardContent>

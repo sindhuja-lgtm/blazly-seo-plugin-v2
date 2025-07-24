@@ -250,11 +250,13 @@ const TopicSchema = z.object({
   primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
   secondaryKeywords: z.array(z.string()).describe('A list of 2-4 related secondary keywords.'),
   wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+  publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
 });
 export type Topic = z.infer<typeof TopicSchema>;
 
 export const GenerateContentStrategyInputSchema = z.object({
   keyword: z.string().describe('The primary target keyword for the content strategy.'),
+  currentDate: z.string().optional().describe('The current date, to be used as the starting point for the content schedule.'),
 });
 export type GenerateContentStrategyInput = z.infer<typeof GenerateContentStrategyInputSchema>;
 
