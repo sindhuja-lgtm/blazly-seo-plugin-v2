@@ -63,7 +63,13 @@ export const webflowPublisherTool = ai.defineTool(
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || `Webflow API Error: ${response.status}`);
+        const errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
+
+        if (response.status === 403 && errorMessage.includes('cms:write')) {
+          throw new Error("Publishing failed. Your API key is missing required permissions. Please edit your API token in Webflow and add the 'cms:write' scope.");
+        }
+
+        throw new Error(errorMessage);
       }
 
       const newItem = await response.json();
