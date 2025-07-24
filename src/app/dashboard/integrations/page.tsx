@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
+import { addIntegration, getIntegrations, deleteIntegration, type Integration } from '@/lib/firebase/firestoreService';
 import {
     Dialog,
     DialogContent,
@@ -44,14 +45,56 @@ export default function IntegrationsPage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
 
-    // Replace with actual data fetching later
-    const isLoading = false;
-    const integrations: any[] = [];
+    const [apiKey, setApiKey] = useState('');
+    const [siteId, setSiteId] = useState('');
 
+    const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
+        queryKey: ['integrations', currentUser?.uid],
+        queryFn: () => {
+            if (!currentUser?.uid) return Promise.resolve([]);
+            return getIntegrations(currentUser.uid);
+        },
+        enabled: !!currentUser,
+    });
+
+    const addIntegrationMutation = useMutation({
+        mutationFn: (newIntegration: Omit<Integration, 'id' | 'createdAt'>) => addIntegration(newIntegration),
+        onSuccess: () => {
+            toast({ title: 'Integration Connected!', description: `${selectedPlatform} has been successfully connected.` });
+            queryClient.invalidateQueries({ queryKey: ['integrations', currentUser?.uid] });
+            setIsDialogOpen(false);
+            resetForm();
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Connection Failed', description: error.message, variant: 'destructive' });
+        }
+    });
 
     const handleConnectClick = (platformName: string) => {
         setSelectedPlatform(platformName);
         setIsDialogOpen(true);
+    };
+
+    const resetForm = () => {
+        setApiKey('');
+        setSiteId('');
+    };
+
+    const handleSaveConnection = () => {
+        if (!currentUser || !selectedPlatform) return;
+
+        if (selectedPlatform === 'Webflow') {
+            if (!apiKey.trim() || !siteId.trim()) {
+                toast({ title: 'Missing Information', description: 'Please provide both an API Key and a Site ID.', variant: 'destructive' });
+                return;
+            }
+            addIntegrationMutation.mutate({
+                userId: currentUser.uid,
+                provider: 'Webflow',
+                credentials: { apiKey, siteId }
+            });
+        }
+        // Logic for other platforms can be added here
     };
 
     const renderSkeleton = () => (
@@ -85,8 +128,8 @@ export default function IntegrationsPage() {
       {isLoading ? renderSkeleton() : (
          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {integrationPlatforms.map(platform => {
-                const isConnected = integrations.some(integ => integ.platform === platform.name);
-                const connectionDetails = integrations.find(integ => integ.platform === platform.name);
+                const isConnected = integrations?.some(integ => integ.provider === platform.name);
+                const connectionDetails = integrations?.find(integ => integ.provider === platform.name);
 
                 return (
                     <Card key={platform.name} className="shadow-lg flex flex-col">
@@ -101,7 +144,7 @@ export default function IntegrationsPage() {
                         <CardFooter>
                            {isConnected ? (
                              <div className="w-full">
-                                <Badge variant="default" className="mb-4">Connected</Badge>
+                                <Badge variant="default" className="mb-4 bg-green-600">Connected</Badge>
                                 <div className="flex gap-2">
                                      <Button variant="outline"><Edit className="mr-2 h-4 w-4"/>Edit Connection</Button>
                                     <Button variant="destructive"><Trash2 className="mr-2 h-4 w-4"/>Delete</Button>
@@ -119,7 +162,7 @@ export default function IntegrationsPage() {
          </div>
       )}
 
-       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+       <Dialog open={isDialogOpen} onOpenChange={(isOpen) => { setIsDialogOpen(isOpen); if (!isOpen) resetForm(); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Connect to {selectedPlatform}</DialogTitle>
@@ -132,11 +175,11 @@ export default function IntegrationsPage() {
                 <>
                     <div className="space-y-2">
                         <Label htmlFor="webflow-api-key">API Key</Label>
-                        <Input id="webflow-api-key" placeholder="Enter your Webflow API Key" />
+                        <Input id="webflow-api-key" placeholder="Enter your Webflow API Key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="webflow-site-id">Site ID</Label>
-                        <Input id="webflow-site-id" placeholder="Enter your Webflow Site ID" />
+                        <Input id="webflow-site-id" placeholder="Enter your Webflow Site ID" value={siteId} onChange={(e) => setSiteId(e.target.value)} />
                     </div>
                 </>
             )}
@@ -161,8 +204,8 @@ export default function IntegrationsPage() {
             <DialogClose asChild>
               <Button type="button" variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit">
-                {/* Add loading state later */}
+            <Button onClick={handleSaveConnection} disabled={addIntegrationMutation.isPending}>
+                {addIntegrationMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Save Connection
             </Button>
           </DialogFooter>

@@ -18,6 +18,7 @@ import type { Blog } from '@/types/blog';
 import type { SavedKeyword } from '@/types/keyword';
 import { GenerateContentStrategyOutputSchema } from '@/ai/types';
 import type { GenerateContentStrategyOutput as Strategy, Topic } from '@/ai/types';
+import type { Integration } from '@/types/integration';
 
 
 const db = getFirestore(app);
@@ -25,6 +26,7 @@ const blogsCollection = collection(db, 'blogs');
 const savedKeywordsCollection = collection(db, 'saved_keywords');
 const savedStrategiesCollection = collection(db, 'saved_strategies');
 const deploysCollection = collection(db, 'deploys');
+const integrationsCollection = collection(db, 'integrations');
 
 
 // Create a new blog post
@@ -187,7 +189,7 @@ export const deleteSavedStrategy = async (strategyId: string): Promise<void> => 
 };
 
 
-// --- Deploy Functions (NEW) ---
+// --- Deploy Functions ---
 
 export type Deploy = {
     id: string;
@@ -232,4 +234,47 @@ export const getDeploy = async (deployId: string): Promise<Deploy | null> => {
     } else {
         throw new Error(`Deployment document not found for ID: ${deployId}`);
     }
+};
+
+// --- Integration Functions ---
+export const addIntegration = async (integrationData: Omit<Integration, 'id' | 'createdAt'>): Promise<string> => {
+    const docRef = await addDoc(integrationsCollection, {
+        ...integrationData,
+        createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+};
+
+export const getIntegrations = async (userId: string): Promise<Integration[]> => {
+    const q = query(integrationsCollection, where('userId', '==', userId));
+    const querySnapshot = await getDocs(q);
+    const integrations: Integration[] = [];
+    querySnapshot.forEach(doc => {
+        const data = doc.data();
+        integrations.push({
+            id: doc.id,
+            ...data,
+            createdAt: data.createdAt.toDate(),
+        } as Integration);
+    });
+    return integrations;
+};
+
+export const getIntegration = async (integrationId: string): Promise<Integration | null> => {
+    const docRef = doc(db, 'integrations', integrationId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        return {
+            id: docSnap.id,
+            ...data,
+            createdAt: data.createdAt.toDate(),
+        } as Integration;
+    }
+    return null;
+};
+
+export const deleteIntegration = async (integrationId: string): Promise<void> => {
+    const docRef = doc(db, 'integrations', integrationId);
+    await deleteDoc(docRef);
 };
