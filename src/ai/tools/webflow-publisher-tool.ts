@@ -47,7 +47,7 @@ export const webflowPublisherTool = ai.defineTool(
         slug: input.slug,
         [input.richTextFieldSlug]: input.content,
         _archived: false,
-        _draft: false, // Set to false to publish immediately. Change to true to create a draft.
+        _draft: true, // Set to true to create a draft. This works with standard CMS permissions.
       };
 
       // 3. Create the new item in the specified collection using fetch
@@ -65,8 +65,13 @@ export const webflowPublisherTool = ai.defineTool(
         const errorData = await response.json();
         const errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
 
-        if (response.status === 403 && errorMessage.includes('cms:write')) {
-          throw new Error("Publishing failed. Your API key is missing required permissions. Please edit your API token in Webflow and add the 'cms:write' scope.");
+        if (response.status === 403) {
+            if (errorMessage.includes('cms:write')) {
+                throw new Error("Publishing failed. Your API key is missing required permissions. Please edit your API token in Webflow and add the 'cms:write' scope.");
+            }
+            if (errorMessage.includes('sites:publish')) {
+                throw new Error("Publishing live failed. Your API key is missing the 'sites:publish' scope. The item can be created as a draft instead.");
+            }
         }
 
         throw new Error(errorMessage);
