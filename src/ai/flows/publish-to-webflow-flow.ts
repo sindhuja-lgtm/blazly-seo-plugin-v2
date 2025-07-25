@@ -57,7 +57,7 @@ const publishToWebflowFlow = ai.defineFlow(
         slug: slug,
       });
 
-      if (!result.success) {
+      if (result && !result.success) {
         // Pass the specific error from the tool back to the client
         return {
           success: false,
