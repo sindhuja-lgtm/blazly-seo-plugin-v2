@@ -39,17 +39,17 @@ export const webflowPublisherTool = ai.defineTool(
         throw new Error('Webflow API key is missing from the integration credentials.');
       }
 
-      // 2. Prepare the fields for the new CMS item
-      // The field names 'name' and 'slug' are standard in Webflow.
-      // The rich text field name is dynamic based on user input.
-      const fields = {
-        name: input.title,
-        slug: input.slug,
-        [input.richTextFieldSlug]: input.content,
-        _archived: false,
-        _draft: true, // Set to true to create a draft. This works with standard CMS permissions.
+      // 2. Prepare the fields for the new CMS item, nested under a "fields" key.
+      const payload = {
+        fields: {
+          name: input.title,
+          slug: input.slug,
+          [input.richTextFieldSlug]: input.content,
+          _archived: false,
+          _draft: true, // Create as a draft to work with standard CMS permissions.
+        }
       };
-
+      
       // 3. Create the new item in the specified collection using fetch
       const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}/items`, {
         method: 'POST',
@@ -58,13 +58,15 @@ export const webflowPublisherTool = ai.defineTool(
             'accept': 'application/json',
             'authorization': `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({ fields }),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
-        // Always try to parse the error from Webflow's response body
         const errorData = await response.json();
-        const errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
+        let errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
+        if (response.status === 403 && errorMessage.includes('cms:write')) {
+          errorMessage = "Your API key is missing required permissions. Please enable the 'cms:write' scope for your token in Webflow.";
+        }
         throw new Error(errorMessage);
       }
 
