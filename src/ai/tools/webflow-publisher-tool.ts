@@ -63,9 +63,13 @@ export const webflowPublisherTool = ai.defineTool(
 
       if (!response.ok) {
         const errorData = await response.json();
-        let errorMessage = errorData.message || `Webflow API Error: ${response.status}`;
-        if (response.status === 403 && errorMessage.includes('cms:write')) {
-          errorMessage = "Your API key is missing required permissions. Please enable the 'cms:write' scope for your token in Webflow.";
+        let errorMessage = `Webflow API Error (${response.status}): ${errorData.message || 'An unknown error occurred.'}`;
+        if (errorData.details) {
+          errorMessage += ` Details: ${JSON.stringify(errorData.details)}`;
+        }
+        // This makes the error message more specific for the user.
+        if (response.status === 403 && errorMessage.includes('Forbidden')) {
+            errorMessage = "Publishing failed. This may be due to your Webflow site plan not supporting API access or the API token missing 'cms:write' permissions. Please check your Webflow settings.";
         }
         throw new Error(errorMessage);
       }
