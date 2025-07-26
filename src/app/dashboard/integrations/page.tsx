@@ -9,7 +9,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
-import type { VerifyWebflowCredentialsOutput } from '@/ai/types';
+import { verifyWordPressCredentials } from '@/ai/flows/verify-wordpress-credentials';
+import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput } from '@/ai/types';
 import {
     Dialog,
     DialogContent,
@@ -56,8 +57,15 @@ export default function IntegrationsPage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
     const [editingIntegration, setEditingIntegration] = useState<Integration | null>(null);
+
+    // Webflow credentials
     const [apiKey, setApiKey] = useState('');
     const [siteId, setSiteId] = useState('');
+
+    // WordPress credentials
+    const [wpSiteUrl, setWpSiteUrl] = useState('');
+    const [wpUsername, setWpUsername] = useState('');
+    const [wpAppPassword, setWpAppPassword] = useState('');
 
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
@@ -71,6 +79,9 @@ export default function IntegrationsPage() {
     const resetForm = () => {
         setApiKey('');
         setSiteId('');
+        setWpSiteUrl('');
+        setWpUsername('');
+        setWpAppPassword('');
         setSelectedPlatform(null);
         setEditingIntegration(null);
     };
@@ -113,8 +124,12 @@ export default function IntegrationsPage() {
         }
     });
     
-    const verificationMutation = useMutation({
+    const webflowVerificationMutation = useMutation({
         mutationFn: (apiKey: string): Promise<VerifyWebflowCredentialsOutput> => verifyWebflowCredentials({ apiKey }),
+    });
+
+    const wordpressVerificationMutation = useMutation({
+        mutationFn: (creds: { siteUrl: string; username: string; applicationPassword: string }): Promise<VerifyWordPressCredentialsOutput> => verifyWordPressCredentials(creds),
     });
 
     const handleConnectClick = (platformName: string) => {
@@ -125,8 +140,14 @@ export default function IntegrationsPage() {
     const handleEditClick = (integration: Integration) => {
         setEditingIntegration(integration);
         setSelectedPlatform(integration.provider);
-        setApiKey(integration.credentials.apiKey || '');
-        setSiteId(integration.credentials.siteId || '');
+        if (integration.provider === 'Webflow') {
+            setApiKey(integration.credentials.apiKey || '');
+            setSiteId(integration.credentials.siteId || '');
+        } else if (integration.provider === 'WordPress') {
+            setWpSiteUrl(integration.credentials.siteUrl || '');
+            setWpUsername(integration.credentials.username || '');
+            setWpAppPassword(integration.credentials.applicationPassword || '');
+        }
         setIsDialogOpen(true);
     };
 
@@ -140,44 +161,51 @@ export default function IntegrationsPage() {
             }
 
             try {
-                const verificationResult = await verificationMutation.mutateAsync(apiKey);
-                
+                const verificationResult = await webflowVerificationMutation.mutateAsync(apiKey);
                 if (!verificationResult.success) {
-                    toast({
-                        title: 'Verification Failed',
-                        description: verificationResult.error || 'The credentials could not be verified.',
-                        variant: 'destructive',
-                    });
+                    toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
                     return;
                 }
                 
                 toast({ title: "Verification Successful!", description: "Saving your connection..." });
-
                 const credentials = { apiKey, siteId };
 
                 if (editingIntegration) {
                     updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
                 } else {
-                    addIntegrationMutation.mutate({
-                        userId: currentUser.uid,
-                        provider: 'Webflow',
-                        credentials,
-                    });
+                    addIntegrationMutation.mutate({ userId: currentUser.uid, provider: 'Webflow', credentials });
                 }
             } catch (error: any) {
-                toast({
-                    title: 'An Error Occurred',
-                    description: error.message || 'Something went wrong during verification.',
-                    variant: 'destructive',
-                });
+                toast({ title: 'An Error Occurred', description: error.message || 'Something went wrong during verification.', variant: 'destructive' });
             }
-        }
-        if (selectedPlatform === 'WordPress') {
-            toast({title: "Coming Soon!", description: "WordPress integration is not yet available."})
+        } else if (selectedPlatform === 'WordPress') {
+            if (!wpSiteUrl.trim() || !wpUsername.trim() || !wpAppPassword.trim()) {
+                toast({ title: 'Missing Information', description: 'Please provide Site URL, Username, and Application Password.', variant: 'destructive' });
+                return;
+            }
+
+            try {
+                const verificationResult = await wordpressVerificationMutation.mutateAsync({ siteUrl: wpSiteUrl, username: wpUsername, applicationPassword: wpAppPassword });
+                if (!verificationResult.success) {
+                    toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
+                    return;
+                }
+
+                toast({ title: "Verification Successful!", description: "Saving your WordPress connection..." });
+                const credentials = { siteUrl: wpSiteUrl, username: wpUsername, applicationPassword: wpAppPassword };
+
+                if (editingIntegration) {
+                    updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
+                } else {
+                    addIntegrationMutation.mutate({ userId: currentUser.uid, provider: 'WordPress', credentials });
+                }
+            } catch (error: any) {
+                toast({ title: 'An Error Occurred', description: error.message || 'Something went wrong during verification.', variant: 'destructive' });
+            }
         }
     };
 
-    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || verificationMutation.isPending;
+    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending;
 
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -296,15 +324,15 @@ export default function IntegrationsPage() {
                 <>
                     <div className="space-y-2">
                         <Label htmlFor="wp-url">Your WordPress Site URL</Label>
-                        <Input id="wp-url" placeholder="https://example.com" />
+                        <Input id="wp-url" placeholder="https://example.com" value={wpSiteUrl} onChange={e => setWpSiteUrl(e.target.value)} />
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="wp-user">Username or Email</Label>
-                        <Input id="wp-user" placeholder="Enter your WordPress username" />
+                        <Input id="wp-user" placeholder="Enter your WordPress username" value={wpUsername} onChange={e => setWpUsername(e.target.value)} />
                     </div>
                      <div className="space-y-2">
                         <Label htmlFor="wp-password">Application Password</Label>
-                        <Input id="wp-password" type="password" placeholder="Enter your application password" />
+                        <Input id="wp-password" type="password" placeholder="Enter your application password" value={wpAppPassword} onChange={e => setWpAppPassword(e.target.value)} />
                     </div>
                 </>
             )}
