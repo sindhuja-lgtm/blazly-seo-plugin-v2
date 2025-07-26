@@ -4,6 +4,8 @@ export type Blog = {
   userId: string;
   title: string;
   content: string;
+  metaTitle?: string;
+  metaDescription?: string;
   primaryKeyword?: string;
   secondaryKeywords?: string[];
   aiScore?: number;

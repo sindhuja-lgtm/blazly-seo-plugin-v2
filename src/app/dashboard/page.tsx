@@ -419,8 +419,10 @@ export default function AIBlogWriterPage() {
     
     saveBlogMutation.mutate({
         userId: currentUser.uid,
-        title: generatedContent.metaTitle,
+        title: form.getValues('blogTitle'),
         content: generatedContent.blogPost,
+        metaTitle: generatedContent.metaTitle,
+        metaDescription: generatedContent.metaDescription,
         tone: form.getValues('tone'),
         aiScore: analysisResult?.aiLikelihoodScore,
         humanizationCount: humanizationLevel > 1 ? humanizationLevel - 1 : 0
@@ -956,7 +958,3 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
-
-    
-
-    

@@ -76,7 +76,7 @@ export default function EditBlogPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount'>>) => 
+    mutationFn: (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => 
       updateBlogPost(blogId, dataToUpdate),
     onSuccess: () => {
       toast({ title: 'Blog Updated', description: 'Your changes have been saved.' });
@@ -178,7 +178,7 @@ export default function EditBlogPage() {
     },
   });
 
-  const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount'>>) => {
+  const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => {
     if (!dataToUpdate.title?.trim()) {
       toast({ title: 'Title Required', description: 'Blog title cannot be empty.', variant: 'destructive' });
       return;
