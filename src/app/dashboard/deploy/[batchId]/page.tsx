@@ -4,7 +4,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { getDeploy, addBlogPost, getUserBlogPosts, getIntegrations } from '@/lib/firebase/firestoreService';
+import { getDeploy, addBlogPost, getUserBlogPosts, getIntegrations, updateBlogPost } from '@/lib/firebase/firestoreService';
 import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
@@ -316,12 +316,11 @@ export default function DeployPage() {
                 blogMetaDescription: publishingTopic.metaDescription,
             });
         },
-        onSuccess: (result) => {
+        onSuccess: async (result) => {
             if (result.success && publishingTopic?.blogId) {
                 toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
-                queryClient.setQueryData(['userBlogs', currentUser?.uid], (oldData: Blog[] | undefined) =>
-                    oldData?.map(b => b.id === publishingTopic.blogId ? { ...b, status: 'Published' } : b)
-                );
+                await updateBlogPost(publishingTopic.blogId, { status: 'Published' });
+                queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
                 setTopicState(publishingTopic.title, { status: 'Published' });
                 setIsWebflowPublishDialogOpen(false);
             } else {
@@ -356,12 +355,11 @@ export default function DeployPage() {
                 excerpt: publishingTopic.metaDescription,
             });
         },
-        onSuccess: (result) => {
+        onSuccess: async (result) => {
             if (result.success && publishingTopic?.blogId) {
                 toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
-                queryClient.setQueryData(['userBlogs', currentUser?.uid], (oldData: Blog[] | undefined) =>
-                    oldData?.map(b => b.id === publishingTopic.blogId ? { ...b, status: 'Published' } : b)
-                );
+                await updateBlogPost(publishingTopic.blogId, { status: 'Published' });
+                queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
                 setTopicState(publishingTopic.title, { status: 'Published' });
                 setIsWpPublishDialogOpen(false);
             } else {
@@ -425,7 +423,7 @@ export default function DeployPage() {
                     <CardHeader><CardTitle className="text-destructive">Error Fetching Deployment</CardTitle></CardHeader>
                     <CardContent>
                         <p className="text-destructive-foreground">There was an error fetching the deployment details. It may not exist or you may not have access.</p>
-                        <p className="text-xs text-destructive-foreground/80 mt-2">Error: {deployError?.message || 'Unknown error'}</p>
+                        <p className="text-xs text-destructive-foreground/80 mt-2">{deployError?.message || 'Unknown error'}</p>
                         <Button asChild className="mt-4"><Link href="/dashboard/saved-strategies">Back to Saved Strategies</Link></Button>
                     </CardContent>
                 </Card>

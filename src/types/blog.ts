@@ -14,5 +14,5 @@ export type Blog = {
   updatedAt: Date;
   writerName?: string;
   tone?: string;
-  status?: 'Published' | 'Not Published';
+  status: 'Published' | 'Not Published';
 };

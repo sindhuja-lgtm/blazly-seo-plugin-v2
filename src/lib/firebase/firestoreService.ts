@@ -35,6 +35,7 @@ export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt
     ...blogData,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    status: blogData.status || 'Not Published',
   });
   return docRef.id;
 };
@@ -79,7 +80,7 @@ export const getBlogPost = async (blogId: string): Promise<Blog | null> => {
 };
 
 // Update a blog post
-export const updateBlogPost = async (blogId: string, dataToUpdate: Partial<Blog>) => {
+export const updateBlogPost = async (blogId: string, dataToUpdate: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
   const docRef = doc(db, 'blogs', blogId);
   await updateDoc(docRef, {
     ...dataToUpdate,
