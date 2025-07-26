@@ -41,7 +41,7 @@ const publishToWordPressFlow = ai.defineFlow(
         userId: input.userId,
         title: blogPost.title,
         content: blogPost.content,
-        status: input.status,
+        status: input.status, // Pass the status from the input
       });
 
       if (result && !result.success) {

@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { getBlogPost, updateBlogPost, deleteBlogPost } from '@/lib/firebase/firestoreService';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
+import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
 import type { Blog } from '@/types/blog';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
 import { Loader2, ArrowLeft, Trash2, FileUp, Share } from 'lucide-react';
@@ -31,6 +32,13 @@ import {
     DialogFooter,
     DialogClose,
   } from '@/components/ui/dialog';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,9 +51,15 @@ export default function EditBlogPage() {
   const blogId = typeof params.blogId === 'string' ? params.blogId : '';
   const { currentUser } = useAuth();
   const [isDownloadingWord, setIsDownloadingWord] = useState(false);
-  const [isPublishDialogOpen, setIsPublishDialogOpen] = useState(false);
+  
+  // Webflow state
+  const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
   const [collectionId, setCollectionId] = useState('');
   const [richTextFieldSlug, setRichTextFieldSlug] = useState('');
+
+  // WordPress state
+  const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
+  const [wpPostStatus, setWpPostStatus] = useState<'draft' | 'publish'>('draft');
 
 
   const { data: blog, isLoading, error } = useQuery<Blog | null, Error>({
@@ -79,7 +93,7 @@ export default function EditBlogPage() {
     }
   });
   
-  const publishMutation = useMutation({
+  const webflowPublishMutation = useMutation({
     mutationFn: () => {
       if (!currentUser || !blog) throw new Error("User or blog data not available.");
       if (!collectionId.trim() || !richTextFieldSlug.trim()) {
@@ -94,12 +108,11 @@ export default function EditBlogPage() {
     },
     onSuccess: (result) => {
       if (result.success) {
-        toast({ title: 'Published Successfully!', description: 'Your blog has been sent to Webflow as a draft.' });
+        toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
         updateBlogPost(blogId, { status: 'Published' });
         queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
-        setIsPublishDialogOpen(false);
+        setIsWebflowPublishDialogOpen(false);
       } else {
-        // Display the specific error from the flow
         toast({
           title: 'Publish Failed',
           description: result.error || 'An unknown error occurred during publishing.',
@@ -110,6 +123,34 @@ export default function EditBlogPage() {
     onError: (error: Error) => {
       toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
     }
+  });
+
+  const wpPublishMutation = useMutation({
+    mutationFn: () => {
+      if (!currentUser || !blog) throw new Error("User or blog data not available.");
+      return publishToWordPress({
+        userId: currentUser.uid,
+        blogId: blog.id,
+        status: wpPostStatus,
+      });
+    },
+    onSuccess: (result) => {
+      if (result.success) {
+        toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
+        updateBlogPost(blogId, { status: 'Published' });
+        queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
+        setIsWpPublishDialogOpen(false);
+      } else {
+        toast({
+          title: 'Publish Failed',
+          description: result.error || 'An unknown error occurred during publishing.',
+          variant: 'destructive',
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
+    },
   });
 
   const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount'>>) => {
@@ -128,8 +169,12 @@ export default function EditBlogPage() {
     deleteMutation.mutate();
   };
   
-  const handlePublish = () => {
-    publishMutation.mutate();
+  const handlePublishToWebflow = () => {
+    webflowPublishMutation.mutate();
+  };
+
+  const handlePublishToWordPress = () => {
+    wpPublishMutation.mutate();
   };
 
   const handleDownloadWord = () => {
@@ -261,10 +306,14 @@ export default function EditBlogPage() {
         <Button variant="outline" onClick={() => router.push('/dashboard/blogs')}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blogs
         </Button>
-        <div className="flex gap-2">
-           <Button variant="default" onClick={() => setIsPublishDialogOpen(true)}>
+        <div className="flex flex-wrap gap-2">
+           <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)}>
             <Share className="mr-2 h-4 w-4" />
-            Publish
+            Publish to Webflow
+          </Button>
+          <Button variant="default" onClick={() => setIsWpPublishDialogOpen(true)}>
+            <Share className="mr-2 h-4 w-4" />
+            Publish to WordPress
           </Button>
           <Button variant="outline" onClick={handleDownloadWord} disabled={isDownloadingWord || updateMutation.isPending}>
             {isDownloadingWord ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
@@ -297,7 +346,8 @@ export default function EditBlogPage() {
       </div>
       <SavedBlogPostEditor blog={blog} onSave={handleUpdateBlog} isSaving={updateMutation.isPending} />
 
-      <Dialog open={isPublishDialogOpen} onOpenChange={setIsPublishDialogOpen}>
+      {/* Webflow Dialog */}
+      <Dialog open={isWebflowPublishDialogOpen} onOpenChange={setIsWebflowPublishDialogOpen}>
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Publish to Webflow</DialogTitle>
@@ -319,8 +369,46 @@ export default function EditBlogPage() {
                 <DialogClose asChild>
                     <Button type="button" variant="secondary">Cancel</Button>
                 </DialogClose>
-                <Button onClick={handlePublish} disabled={publishMutation.isPending}>
-                    {publishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button onClick={handlePublishToWebflow} disabled={webflowPublishMutation.isPending}>
+                    {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Publish Now
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      {/* WordPress Dialog */}
+      <Dialog open={isWpPublishDialogOpen} onOpenChange={setIsWpPublishDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Publish to WordPress</DialogTitle>
+                <DialogDescription>
+                    Choose the status for your post on WordPress.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="wp-status">Post Status</Label>
+                    <Select
+                        value={wpPostStatus}
+                        onValueChange={(value: 'draft' | 'publish') => setWpPostStatus(value)}
+                    >
+                        <SelectTrigger id="wp-status">
+                            <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="draft">Draft</SelectItem>
+                            <SelectItem value="publish">Publish</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button type="button" variant="secondary">Cancel</Button>
+                </DialogClose>
+                <Button onClick={handlePublishToWordPress} disabled={wpPublishMutation.isPending}>
+                    {wpPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Publish Now
                 </Button>
             </DialogFooter>
