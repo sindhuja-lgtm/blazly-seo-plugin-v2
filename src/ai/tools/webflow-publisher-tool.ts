@@ -14,6 +14,7 @@ import {
     WebflowPublisherOutputSchema,
     type WebflowPublisherOutput
 } from '@/ai/types';
+import {htmlToJson} from 'html-to-json-parser';
 
 
 export const webflowPublisherTool = ai.defineTool(
@@ -34,12 +35,13 @@ export const webflowPublisherTool = ai.defineTool(
         name: input.title,
         slug: input.slug,
         _archived: false,
-        _draft: true, // Create as a draft to work with standard CMS permissions.
+        _draft: false, 
       };
 
-      // Assign the main content to the standardized 'post-body' slug.
-      // This is the corrected line.
-      fieldData['post-body'] = input.content;
+      // Convert HTML content to the JSON structure Webflow expects for Rich Text fields
+      const richTextJson = await htmlToJson(input.content);
+      fieldData['post-body'] = richTextJson;
+
 
       // Conditionally add meta title if value is provided
       if (input.metaTitle) {
@@ -72,6 +74,8 @@ export const webflowPublisherTool = ai.defineTool(
            errorMessage += ` Details: ${errorData.details[0].message}`;
         } else if (errorData.details) {
           errorMessage += ` Details: ${JSON.stringify(errorData.details)}`;
+        } else if (errorData.problems) {
+            errorMessage += ` Problems: ${errorData.problems.join(', ')}`;
         }
         
         // This makes the error message more specific for the user.
