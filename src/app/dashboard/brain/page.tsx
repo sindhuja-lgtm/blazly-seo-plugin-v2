@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { fetchUrlContentTool } from '@/ai/tools/fetch-url-content-tool';
+import { fetchUrlContent } from '@/ai/flows/fetch-url-content-flow';
 import { saveToKnowledgeBase } from '@/lib/firebase/firestoreService';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,7 @@ export default function BrainPage() {
   const [sourceTitle, setSourceTitle] = useState('');
 
   const fetchContentMutation = useMutation({
-    mutationFn: (urlToFetch: string) => fetchUrlContentTool({ url: urlToFetch }),
+    mutationFn: (urlToFetch: string) => fetchUrlContent({ url: urlToFetch }),
     onSuccess: (data) => {
       if (data.error) {
         toast({ title: 'Error Fetching Content', description: data.error, variant: 'destructive' });
