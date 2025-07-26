@@ -30,15 +30,25 @@ export const webflowPublisherTool = ai.defineTool(
       }
 
       // 1. Prepare the fields for the new CMS item, nested under a "fieldData" key.
-      const payload = {
-        fieldData: {
-          name: input.title,
-          slug: input.slug,
-          [input.richTextFieldSlug]: input.content,
-          _archived: false,
-          _draft: true, // Create as a draft to work with standard CMS permissions.
-        }
+      const fieldData: { [key: string]: any } = {
+        name: input.title,
+        slug: input.slug,
+        [input.richTextFieldSlug]: input.content,
+        _archived: false,
+        _draft: true, // Create as a draft to work with standard CMS permissions.
       };
+
+      // Conditionally add meta title if slug and value are provided
+      if (input.metaTitleSlug && input.metaTitle) {
+        fieldData[input.metaTitleSlug] = input.metaTitle;
+      }
+
+      // Conditionally add meta description if slug and value are provided
+      if (input.metaDescriptionSlug && input.metaDescription) {
+        fieldData[input.metaDescriptionSlug] = input.metaDescription;
+      }
+
+      const payload = { fieldData };
       
       // 2. Create the new item in the specified collection using fetch
       const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}/items`, {

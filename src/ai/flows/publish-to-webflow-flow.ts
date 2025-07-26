@@ -44,10 +44,14 @@ const publishToWebflowFlow = ai.defineFlow(
       const result = await webflowPublisherTool({
         apiKey: input.apiKey,
         collectionId: input.collectionId,
-        richTextFieldSlug: input.richTextFieldSlug,
         title: input.title,
-        content: input.content,
         slug: slug,
+        content: input.content,
+        richTextFieldSlug: input.richTextFieldSlug,
+        metaTitle: input.metaTitle,
+        metaDescription: input.metaDescription,
+        metaTitleSlug: input.metaTitleSlug,
+        metaDescriptionSlug: input.metaDescriptionSlug,
       });
 
       if (result && !result.success) {

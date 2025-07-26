@@ -334,6 +334,10 @@ export const WebflowPublisherInputSchema = z.object({
   slug: z.string().describe('The URL-friendly slug for the blog post.'),
   content: z.string().describe('The full HTML content of the blog post for the rich text field.'),
   richTextFieldSlug: z.string().describe('The slug of the rich text field in the Webflow collection (e.g., "post-body").'),
+  metaTitle: z.string().optional().describe('The meta title for the blog post.'),
+  metaDescription: z.string().optional().describe('The meta description for the blog post.'),
+  metaTitleSlug: z.string().optional().describe('The slug of the meta title field in the Webflow collection.'),
+  metaDescriptionSlug: z.string().optional().describe('The slug of the meta description field in the Webflow collection.'),
 });
 export type WebflowPublisherInput = z.infer<typeof WebflowPublisherInputSchema>;
 
@@ -392,6 +396,10 @@ export const PublishToWebflowInputSchema = z.object({
   richTextFieldSlug: z.string().describe('The slug of the rich text field in the Webflow collection (e.g., "post-body").'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The full HTML content of the blog post.'),
+  metaTitle: z.string().optional().describe('The meta title for the blog post.'),
+  metaDescription: z.string().optional().describe('The meta description for the blog post.'),
+  metaTitleSlug: z.string().optional().describe('The slug of the meta title field in the Webflow collection.'),
+  metaDescriptionSlug: z.string().optional().describe('The slug of the meta description field in the Webflow collection.'),
 });
 export type PublishToWebflowInput = z.infer<typeof PublishToWebflowInputSchema>;
 

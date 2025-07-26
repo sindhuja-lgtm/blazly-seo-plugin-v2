@@ -57,6 +57,9 @@ export default function EditBlogPage() {
   const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
   const [collectionId, setCollectionId] = useState('');
   const [richTextFieldSlug, setRichTextFieldSlug] = useState('');
+  const [metaTitleSlug, setMetaTitleSlug] = useState('');
+  const [metaDescriptionSlug, setMetaDescriptionSlug] = useState('');
+
 
   // WordPress state
   const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
@@ -115,9 +118,13 @@ export default function EditBlogPage() {
       return publishToWebflow({
         apiKey: webflowIntegration.credentials.apiKey,
         collectionId,
-        richTextFieldSlug,
         title: blog.title,
-        content: blog.content
+        content: blog.content,
+        richTextFieldSlug,
+        metaTitle: blog.metaTitle,
+        metaDescription: blog.metaDescription,
+        metaTitleSlug: metaTitleSlug.trim() || undefined,
+        metaDescriptionSlug: metaDescriptionSlug.trim() || undefined,
       });
     },
     onSuccess: (result) => {
@@ -389,6 +396,14 @@ export default function EditBlogPage() {
                 <div className="space-y-2">
                     <Label htmlFor="rich-text-slug">Rich Text Field Slug</Label>
                     <Input id="rich-text-slug" placeholder="e.g., post-body" value={richTextFieldSlug} onChange={(e) => setRichTextFieldSlug(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="meta-title-slug">Meta Title Field Slug (Optional)</Label>
+                    <Input id="meta-title-slug" placeholder="e.g., meta-title" value={metaTitleSlug} onChange={(e) => setMetaTitleSlug(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="meta-desc-slug">Meta Description Field Slug (Optional)</Label>
+                    <Input id="meta-desc-slug" placeholder="e.g., meta-description" value={metaDescriptionSlug} onChange={(e) => setMetaDescriptionSlug(e.target.value)} />
                 </div>
             </div>
             <DialogFooter>
