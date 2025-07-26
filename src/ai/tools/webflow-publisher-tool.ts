@@ -28,42 +28,22 @@ export const webflowPublisherTool = ai.defineTool(
       if (!input.apiKey) {
         throw new Error('Webflow API key is required.');
       }
+      if (!input.collectionId) {
+        throw new Error('Webflow Collection ID is required.');
+      }
+      if (!input.content) {
+        throw new Error('Blog content is required to publish.');
+      }
 
       // 1. Prepare the fields for the new CMS item, nested under a "fieldData" key.
       const fieldData: { [key: string]: any } = {
         name: input.title,
         slug: input.slug,
+        'post-body': input.content, // Correctly assign the HTML content here
         _archived: false,
         _draft: false, 
       };
       
-      // Correctly format the rich text content. Webflow expects a JSON object.
-      // A simple approach is to wrap the HTML in a root object.
-      // For more complex HTML, a proper parser would be needed, but this handles most cases.
-      if (input.content) {
-        fieldData['post-body'] = {
-            type: 'doc',
-            content: [
-                {
-                    type: 'paragraph',
-                    content: [
-                        {
-                            type: 'text',
-                            text: input.content.replace(/<[^>]+>/g, '') // Basic stripping of HTML for this example
-                        }
-                    ]
-                }
-            ]
-        };
-
-        // A more robust solution would be to convert HTML to a proper document model.
-        // For now, we are creating a very basic document structure.
-        // Let's try to pass the raw content and see if Webflow API can handle it
-        fieldData['post-body'] = input.content;
-
-      }
-
-
       // Conditionally add meta title if value is provided
       if (input.metaTitle) {
         fieldData['meta-title'] = input.metaTitle;
