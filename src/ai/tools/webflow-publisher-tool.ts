@@ -29,9 +29,9 @@ export const webflowPublisherTool = ai.defineTool(
         throw new Error('Webflow API key is required.');
       }
 
-      // 1. Prepare the fields for the new CMS item, nested under a "fields" key.
+      // 1. Prepare the fields for the new CMS item, nested under a "fieldData" key.
       const payload = {
-        fields: {
+        fieldData: {
           name: input.title,
           slug: input.slug,
           [input.richTextFieldSlug]: input.content,
