@@ -5,10 +5,11 @@ import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getBlogPost, updateBlogPost, deleteBlogPost } from '@/lib/firebase/firestoreService';
+import { getBlogPost, updateBlogPost, deleteBlogPost, getIntegrations } from '@/lib/firebase/firestoreService';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
 import type { Blog } from '@/types/blog';
+import type { Integration } from '@/types/integration';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
 import { Loader2, ArrowLeft, Trash2, FileUp, Share } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,12 @@ export default function EditBlogPage() {
     queryFn: () => getBlogPost(blogId),
     enabled: !!blogId && !!currentUser,
   });
+  
+  const { data: integrations } = useQuery<Integration[], Error>({
+    queryKey: ['integrations', currentUser?.uid],
+    queryFn: () => getIntegrations(currentUser!.uid),
+    enabled: !!currentUser,
+  });
 
   const updateMutation = useMutation({
     mutationFn: (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount'>>) => 
@@ -99,11 +106,18 @@ export default function EditBlogPage() {
       if (!collectionId.trim() || !richTextFieldSlug.trim()) {
         throw new Error("Collection ID and Rich Text Field Slug are required.");
       }
+      
+      const webflowIntegration = integrations?.find(i => i.provider === 'Webflow');
+      if (!webflowIntegration || !webflowIntegration.credentials.apiKey) {
+        throw new Error("Webflow integration or API key not found.");
+      }
+
       return publishToWebflow({
-        userId: currentUser.uid,
-        blogId: blog.id,
+        apiKey: webflowIntegration.credentials.apiKey,
         collectionId,
         richTextFieldSlug,
+        title: blog.title,
+        content: blog.content
       });
     },
     onSuccess: (result) => {
@@ -128,9 +142,20 @@ export default function EditBlogPage() {
   const wpPublishMutation = useMutation({
     mutationFn: () => {
       if (!currentUser || !blog) throw new Error("User or blog data not available.");
+      
+      const wpIntegration = integrations?.find(i => i.provider === 'WordPress');
+      if (!wpIntegration || !wpIntegration.credentials.siteUrl || !wpIntegration.credentials.username || !wpIntegration.credentials.applicationPassword) {
+        throw new Error("WordPress integration not configured properly.");
+      }
+
       return publishToWordPress({
-        userId: currentUser.uid,
-        blogId: blog.id,
+        credentials: {
+            siteUrl: wpIntegration.credentials.siteUrl,
+            username: wpIntegration.credentials.username,
+            applicationPassword: wpIntegration.credentials.applicationPassword
+        },
+        title: blog.title,
+        content: blog.content,
         status: wpPostStatus,
       });
     },
@@ -307,11 +332,11 @@ export default function EditBlogPage() {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blogs
         </Button>
         <div className="flex flex-wrap gap-2">
-           <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)}>
+           <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'Webflow')}>
             <Share className="mr-2 h-4 w-4" />
             Publish to Webflow
           </Button>
-          <Button variant="default" onClick={() => setIsWpPublishDialogOpen(true)}>
+          <Button variant="default" onClick={() => setIsWpPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'WordPress')}>
             <Share className="mr-2 h-4 w-4" />
             Publish to WordPress
           </Button>

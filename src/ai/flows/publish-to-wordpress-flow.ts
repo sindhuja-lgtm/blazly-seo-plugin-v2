@@ -3,12 +3,11 @@
 /**
  * @fileOverview A Genkit flow to orchestrate publishing a blog post to WordPress.
  *
- * This flow fetches the blog content from Firestore and then uses the
+ * This flow takes the blog content and credentials directly and uses the
  * wordpressPublisherTool to send it to the WordPress REST API.
  */
 
 import { ai } from '@/ai/genkit';
-import { getBlogPost } from '@/lib/firebase/firestoreService';
 import { wordpressPublisherTool } from '@/ai/tools/wordpress-publisher-tool';
 import { 
   PublishToWordPressInputSchema, 
@@ -30,18 +29,12 @@ const publishToWordPressFlow = ai.defineFlow(
   },
   async (input): Promise<PublishToWordPressOutput> => {
     try {
-      // 1. Fetch the full blog post from Firestore
-      const blogPost = await getBlogPost(input.blogId);
-      if (!blogPost) {
-        throw new Error(`Blog post with ID "${input.blogId}" not found.`);
-      }
-
-      // 2. Call the wordpressPublisherTool with all the required data
+      // 1. Call the wordpressPublisherTool with all the required data
       const result = await wordpressPublisherTool({
-        userId: input.userId,
-        title: blogPost.title,
-        content: blogPost.content,
-        status: input.status, // Pass the status from the input
+        credentials: input.credentials,
+        title: input.title,
+        content: input.content,
+        status: input.status,
       });
 
       if (result && !result.success) {

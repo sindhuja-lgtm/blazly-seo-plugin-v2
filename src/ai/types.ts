@@ -328,7 +328,7 @@ export type VerifyWebflowCredentialsOutput = z.infer<typeof VerifyWebflowCredent
 
 // Webflow: Publisher Tool
 export const WebflowPublisherInputSchema = z.object({
-  userId: z.string().describe('The ID of the user initiating the publish action.'),
+  apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
   title: z.string().describe('The title of the blog post, which will be used for the "name" field.'),
   slug: z.string().describe('The URL-friendly slug for the blog post.'),
@@ -387,10 +387,11 @@ export type GetWebflowCollectionFieldsOutput = z.infer<typeof GetWebflowCollecti
 
 // Webflow: Main Publishing Flow
 export const PublishToWebflowInputSchema = z.object({
-  userId: z.string().describe('The ID of the user initiating the publish action.'),
-  blogId: z.string().describe('The ID of the blog post in Firestore.'),
+  apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
   richTextFieldSlug: z.string().describe('The slug of the rich text field in the Webflow collection (e.g., "post-body").'),
+  title: z.string().describe('The title of the blog post.'),
+  content: z.string().describe('The full HTML content of the blog post.'),
 });
 export type PublishToWebflowInput = z.infer<typeof PublishToWebflowInputSchema>;
 
@@ -401,12 +402,16 @@ export const PublishToWebflowOutputSchema = z.object({
 });
 export type PublishToWebflowOutput = z.infer<typeof PublishToWebflowOutputSchema>;
 
-// WordPress: Verify Credentials
-export const VerifyWordPressCredentialsInputSchema = z.object({
+// WordPress: Credentials Schema
+const WordPressCredentialsSchema = z.object({
   siteUrl: z.string().url().describe('The base URL of the WordPress site (e.g., https://example.com).'),
   username: z.string().describe('The WordPress username.'),
   applicationPassword: z.string().describe('The Application Password generated in the WordPress admin panel.'),
 });
+export type WordPressCredentials = z.infer<typeof WordPressCredentialsSchema>;
+
+// WordPress: Verify Credentials
+export const VerifyWordPressCredentialsInputSchema = WordPressCredentialsSchema;
 export type VerifyWordPressCredentialsInput = z.infer<typeof VerifyWordPressCredentialsInputSchema>;
 
 export const VerifyWordPressCredentialsOutputSchema = z.object({
@@ -417,7 +422,7 @@ export type VerifyWordPressCredentialsOutput = z.infer<typeof VerifyWordPressCre
 
 // WordPress: Publisher Tool
 export const WordPressPublisherInputSchema = z.object({
-  userId: z.string().describe('The user ID for fetching credentials.'),
+  credentials: WordPressCredentialsSchema.describe('The WordPress credentials.'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The HTML content of the blog post.'),
   status: z.enum(['publish', 'draft', 'pending', 'private']).default('draft').describe('The publishing status of the post.'),
@@ -434,8 +439,9 @@ export type WordPressPublisherOutput = z.infer<typeof WordPressPublisherOutputSc
 
 // WordPress: Main Publishing Flow
 export const PublishToWordPressInputSchema = z.object({
-  userId: z.string().describe('The ID of the user initiating the publish action.'),
-  blogId: z.string().describe('The ID of the blog post in Firestore.'),
+  credentials: WordPressCredentialsSchema.describe('The WordPress credentials.'),
+  title: z.string().describe('The title of the blog post.'),
+  content: z.string().describe('The HTML content of the blog post.'),
   status: z.enum(['publish', 'draft']).default('draft').describe('Whether to publish directly or create a draft.'),
 });
 export type PublishToWordPressInput = z.infer<typeof PublishToWordPressInputSchema>;

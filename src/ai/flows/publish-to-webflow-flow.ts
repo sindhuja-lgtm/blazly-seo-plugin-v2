@@ -3,12 +3,11 @@
 /**
  * @fileOverview A Genkit flow to orchestrate publishing a blog post to Webflow.
  *
- * This flow fetches the blog content from Firestore and then uses the
+ * This flow takes the blog content and credentials directly and uses the
  * webflowPublisherTool to send it to the Webflow CMS.
  */
 
 import { ai } from '@/ai/genkit';
-import { getBlogPost } from '@/lib/firebase/firestoreService';
 import { webflowPublisherTool } from '@/ai/tools/webflow-publisher-tool';
 import { 
   PublishToWebflowInputSchema, 
@@ -38,22 +37,16 @@ const publishToWebflowFlow = ai.defineFlow(
   },
   async (input): Promise<PublishToWebflowOutput> => {
     try {
-      // 1. Fetch the full blog post from Firestore
-      const blogPost = await getBlogPost(input.blogId);
-      if (!blogPost) {
-        throw new Error(`Blog post with ID "${input.blogId}" not found.`);
-      }
+      // 1. Generate a slug from the blog title
+      const slug = createSlug(input.title);
 
-      // 2. Generate a slug from the blog title
-      const slug = createSlug(blogPost.title);
-
-      // 3. Call the webflowPublisherTool with all the required data
+      // 2. Call the webflowPublisherTool with all the required data
       const result = await webflowPublisherTool({
-        userId: input.userId,
+        apiKey: input.apiKey,
         collectionId: input.collectionId,
         richTextFieldSlug: input.richTextFieldSlug,
-        title: blogPost.title,
-        content: blogPost.content,
+        title: input.title,
+        content: input.content,
         slug: slug,
       });
 

@@ -3,12 +3,11 @@
 /**
  * @fileOverview A Genkit tool to publish blog content to Webflow.
  *
- * This tool handles fetching Webflow credentials, connecting to the API,
- * and creating a new item in a specified CMS Collection.
+ * This tool handles connecting to the API and creating a new item in a
+ * specified CMS Collection, using provided credentials.
  */
 
 import { ai } from '@/ai/genkit';
-import { getIntegrations } from '@/lib/firebase/firestoreService';
 import {
     WebflowPublisherInputSchema,
     type WebflowPublisherInput,
@@ -26,20 +25,11 @@ export const webflowPublisherTool = ai.defineTool(
   },
   async (input): Promise<WebflowPublisherOutput> => {
     try {
-      // 1. Fetch Webflow integration credentials for the user
-      const integrations = await getIntegrations(input.userId);
-      const webflowIntegration = integrations.find(i => i.provider === 'Webflow');
-
-      if (!webflowIntegration) {
-        throw new Error('No Webflow integration found for this user.');
-      }
-      
-      const { apiKey } = webflowIntegration.credentials;
-      if (!apiKey) {
-        throw new Error('Webflow API key is missing from the integration credentials.');
+      if (!input.apiKey) {
+        throw new Error('Webflow API key is required.');
       }
 
-      // 2. Prepare the fields for the new CMS item, nested under a "fields" key.
+      // 1. Prepare the fields for the new CMS item, nested under a "fields" key.
       const payload = {
         fields: {
           name: input.title,
@@ -50,13 +40,13 @@ export const webflowPublisherTool = ai.defineTool(
         }
       };
       
-      // 3. Create the new item in the specified collection using fetch
+      // 2. Create the new item in the specified collection using fetch
       const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}/items`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'accept': 'application/json',
-            'authorization': `Bearer ${apiKey}`,
+            'authorization': `Bearer ${input.apiKey}`,
         },
         body: JSON.stringify(payload),
       });

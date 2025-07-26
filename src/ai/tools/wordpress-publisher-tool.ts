@@ -3,12 +3,11 @@
 /**
  * @fileOverview A Genkit tool to publish blog content to WordPress.
  *
- * This tool handles fetching WordPress credentials, connecting to the REST API,
- * and creating a new post.
+ * This tool handles connecting to the REST API and creating a new post
+ * using the provided credentials.
  */
 
 import { ai } from '@/ai/genkit';
-import { getIntegrations } from '@/lib/firebase/firestoreService';
 import {
     WordPressPublisherInputSchema,
     type WordPressPublisherInput,
@@ -25,34 +24,26 @@ export const wordpressPublisherTool = ai.defineTool(
   },
   async (input): Promise<WordPressPublisherOutput> => {
     try {
-      // 1. Fetch WordPress integration credentials for the user
-      const integrations = await getIntegrations(input.userId);
-      const wpIntegration = integrations.find(i => i.provider === 'WordPress');
-
-      if (!wpIntegration) {
-        throw new Error('No WordPress integration found for this user.');
-      }
-      
-      const { siteUrl, username, appPassword } = wpIntegration.credentials;
-      if (!siteUrl || !username || !appPassword) {
+      const { siteUrl, username, applicationPassword } = input.credentials;
+      if (!siteUrl || !username || !applicationPassword) {
         throw new Error('WordPress Site URL, Username, or Application Password missing from credentials.');
       }
 
-      // 2. Prepare the authorization header
-      const encodedAuth = Buffer.from(`${username}:${appPassword}`).toString('base64');
+      // 1. Prepare the authorization header
+      const encodedAuth = Buffer.from(`${username}:${applicationPassword}`).toString('base64');
       const headers = {
         'Content-Type': 'application/json',
         'Authorization': `Basic ${encodedAuth}`,
       };
 
-      // 3. Prepare the post payload
+      // 2. Prepare the post payload
       const payload = {
         title: input.title,
         content: input.content,
         status: input.status, // 'draft' or 'publish'
       };
       
-      // 4. Create the new post using the WordPress REST API
+      // 3. Create the new post using the WordPress REST API
       const response = await fetch(`${siteUrl}/wp-json/wp/v2/posts`, {
         method: 'POST',
         headers: headers,
