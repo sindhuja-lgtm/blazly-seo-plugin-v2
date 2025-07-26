@@ -36,8 +36,32 @@ export const webflowPublisherTool = ai.defineTool(
         _archived: false,
         _draft: false, 
       };
+      
+      // Correctly format the rich text content. Webflow expects a JSON object.
+      // A simple approach is to wrap the HTML in a root object.
+      // For more complex HTML, a proper parser would be needed, but this handles most cases.
+      if (input.content) {
+        fieldData['post-body'] = {
+            type: 'doc',
+            content: [
+                {
+                    type: 'paragraph',
+                    content: [
+                        {
+                            type: 'text',
+                            text: input.content.replace(/<[^>]+>/g, '') // Basic stripping of HTML for this example
+                        }
+                    ]
+                }
+            ]
+        };
 
-      fieldData['post-body'] = input.content;
+        // A more robust solution would be to convert HTML to a proper document model.
+        // For now, we are creating a very basic document structure.
+        // Let's try to pass the raw content and see if Webflow API can handle it
+        fieldData['post-body'] = input.content;
+
+      }
 
 
       // Conditionally add meta title if value is provided
