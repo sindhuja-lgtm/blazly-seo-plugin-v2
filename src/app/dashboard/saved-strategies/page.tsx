@@ -183,6 +183,10 @@ export default function SavedStrategiesPage() {
                 <div className="p-3 border rounded-md bg-muted/20">
                     <h4 className="font-semibold text-sm flex items-center gap-2 mb-1"><Anchor className="h-4 w-4"/>Pillar Topic</h4>
                     <p className="text-sm text-muted-foreground truncate">{strategy.pillarTopic.title}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
+                        <CalendarDays className="h-3 w-3"/>
+                        {strategy.pillarTopic.publishDate}
+                    </p>
                 </div>
                 <div className="p-3 border rounded-md bg-muted/20">
                     <h4 className="font-semibold text-sm flex items-center gap-2 mb-1"><Star className="h-4 w-4"/>Cluster Topics</h4>

@@ -11,7 +11,7 @@ import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { convertHtmlToText } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -373,7 +373,14 @@ export default function DeployPage() {
                                         {index === 0 ? <Anchor className="w-5 h-5 text-primary" /> : <Star className="w-5 h-5 text-primary" />}
                                         {topic.title}
                                     </CardTitle>
-                                    <CardDescription>{topic.primaryKeyword}</CardDescription>
+                                    <div className="flex items-center gap-4 text-sm text-muted-foreground mt-2">
+                                        <div className="flex items-center gap-1.5">
+                                            <CalendarDays className="h-4 w-4"/>
+                                            <span>{topic.publishDate}</span>
+                                        </div>
+                                        <span>|</span>
+                                        <span>{topic.primaryKeyword}</span>
+                                    </div>
                                 </div>
                                 <div className="flex-shrink-0 min-h-[40px] flex items-center">
                                     {renderTopicStatus(topic)}

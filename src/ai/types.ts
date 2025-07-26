@@ -333,8 +333,13 @@ export const WebflowPublisherInputSchema = z.object({
     title: z.string().describe('The title of the blog post, which will be used for the "name" field.'),
     slug: z.string().describe('The URL-friendly slug for the blog post.'),
     content: z.string().describe('The full HTML content of the blog post for the rich text field.'),
-    metaTitle: z.string().optional().describe('The meta title for the blog post.'),
-    metaDescription: z.string().optional().describe('The meta description for the blog post.'),
+    fieldMappings: z.object({
+        content: z.string().describe('The slug of the rich text field for the main blog content.'),
+        metaTitle: z.string().optional().describe('The slug of the plain text field for the meta title.'),
+        metaDescription: z.string().optional().describe('The slug of the plain text field for the meta description.'),
+    }),
+    blogMetaTitle: z.string().optional().describe('The actual meta title value.'),
+    blogMetaDescription: z.string().optional().describe('The actual meta description value.'),
 });
 export type WebflowPublisherInput = z.infer<typeof WebflowPublisherInputSchema>;
 
