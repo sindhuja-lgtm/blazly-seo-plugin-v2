@@ -4,14 +4,19 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { getDeploy, addBlogPost, getUserBlogPosts } from '@/lib/firebase/firestoreService';
+import { getDeploy, addBlogPost, getUserBlogPosts, getIntegrations } from '@/lib/firebase/firestoreService';
 import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
+import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
+import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
+import { getWebflowCollectionFields } from '@/ai/tools/get-webflow-collection-fields-tool';
+import type { WebflowField } from '@/ai/types';
 import { convertHtmlToText, cn } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen } from 'lucide-react';
+import type { Integration } from '@/types/integration';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,8 +29,26 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+    DialogClose,
+  } from '@/components/ui/dialog';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
-type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error';
+type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published';
 
 interface TopicState {
     status: TopicStatus;
@@ -33,6 +56,9 @@ interface TopicState {
     errorMessage?: string;
     humanizationPass?: number;
     aiScore?: number;
+    content?: string;
+    metaTitle?: string;
+    metaDescription?: string;
 }
 
 type TopicWithStatus = Topic & TopicState;
@@ -52,7 +78,16 @@ export default function DeployPage() {
     const [isGeneratingAll, setIsGeneratingAll] = useState(false);
     const [generationProgress, setGenerationProgress] = useState(0);
     const [currentGeneratingTopic, setCurrentGeneratingTopic] = useState<string | null>(null);
-   
+
+    // Publishing state
+    const [publishingTopic, setPublishingTopic] = useState<TopicWithStatus | null>(null);
+    const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
+    const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
+    const [collectionId, setCollectionId] = useState('');
+    const [webflowFields, setWebflowFields] = useState<WebflowField[]>([]);
+    const [isFetchingFields, setIsFetchingFields] = useState(false);
+    const [fieldMappings, setFieldMappings] = useState({ content: '', metaTitle: '', metaDescription: '' });
+    const [wpPostStatus, setWpPostStatus] = useState<'draft' | 'publish'>('draft');
 
     const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
@@ -66,6 +101,15 @@ export default function DeployPage() {
         queryFn: () => getUserBlogPosts(currentUser!.uid),
         enabled: !!currentUser && !!deploy, 
     });
+
+    const { data: integrations } = useQuery<Integration[], Error>({
+        queryKey: ['integrations', currentUser?.uid],
+        queryFn: () => getIntegrations(currentUser!.uid),
+        enabled: !!currentUser,
+    });
+    
+    const webflowIntegration = useMemo(() => integrations?.find(i => i.provider === 'Webflow'), [integrations]);
+    const wordpressIntegration = useMemo(() => integrations?.find(i => i.provider === 'WordPress'), [integrations]);
 
     useEffect(() => {
         if (!deploy) return;
@@ -82,7 +126,15 @@ export default function DeployPage() {
         const initialTopicsWithStatus = allTopics.map(topic => {
             const existingBlog = blogMapByTitle.get(topic.title);
             if (existingBlog) {
-                return { ...topic, status: 'Generated' as const, blogId: existingBlog.id, aiScore: existingBlog.aiScore };
+                return { 
+                    ...topic, 
+                    status: existingBlog.status === 'Published' ? 'Published' : 'Generated', 
+                    blogId: existingBlog.id, 
+                    aiScore: existingBlog.aiScore,
+                    content: existingBlog.content,
+                    metaTitle: existingBlog.metaTitle,
+                    metaDescription: existingBlog.metaDescription,
+                };
             }
             return { ...topic, status: 'Pending' as const };
         });
@@ -154,7 +206,6 @@ export default function DeployPage() {
                 }
                 currentHtml = humanizedResult.humanizedHtmlContent;
                 
-                // Halve the score after each pass
                 aiScore = Math.floor(aiScore / 2);
             }
             
@@ -173,10 +224,10 @@ export default function DeployPage() {
                 metaDescription: generatedResult.metaDescription,
             });
 
-            return { ...topic, blogId, aiScore };
+            return { ...topic, blogId, aiScore, content: currentHtml, metaTitle: generatedResult.metaTitle, metaDescription: generatedResult.metaDescription };
         },
         onSuccess: (data) => {
-            setTopicState(data.title, { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore });
+            setTopicState(data.title, { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore, content: data.content, metaTitle: data.metaTitle, metaDescription: data.metaDescription });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
@@ -225,6 +276,116 @@ export default function DeployPage() {
         );
     };
 
+    // Publishing logic
+    useEffect(() => {
+        if (collectionId.trim() && webflowIntegration?.credentials.apiKey) {
+            setIsFetchingFields(true);
+            getWebflowCollectionFields({
+                apiKey: webflowIntegration.credentials.apiKey,
+                collectionId: collectionId.trim()
+            })
+            .then(result => {
+                if (result.error) {
+                toast({ title: 'Error fetching fields', description: result.error, variant: 'destructive' });
+                setWebflowFields([]);
+                } else {
+                setWebflowFields(result.fields || []);
+                }
+            })
+            .finally(() => setIsFetchingFields(false));
+        } else {
+            setWebflowFields([]);
+        }
+    }, [collectionId, webflowIntegration, toast]);
+    
+    const webflowPublishMutation = useMutation({
+        mutationFn: () => {
+            if (!publishingTopic || !webflowIntegration?.credentials.apiKey || !publishingTopic.content) throw new Error("Blog data or Webflow API key not available.");
+            if (!fieldMappings.content) throw new Error("Main Content field mapping is required.");
+
+            const slug = publishingTopic.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+
+            return publishToWebflow({
+                apiKey: webflowIntegration.credentials.apiKey,
+                collectionId,
+                title: publishingTopic.title,
+                slug: slug,
+                content: publishingTopic.content,
+                fieldMappings: fieldMappings,
+                blogMetaTitle: publishingTopic.metaTitle,
+                blogMetaDescription: publishingTopic.metaDescription,
+            });
+        },
+        onSuccess: (result) => {
+            if (result.success && publishingTopic?.blogId) {
+                toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
+                queryClient.setQueryData(['userBlogs', currentUser?.uid], (oldData: Blog[] | undefined) =>
+                    oldData?.map(b => b.id === publishingTopic.blogId ? { ...b, status: 'Published' } : b)
+                );
+                setTopicState(publishingTopic.title, { status: 'Published' });
+                setIsWebflowPublishDialogOpen(false);
+            } else {
+                toast({
+                title: 'Publish Failed',
+                description: result.error || 'An unknown error occurred during publishing.',
+                variant: 'destructive',
+                });
+            }
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
+        }
+    });
+
+    const wpPublishMutation = useMutation({
+        mutationFn: () => {
+            if (!currentUser || !publishingTopic || !publishingTopic.content) throw new Error("User or blog data not available.");
+            if (!wordpressIntegration || !wordpressIntegration.credentials.siteUrl || !wordpressIntegration.credentials.username || !wordpressIntegration.credentials.applicationPassword) {
+                throw new Error("WordPress integration not configured properly.");
+            }
+
+            return publishToWordPress({
+                credentials: {
+                    siteUrl: wordpressIntegration.credentials.siteUrl,
+                    username: wordpressIntegration.credentials.username,
+                    applicationPassword: wordpressIntegration.credentials.applicationPassword
+                },
+                title: publishingTopic.title,
+                content: publishingTopic.content,
+                status: wpPostStatus,
+                excerpt: publishingTopic.metaDescription,
+            });
+        },
+        onSuccess: (result) => {
+            if (result.success && publishingTopic?.blogId) {
+                toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
+                queryClient.setQueryData(['userBlogs', currentUser?.uid], (oldData: Blog[] | undefined) =>
+                    oldData?.map(b => b.id === publishingTopic.blogId ? { ...b, status: 'Published' } : b)
+                );
+                setTopicState(publishingTopic.title, { status: 'Published' });
+                setIsWpPublishDialogOpen(false);
+            } else {
+                toast({
+                title: 'Publish Failed',
+                description: result.error || 'An unknown error occurred during publishing.',
+                variant: 'destructive',
+                });
+            }
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
+        },
+    });
+
+    const handleOpenWebflowDialog = (topic: TopicWithStatus) => {
+        setPublishingTopic(topic);
+        setIsWebflowPublishDialogOpen(true);
+    };
+
+    const handleOpenWpDialog = (topic: TopicWithStatus) => {
+        setPublishingTopic(topic);
+        setIsWpPublishDialogOpen(true);
+    };
 
     const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
 
@@ -274,19 +435,21 @@ export default function DeployPage() {
 
     const renderTopicStatus = (topic: TopicWithStatus) => {
         switch (topic.status) {
+            case 'Published':
+                return <Badge variant="default" className="bg-green-600"><CheckCircle className="mr-1.5 h-4 w-4"/>Published</Badge>;
             case 'Generated':
                 return (
                     <div className="flex flex-col sm:flex-row gap-2 items-center">
-                         {topic.aiScore !== undefined && (
-                            <Badge variant="outline">
-                                <ShieldCheck className="mr-1.5 h-4 w-4 text-green-500"/>
-                                AI Score: {topic.aiScore}%
-                            </Badge>
-                         )}
-                        <Button asChild size="sm">
+                        <Button asChild size="sm" variant="outline">
                             <Link href={`/dashboard/blogs/${topic.blogId}`}>
-                                <FileText className="mr-2 h-4 w-4" /> View & Edit
+                                <FileText className="mr-2 h-4 w-4" /> View
                             </Link>
+                        </Button>
+                        <Button size="sm" onClick={() => handleOpenWebflowDialog(topic)} disabled={!webflowIntegration}>
+                            <Share className="mr-2 h-4 w-4" /> Webflow
+                        </Button>
+                        <Button size="sm" onClick={() => handleOpenWpDialog(topic)} disabled={!wordpressIntegration}>
+                            <Share className="mr-2 h-4 w-4" /> WordPress
                         </Button>
                     </div>
                 );
@@ -410,6 +573,15 @@ export default function DeployPage() {
                                         </div>
                                         <span>|</span>
                                         <span>{topic.primaryKeyword}</span>
+                                        {topic.aiScore !== undefined && (
+                                            <>
+                                                <span>|</span>
+                                                <Badge variant="outline" className="flex items-center gap-1.5">
+                                                    <ShieldCheck className="h-4 w-4 text-green-500"/>
+                                                    AI Score: {topic.aiScore}%
+                                                </Badge>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="flex-shrink-0 min-h-[40px] flex items-center">
@@ -430,6 +602,126 @@ export default function DeployPage() {
                     ))}
                 </div>
             )}
+
+            {/* Webflow Dialog */}
+            <Dialog open={isWebflowPublishDialogOpen} onOpenChange={setIsWebflowPublishDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Publish to Webflow</DialogTitle>
+                    <DialogDescription>
+                    Map your blog content to your Webflow Collection fields.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    <div className="space-y-2">
+                    <Label htmlFor="collection-id">Collection ID</Label>
+                    <Input
+                        id="collection-id"
+                        placeholder="Enter your Webflow Collection ID"
+                        value={collectionId}
+                        onChange={(e) => setCollectionId(e.target.value)}
+                    />
+                    </div>
+                    {isFetchingFields && <Loader2 className="animate-spin" />}
+                    {webflowFields.length > 0 && !isFetchingFields && (
+                    <>
+                        <div className="space-y-2">
+                        <Label>Main Content (Rich Text)</Label>
+                        <Select
+                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, content: slug }))}
+                            value={fieldMappings.content}
+                        >
+                            <SelectTrigger><SelectValue placeholder="Select a field..." /></SelectTrigger>
+                            <SelectContent>
+                            {webflowFields
+                                .filter(f => f.type === 'RichText')
+                                .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        </div>
+                        <div className="space-y-2">
+                        <Label>Meta Title (Plain Text)</Label>
+                        <Select
+                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaTitle: slug }))}
+                            value={fieldMappings.metaTitle}
+                        >
+                            <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                            <SelectContent>
+                            {webflowFields
+                                .filter(f => f.type === 'PlainText')
+                                .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        </div>
+                        <div className="space-y-2">
+                        <Label>Meta Description (Plain Text)</Label>
+                        <Select
+                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaDescription: slug }))}
+                            value={fieldMappings.metaDescription}
+                        >
+                            <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                            <SelectContent>
+                            {webflowFields
+                                .filter(f => f.type === 'PlainText')
+                                .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        </div>
+                    </>
+                    )}
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                    <Button type="button" variant="secondary">Cancel</Button>
+                    </DialogClose>
+                    <Button
+                        onClick={() => webflowPublishMutation.mutate()}
+                        disabled={webflowPublishMutation.isPending || isFetchingFields || !fieldMappings.content}
+                    >
+                    {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Publish Now
+                    </Button>
+                </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            
+            {/* WordPress Dialog */}
+            <Dialog open={isWpPublishDialogOpen} onOpenChange={setIsWpPublishDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Publish to WordPress</DialogTitle>
+                        <DialogDescription>
+                            Choose the status for your post on WordPress.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="wp-status">Post Status</Label>
+                            <Select
+                                value={wpPostStatus}
+                                onValueChange={(value: 'draft' | 'publish') => setWpPostStatus(value)}
+                            >
+                                <SelectTrigger id="wp-status">
+                                    <SelectValue placeholder="Select status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="draft">Draft</SelectItem>
+                                    <SelectItem value="publish">Publish</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="secondary">Cancel</Button>
+                        </DialogClose>
+                        <Button onClick={() => wpPublishMutation.mutate()} disabled={wpPublishMutation.isPending}>
+                            {wpPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Publish Now
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
