@@ -19,6 +19,7 @@ import type { SavedKeyword } from '@/types/keyword';
 import { GenerateContentStrategyOutputSchema } from '@/ai/types';
 import type { GenerateContentStrategyOutput as Strategy, Topic } from '@/ai/types';
 import type { Integration } from '@/types/integration';
+import type { KnowledgeBaseItem } from '@/types/knowledge';
 
 
 const db = getFirestore(app);
@@ -27,6 +28,7 @@ const savedKeywordsCollection = collection(db, 'saved_keywords');
 const savedStrategiesCollection = collection(db, 'saved_strategies');
 const deploysCollection = collection(db, 'deploys');
 const integrationsCollection = collection(db, 'integrations');
+const knowledgeBaseCollection = collection(db, 'knowledge_base_items');
 
 
 // Create a new blog post
@@ -286,4 +288,16 @@ export const updateIntegration = async (integrationId: string, credentials: Inte
 export const deleteIntegration = async (integrationId: string): Promise<void> => {
     const docRef = doc(db, 'integrations', integrationId);
     await deleteDoc(docRef);
+};
+
+
+// --- Knowledge Base Functions ---
+
+export const saveToKnowledgeBase = async (itemData: Omit<KnowledgeBaseItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> => {
+  const docRef = await addDoc(knowledgeBaseCollection, {
+    ...itemData,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return docRef.id;
 };

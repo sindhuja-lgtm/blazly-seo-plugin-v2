@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PenTool, LayoutList, LogOut, Search, Bookmark, Zap, Network, FolderClock, BookText, Share2, Rocket } from 'lucide-react';
+import { Loader2, PenTool, LayoutList, LogOut, Search, Bookmark, Zap, Network, FolderClock, BookText, Share2, Rocket, BrainCircuit } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -103,6 +103,19 @@ export default function DashboardLayout({
                 <Link href="/dashboard">
                   <PenTool />
                   <span className="group-data-[collapsible=icon]:hidden">AI Blog Writer</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+             <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith('/dashboard/brain')}
+                tooltip="Brain"
+                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
+              >
+                <Link href="/dashboard/brain">
+                  <BrainCircuit />
+                  <span className="group-data-[collapsible=icon]:hidden">Brain</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
