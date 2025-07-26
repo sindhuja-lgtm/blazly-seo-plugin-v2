@@ -16,7 +16,7 @@ import type { WebflowField } from '@/ai/types';
 import { convertHtmlToText, cn } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,7 +48,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published';
+type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published' | 'Draft';
 
 interface TopicState {
     status: TopicStatus;
@@ -128,7 +128,7 @@ export default function DeployPage() {
             if (existingBlog) {
                 return { 
                     ...topic, 
-                    status: existingBlog.status === 'Published' ? 'Published' : 'Generated', 
+                    status: existingBlog.status === 'Published' ? 'Published' : (existingBlog.status === 'Draft' ? 'Draft' : 'Generated'),
                     blogId: existingBlog.id, 
                     aiScore: existingBlog.aiScore,
                     content: existingBlog.content,
@@ -319,9 +319,9 @@ export default function DeployPage() {
         onSuccess: async (result) => {
             if (result.success && publishingTopic?.blogId) {
                 toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
-                await updateBlogPost(publishingTopic.blogId, { status: 'Published' });
+                await updateBlogPost(publishingTopic.blogId, { status: 'Draft' });
                 queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-                setTopicState(publishingTopic.title, { status: 'Published' });
+                setTopicState(publishingTopic.title, { status: 'Draft' });
                 setIsWebflowPublishDialogOpen(false);
             } else {
                 toast({
@@ -357,10 +357,11 @@ export default function DeployPage() {
         },
         onSuccess: async (result) => {
             if (result.success && publishingTopic?.blogId) {
+                const newStatus = wpPostStatus === 'publish' ? 'Published' : 'Draft';
                 toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
-                await updateBlogPost(publishingTopic.blogId, { status: 'Published' });
+                await updateBlogPost(publishingTopic.blogId, { status: newStatus });
                 queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-                setTopicState(publishingTopic.title, { status: 'Published' });
+                setTopicState(publishingTopic.title, { status: newStatus });
                 setIsWpPublishDialogOpen(false);
             } else {
                 toast({
@@ -435,6 +436,8 @@ export default function DeployPage() {
         switch (topic.status) {
             case 'Published':
                 return <Badge variant="default" className="bg-green-600"><CheckCircle className="mr-1.5 h-4 w-4"/>Published</Badge>;
+            case 'Draft':
+                return <Badge variant="secondary"><Edit className="mr-1.5 h-4 w-4"/>Drafted</Badge>;
             case 'Generated':
                 return (
                     <div className="flex flex-col sm:flex-row gap-2 items-center">

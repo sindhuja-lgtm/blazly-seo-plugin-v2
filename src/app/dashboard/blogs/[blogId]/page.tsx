@@ -153,7 +153,7 @@ export default function EditBlogPage() {
     onSuccess: (result) => {
       if (result.success) {
         toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
-        updateBlogPost(blogId, { status: 'Published' });
+        updateBlogPost(blogId, { status: 'Draft' });
         queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
         setIsWebflowPublishDialogOpen(false);
       } else {
@@ -193,7 +193,7 @@ export default function EditBlogPage() {
     onSuccess: (result) => {
       if (result.success) {
         toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
-        updateBlogPost(blogId, { status: 'Published' });
+        updateBlogPost(blogId, { status: wpPostStatus === 'publish' ? 'Published' : 'Draft' });
         queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
         setIsWpPublishDialogOpen(false);
       } else {
