@@ -303,7 +303,7 @@ export const saveToKnowledgeBase = async (itemData: Omit<KnowledgeBaseItem, 'id'
 };
 
 export const getKnowledgeBaseItems = async (userId: string): Promise<KnowledgeBaseItem[]> => {
-    const q = query(knowledgeBaseCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    const q = query(knowledgeBaseCollection, where('userId', '==', userId));
     const querySnapshot = await getDocs(q);
     const items: KnowledgeBaseItem[] = [];
     querySnapshot.forEach((doc) => {
@@ -315,5 +315,6 @@ export const getKnowledgeBaseItems = async (userId: string): Promise<KnowledgeBa
         updatedAt: data.updatedAt?.toDate(),
       } as KnowledgeBaseItem);
     });
-    return items;
+    // Sort client-side to avoid needing a composite index in Firestore
+    return items.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
