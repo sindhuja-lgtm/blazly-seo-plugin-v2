@@ -12,6 +12,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { fetchUrlContentTool, type FetchUrlContentOutput } from '@/ai/tools/fetch-url-content-tool';
+import { formatScrapedContent } from '@/ai/flows/format-scraped-content';
 import { humanWrittenBlogExample } from '@/ai/examples/human-written-blog-example';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { 
@@ -24,10 +25,10 @@ import {
 
 // Extended schema for the generation prompt to include fetched HTML and the human example
 const GenerationPromptInputSchema = GenerateBlogPostInputSchema.extend({
-  yourProductHtmlContent: z.string().optional().describe('HTML content of your product page if URL was provided and fetched.'),
+  yourProductHtmlContent: z.string().optional().describe('Clean, formatted HTML content of your product page if URL was provided and fetched.'),
   yourProductFetchError: z.string().optional().describe('Error message if fetching your product URL failed.'),
-  referenceBlogsHtml: z.array(z.string()).optional().describe('HTML content of the reference sites.'),
-  competitorsHtml: z.array(z.string()).optional().describe('HTML content of the competitor sites.'),
+  referenceBlogsHtml: z.array(z.string()).optional().describe('Clean, formatted HTML content of the reference sites.'),
+  competitorsHtml: z.array(z.string()).optional().describe('Clean, formatted HTML content of the competitor sites.'),
   humanWrittenExample: z.string().describe('An example of a high-quality, human-written article to use as a style guide.'),
   shouldGenerateTable: z.boolean().describe('A boolean indicating if the comparison table should be generated.'),
 });
@@ -74,7 +75,7 @@ You will write this blog from the perspective of the company or product owner of
 {{#if yourProductFetchError}}
 Warning: Could not fetch your product page content ({{{productUrl}}}). Error: {{{yourProductFetchError}}}. The AI will rely on general assumptions for the Brand.
 {{else if yourProductHtmlContent}}
-Brand/Product Details (from HTML of {{{productUrl}}} - analyze for features, benefits, USPs):
+Brand/Product Details (from clean, formatted HTML of {{{productUrl}}} - analyze for features, benefits, USPs):
 <details><summary>View Your Product Page HTML (first 20k chars)</summary><pre>{{{yourProductHtmlContent}}}</pre></details>
 {{/if}}
 {{else}}
@@ -95,7 +96,7 @@ The user has provided the following content from their knowledge base. You MUST 
 
 {{#if referenceBlogsHtml}}
 ### Task 1: Competitive Analysis & Content Strategy
-1.  **Analyze Competitors**: Read and deeply analyze the HTML content from the provided Reference URLs. These are top-ranking pages on Google. For each one, identify:
+1.  **Analyze Competitors**: Read and deeply analyze the clean, formatted HTML content from the provided Reference URLs. These are top-ranking pages on Google. For each one, identify:
     *   What are their main arguments and key points?
     *   What is their structure (headings, lists, media)?
     *   What is their tone and writing style?
@@ -114,7 +115,7 @@ The user has provided the following content from their knowledge base. You MUST 
 {{#if shouldGenerateTable}}
 ### Task 2: Generate Comparison Table (if requested)
 You MUST perform this task because 'shouldGenerateTable' is true.
-1.  **Analyze and Extract:** Meticulously analyze the provided HTML for Your Product and all Competitor products. Extract key comparison points: Core Features, Pricing, Target Audience, USPs, Integrations, etc.
+1.  **Analyze and Extract:** Meticulously analyze the provided clean, formatted HTML for Your Product and all Competitor products. Extract key comparison points: Core Features, Pricing, Target Audience, USPs, Integrations, etc.
 2.  **CRITICAL - Accuracy**: You MUST only use information present in the provided HTML content. Do NOT hallucinate or invent features, pricing, or any other data. If the information is not present, use 'No' for boolean features or 'Not specified' for text features.
 3.  **Structure the Table:** Create a clean, unstyled HTML \`<table>\`.
     -   Do NOT use inline CSS for styling (e.g., \`style="..."\`). Do not use Tailwind classes. The frontend will handle styling.
@@ -232,7 +233,13 @@ const generateBlogPostFlow = ai.defineFlow(
 
     // Fetch all URLs in parallel
     const fetchPromises = urlsToFetch.map(item =>
-      fetchUrlContentTool({ url: item.url }).then(result => ({ ...item, ...result }))
+      fetchUrlContentTool({ url: item.url }).then(async (result) => {
+        if (result.htmlContent) {
+          const formatResult = await formatScrapedContent({ htmlContent: result.htmlContent });
+          return { ...item, ...result, htmlContent: formatResult.formattedHtmlContent };
+        }
+        return { ...item, ...result };
+      })
     );
     const fetchResults = await Promise.all(fetchPromises);
 
@@ -303,5 +310,3 @@ const generateBlogPostFlow = ai.defineFlow(
     };
   }
 );
-
-    

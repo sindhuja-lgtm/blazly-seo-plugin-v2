@@ -396,7 +396,6 @@ export const PublishToWebflowInputSchema = z.object({
   apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
   title: z.string().describe('The title of the blog post.'),
-  slug: z.string().describe('The URL-friendly slug for the blog post.'),
   content: z.string().describe('The full HTML content of the blog post.'),
   fieldMappings: z.object({
     content: z.string().describe('The slug of the rich text field for the main blog content.'),
@@ -468,5 +467,3 @@ export const PublishToWordPressOutputSchema = z.object({
   error: z.string().optional().describe('An error message if publishing failed.'),
 });
 export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSchema>;
-
-    
