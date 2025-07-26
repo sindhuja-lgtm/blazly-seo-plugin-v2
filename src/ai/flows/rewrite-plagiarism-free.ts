@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -80,7 +81,7 @@ Rewrite this text comprehensively, applying the following techniques to ensure o
     *   The final output must be at least {{targetWordCount}} words long and can be up to 100 words longer. Do not write less than the target.
     *   All specific examples, data points, or unique terminology from the original text that are essential to its meaning should be retained, but presented within new sentence structures.
 6.  **Apply SEO Best Practices**:
-  - **Keyword Integration**: Ensure the primary keyword is in the title (if rewritten), the first paragraph, and some subheadings. Use semantic/LSI keywords naturally.
+  - **Keyword Integration**: Ensure the primary keyword is in the first paragraph and some subheadings. Use semantic/LSI keywords naturally.
   - **Readability**: Use short paragraphs, lists where appropriate, and clear headings (H2, H3). Use bolding to emphasize key points.
   - **E-E-A-T**: Write with a tone that conveys expertise and trustworthiness.
 
@@ -105,8 +106,8 @@ const textToHtmlPrompt = ai.definePrompt({
   prompt: `Convert the following rewritten plain text into well-structured HTML.
 
 Guidelines:
-- Use <h1> for the main blog title if the first significant line of the text seems to be the title (e.g., "{{blogTitle}}"). If the text doesn't clearly start with the main title, begin with <h2> for the first major section heading or <p> if it's introductory content.
-- Use <h2>, <h3>, and <h4> for other headings as appropriate, based on the structure implied by the plain text.
+- **Do NOT include the main blog title ("{{blogTitle}}") or an <h1> tag.** The content should begin with the first paragraph or an <h2> subheading.
+- Use <h2>, <h3>, and <h4> for headings as appropriate, based on the structure implied by the plain text.
 - Use <p> for paragraphs. Ensure distinct paragraphs in the plain text (separated by newlines) become distinct <p> tags.
 - Use <ul> with <li> for bullet points (lines typically starting with '*' or '-').
 - Use <ol> with <li> for numbered lists.

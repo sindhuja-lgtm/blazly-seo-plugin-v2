@@ -34,7 +34,7 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
 
 1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, and prior AI feedback). Internalize these constraints.
 2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of all rules listed below. Be extremely meticulous.
-3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. Preserve the original HTML structure (headings, paragraphs, lists).
+3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. Preserve the original HTML structure (headings, paragraphs, lists). **Crucially, do NOT include a main title or an <h1> tag in your rewritten content. The content should start with a subheading (like <h2>) or a paragraph (<p>).**
 4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
 5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
 
@@ -70,15 +70,14 @@ The previous version was unsatisfactory. You must be even more aggressive in you
 
 ## I. SEO and Content Quality Rules (Mandatory)
 - **Keyword Integration**:
-  - Primary keyword in H1, first paragraph, some subheadings, and conclusion.
-  - Weave in semantic and LSI keywords naturally.
+  - Weave in primary, semantic, and LSI keywords naturally.
 - **Content Quality (E-E-A-T)**:
   - Be comprehensive.
   - Demonstrate Experience, Expertise, Authoritativeness, and Trustworthiness.
   - Be original.
 - **Readability & Engagement**:
   - Use clear, concise language. Use short paragraphs.
-  - Use a logical heading structure (H1, H2, H3). Use lists. Use bold/italics sparingly.
+  - Use a logical heading structure (H2, H3). Use lists. Use bold/italics sparingly.
 
 ## II. Grammar, Punctuation, and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
 -   **Currency and Cultural Context**: All monetary values MUST be in US Dollars ($). Content should be culturally relevant to an American audience.
@@ -92,7 +91,7 @@ The previous version was unsatisfactory. You must be even more aggressive in you
     -   Replace weak/vague phrases.
     -   ❌ "You can consider optimizing..." -> ✅ "Optimize this section..."
     -   ❌ "You have to focus on..." -> ✅ "You must focus on..."
--   **Confident Phrasing**: **MANDATORY**.
+-   **Confident Phrasing**: **MANDatory**.
     -   Eliminate all speculation. Do not use "maybe", "you might", "consider", "perhaps", "it seems that".
     -   Write with full confirmation and assertive statements to boost E-E-A-T.
 -   **Engaging Hook**: **MANDATORY**.
@@ -129,7 +128,7 @@ You must AVOID the following words, phrases, and patterns. This is not a suggest
 ### 6. FORBIDDEN Generic Adjectives, Nouns & Paragraph Starters
 -   **Adjectives**: adept, commendable, dynamic, efficient, ever-evolving, exciting, exemplary, innovative, invaluable, robust, seamless, synergistic, thought-provoking, transformative, utmost, vibrant, vital.
 -   **Nouns**: efficiency, innovation, integration, landscape, optimization, tapestry, transformation.
--   **Paragraph Starters**: "In today’s world,", "In the era of,", "In recent times,", "As technology evolves,", "With the rise of,", "Today,", "Currently,", "In this article,".
+-   **Paragraph Starters**: "In today’s world,", "In the era of,", "In recent times,", "As technology evolves,", "With the rise of,", "Today,", "Currently,". Note: "In this article," is absolutely forbidden.
 
 ### 7. FORBIDDEN Generic Transitions & Fillers
 -   **Instead of**: "In conclusion,", "In summary,", "To sum up" -> **Try**: "So what’s the takeaway?", "All in all,", or just a natural concluding thought.

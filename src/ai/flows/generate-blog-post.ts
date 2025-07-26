@@ -120,36 +120,34 @@ You must follow these SEO and Content Quality rules meticulously, executing the 
 
 #### Rule I: Keyword Integration (Smart & Natural)
 - **Primary Keyword Placement**:
-  - **Blog Post Title (H1 Tag)**: The primary keyword MUST be present, ideally towards the beginning. This is the strongest signal.
-  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words. This immediately tells Google and readers what the post is about.
-  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and relevant variations in some of your subheadings. This breaks up content, improves readability, and reinforces topical relevance.
-  - **Body Text**: Incorporate your primary keyword and its variations naturally throughout the main content. Avoid "keyword stuffing" – don't repeat the keyword unnaturally or excessively. Google's algorithms are sophisticated enough to understand context and synonyms.
+  - **First Paragraph**: Include the primary keyword naturally within the first 100-150 words.
+  - **Subheadings (H2, H3, etc.)**: Use the primary keyword and relevant variations in some of your subheadings.
+  - **Body Text**: Incorporate your primary keyword and its variations naturally throughout the main content. Avoid "keyword stuffing".
   - **Conclusion**: A natural mention of the primary keyword or a related term in the concluding paragraph can also be beneficial.
 - **Semantic Keywords & Latent Semantic Indexing (LSI) Keywords**:
-  - **Go beyond the Main Keyword**: Don't just focus on one keyword. Google understands context. Include synonyms, related terms, and concepts that naturally belong to your topic. Example: If your primary keyword is "best coffee makers," LSI keywords might include "espresso machine," "French press," "pour-over," "brewing methods," "coffee beans," "grinder," "filter coffee," "cafetière," "Moka pot."
-  - **How to Find Them**: Use Google's "People Also Ask" & "Related Searches". Analyze top-ranking competitors. Use keyword research tools.
-  - **Integration**: Weave these naturally into your sentences and paragraphs. This demonstrates comprehensive coverage of the topic and helps you rank for a wider range of related queries.
-- **Keyword Density**: Forget about a specific "density percentage." Focus on using your keywords where they make sense and sound natural. If you're writing comprehensively on a topic, your keywords will naturally appear enough times without forcing them.
+  - Include synonyms, related terms, and concepts that naturally belong to your topic.
+  - Weave these naturally into your sentences and paragraphs to demonstrate comprehensive coverage.
+- **Keyword Density**: Forget about a specific percentage. Focus on using keywords where they make sense and sound natural.
 
 #### Rule II: Content Quality & Depth (E-E-A-T within Text)
-- **Comprehensive Coverage**: Answer the user intent fully. Before writing, understand why someone is searching for your primary keyword. Is it for information, to solve a problem, to compare products? Your content should thoroughly address that intent. Go in-depth with details, examples, and analyses.
-- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) in the Text**:
-  - **Experience**: Share personal anecdotes or first-hand experience (e.g., "Having personally tested...").
-  - **Expertise**: Use precise language, accurate facts, and demonstrate a deep understanding of the subject. Explain complex concepts clearly.
-  - **Authoritativeness**: Cite sources for data, statistics, or external information by linking to authoritative sources (e.g., academic papers, reputable news organizations, industry reports). Present original research/insights.
-  - **Trustworthiness**: Ensure all facts, figures, and claims are accurate and up-to-date. Present balanced views if discussing pros and cons.
-- **Originality**: Offer a unique perspective or value-add that other articles on the same topic don't. This could be a unique framework, a deeper dive into a sub-topic, or more actionable advice.
+- **Comprehensive Coverage**: Fully answer the user's search intent.
+- **Demonstrate E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness)**:
+  - Share personal anecdotes or first-hand experience (e.g., "Having personally tested...").
+  - Use precise language and demonstrate deep understanding.
+  - Cite sources for data or statistics by linking to authoritative sources.
+  - Ensure all facts are accurate and up-to-date.
+- **Originality**: Offer a unique perspective or value that other articles don't.
 
 #### Rule III: Readability & Engagement within Content Text
-- **Clear & Concise Language**: Use simple words and plain language. Use short sentences & paragraphs (3-5 sentences).
-- **Strategic Use of Headings (H1, H2, H3, H4)**: Use a hierarchical structure (H1 for title, H2s for main sections, etc.) to logically organize content and improve scannability.
-- **Lists (Bulleted & Numbered)**: Use lists to break up text, highlight key points, and aim for Featured Snippets.
-- **Bold & Italics**: Use them sparingly to emphasize key information and improve scannability.
+- **Clear & Concise Language**: Use simple words, short sentences, and short paragraphs (3-5 sentences).
+- **Strategic Use of Headings**: Use a hierarchical structure (H2, H3, H4) to organize content.
+- **Lists (Bulleted & Numbered)**: Use lists to break up text and highlight key points.
+- **Bold & Italics**: Use them sparingly to emphasize key information.
 
 #### Writing Steps:
 1.  **Execute Strategy**: Write the blog post following the winning strategy you devised in Task 1.
 2.  **Content Quality & Humanization:** Emulate the human example. Fulfill search intent. Offer unique value and specific anecdotes.
-3.  **Readability & Structure:** Use H1, H2, H3, short paragraphs, lists. Use <strong>/<em> sparingly.
+3.  **Readability & Structure:** Use H2s, H3s, short paragraphs, lists. Use <strong>/<em> sparingly.
 4.  **Multimedia Placeholders:** Insert placeholders for images/videos as HTML comments: \`<!-- IMAGE_PLACEHOLDER: [Description. Alt Text: Descriptive alt text.] -->\`
 5.  **Keyword Optimization:** Integrate keywords naturally per Rule I. AVOID KEYWORD STUFFING.
 {{#if shouldGenerateTable}}
@@ -192,7 +190,7 @@ Competitor URLs Content for Comparison Table:
 {{/if}}
 
 **Final Output Formatting (HTML):**
-- Use <h1> for "{{blogTitle}}", then <h2>, <h3>, <h4>.
+- The blog post content should start with an <h2> or <p> tag. Do NOT include the main blog title (which is '{{{blogTitle}}}') as an <h1> tag within the 'blogPost' field. The title will be handled separately.
 - Use <p>, <ul>, <ol>, <li>, <strong>. Do NOT use markdown.
 - Embed multimedia/link placeholders as HTML comments.
 - **CRITICAL**: The generated blog content MUST go in the 'blogPost' field.
@@ -300,5 +298,3 @@ const generateBlogPostFlow = ai.defineFlow(
     };
   }
 );
-
-    
