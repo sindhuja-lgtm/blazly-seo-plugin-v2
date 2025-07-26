@@ -37,11 +37,16 @@ export const wordpressPublisherTool = ai.defineTool(
       };
 
       // 2. Prepare the post payload
-      const payload = {
+      const payload: any = {
         title: input.title,
         content: input.content,
         status: input.status, // 'draft' or 'publish'
       };
+
+      // Add excerpt if it exists
+      if(input.excerpt) {
+        payload.excerpt = input.excerpt;
+      }
       
       // 3. Create the new post using the WordPress REST API
       const response = await fetch(`${siteUrl}/wp-json/wp/v2/posts`, {

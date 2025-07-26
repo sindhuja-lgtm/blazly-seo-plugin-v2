@@ -157,6 +157,7 @@ export default function EditBlogPage() {
         title: blog.title,
         content: blog.content,
         status: wpPostStatus,
+        excerpt: blog.metaDescription,
       });
     },
     onSuccess: (result) => {
