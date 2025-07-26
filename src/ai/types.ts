@@ -143,7 +143,7 @@ export const GenerateBlogPostInputSchema = z.object({
       .number()
       .describe('The target word count for the blog post.'),
     productUrl: z.string().url().optional().or(z.literal('')).describe('Optional URL of your own product page for the AI to understand "OurProduct/OurSolution".'),
-    knowledgeBase: z.string().optional().describe('Content from the uploaded knowledge base .txt file, providing SEO instructions or content guidelines.'),
+    knowledgeBase: z.string().optional().describe('Optional context from the user\'s knowledge base. This contains information about their products/services to be subtly included in the blog post.'),
     brandGuidelines: z.string().optional().describe('Content from the uploaded brand guidelines .txt file, providing compliance rules, do\'s & don\'ts, or brand voice information.'),
     referenceUrls: z.array(z.string().url()).optional().describe('Optional URLs for reference blog posts or product sites.'),
     generateComparisonTable: z.enum(['no', 'yes']).default('no').describe("Specifies whether to generate a product comparison table."),
@@ -468,3 +468,5 @@ export const PublishToWordPressOutputSchema = z.object({
   error: z.string().optional().describe('An error message if publishing failed.'),
 });
 export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSchema>;
+
+    

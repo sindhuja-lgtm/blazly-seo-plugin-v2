@@ -4,7 +4,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
-import { getDeploy, addBlogPost, getUserBlogPosts, getIntegrations, updateBlogPost } from '@/lib/firebase/firestoreService';
+import { getDeploy, addBlogPost, getUserBlogPosts, getIntegrations, updateBlogPost, getKnowledgeBaseItems } from '@/lib/firebase/firestoreService';
 import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
@@ -18,7 +18,8 @@ import type { WebflowField } from '@/ai/types';
 import { convertHtmlToText, cn } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit } from 'lucide-react';
+import type { KnowledgeBaseItem } from '@/types/knowledge';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit, BrainCircuit, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,8 @@ import {
 } from "@/components/ui/select";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published' | 'Draft' | 'OptimizingSEO' | 'Finalizing';
 
@@ -82,6 +85,12 @@ export default function DeployPage() {
     const [generationProgress, setGenerationProgress] = useState(0);
     const [currentGeneratingTopic, setCurrentGeneratingTopic] = useState<string | null>(null);
 
+    // Brain/Knowledge Base State
+    const [isBrainDialogOpen, setIsBrainDialogOpen] = useState(false);
+    const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set());
+    const [confirmedKnowledgeContent, setConfirmedKnowledgeContent] = useState<string>('');
+
+
     // Publishing state
     const [publishingTopic, setPublishingTopic] = useState<TopicWithStatus | null>(null);
     const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
@@ -108,6 +117,12 @@ export default function DeployPage() {
     const { data: integrations } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
         queryFn: () => getIntegrations(currentUser!.uid),
+        enabled: !!currentUser,
+    });
+
+    const { data: knowledgeItems, isLoading: isLoadingKnowledge } = useQuery<KnowledgeBaseItem[], Error>({
+        queryKey: ['knowledgeBaseItems', currentUser?.uid],
+        queryFn: () => getKnowledgeBaseItems(currentUser!.uid),
         enabled: !!currentUser,
     });
     
@@ -171,6 +186,7 @@ export default function DeployPage() {
                 tone: 'Storytelling',
                 targetWordCount: topic.wordCount,
                 generateComparisonTable: 'no',
+                knowledgeBase: confirmedKnowledgeContent || undefined,
             });
             
             if (!generatedResult.blogPost) {
@@ -426,6 +442,26 @@ export default function DeployPage() {
         setIsWpPublishDialogOpen(true);
     };
 
+    const handleKnowledgeSelectionChange = (itemId: string) => {
+        setSelectedKnowledgeIds(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(itemId)) {
+                newSet.delete(itemId);
+            } else {
+                newSet.add(itemId);
+            }
+            return newSet;
+        });
+    };
+
+    const handleConfirmBrainSelection = () => {
+        const selectedItems = knowledgeItems?.filter(item => selectedKnowledgeIds.has(item.id)) || [];
+        const combinedContent = selectedItems.map(item => `## ${item.title}\n\n${convertHtmlToText(item.content)}`).join('\n\n---\n\n');
+        setConfirmedKnowledgeContent(combinedContent);
+        setIsBrainDialogOpen(false);
+        toast({ title: "Knowledge Applied", description: `${selectedItems.length} item(s) will be used as context for the next generation.` });
+    };
+
     const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
 
     if (isLoadingDeploy) {
@@ -539,10 +575,19 @@ export default function DeployPage() {
                             </p>
                         </div>
                     )}
+                     {confirmedKnowledgeContent && !isGeneratingAll && (
+                        <Alert>
+                            <BrainCircuit className="h-4 w-4" />
+                            <AlertTitle>Knowledge Context Applied</AlertTitle>
+                            <AlertDescription>
+                                The next generation will use content from {selectedKnowledgeIds.size} item(s) from your Brain.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="flex flex-col sm:flex-row gap-2">
                     <Button 
-                        className="w-full cta-button" 
+                        className="w-full flex-1 cta-button" 
                         onClick={handleGenerateAll}
                         disabled={isGeneratingAll || pendingTopics.length === 0}
                     >
@@ -552,6 +597,10 @@ export default function DeployPage() {
                             <Wand2 className="mr-2 h-4 w-4" />
                         )}
                         {isGeneratingAll ? 'Generating in Progress...' : `Generate All (${pendingTopics.length} Remaining)`}
+                    </Button>
+                    <Button variant="outline" className="w-full flex-1" onClick={() => setIsBrainDialogOpen(true)}>
+                        <BrainCircuit className="mr-2 h-4 w-4"/>
+                        Use Brain
                     </Button>
                 </CardFooter>
             </Card>
@@ -762,6 +811,66 @@ export default function DeployPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Brain/Knowledge Base Dialog */}
+            <Dialog open={isBrainDialogOpen} onOpenChange={setIsBrainDialogOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Use Brain</DialogTitle>
+                        <DialogDescription>
+                            Select knowledge base items to use as context for blog generation.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4">
+                        {isLoadingKnowledge ? (
+                             <div className="flex justify-center items-center h-60">
+                                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                             </div>
+                        ) : knowledgeItems && knowledgeItems.length > 0 ? (
+                            <ScrollArea className="h-72 w-full rounded-md border p-4">
+                                <div className="space-y-4">
+                                    {knowledgeItems.map((item) => (
+                                        <div key={item.id} className="flex items-start space-x-3">
+                                            <Checkbox
+                                                id={`kb-${item.id}`}
+                                                checked={selectedKnowledgeIds.has(item.id)}
+                                                onCheckedChange={() => handleKnowledgeSelectionChange(item.id)}
+                                            />
+                                            <div className="grid gap-1.5 leading-none">
+                                                <label
+                                                    htmlFor={`kb-${item.id}`}
+                                                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                                >
+                                                    {item.title}
+                                                </label>
+                                                <p className="text-sm text-muted-foreground line-clamp-2">
+                                                    {convertHtmlToText(item.content)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </ScrollArea>
+                        ) : (
+                            <div className="text-center text-muted-foreground py-10">
+                                <p>No knowledge base items found.</p>
+                                <Button variant="link" asChild><Link href="/dashboard/brain">Add to Brain</Link></Button>
+                            </div>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="secondary">Cancel</Button>
+                        </DialogClose>
+                         <Button onClick={handleConfirmBrainSelection} disabled={isLoadingKnowledge}>
+                            Confirm Selection
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
         </div>
     );
 }
+
+    

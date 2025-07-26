@@ -82,6 +82,15 @@ Brand/Product Details (from HTML of {{{productUrl}}} - analyze for features, ben
 You will write this blog from a general expert's perspective, using "we" to represent a team of experts.
 {{/if}}
 
+{{#if knowledgeBase}}
+**CRITICAL KNOWLEDGE CONTEXT:**
+The user has provided the following content from their knowledge base. You MUST use this information to inform your writing. Weave these concepts, product features, or service details into the article naturally and informationally. Do NOT write in a promotional or "salesy" tone. The goal is to provide value to the reader while demonstrating deep expertise based on this internal knowledge.
+<knowledge_base>
+{{{knowledgeBase}}}
+</knowledge_base>
+{{/if}}
+
+
 ## Task Execution Plan:
 
 {{#if referenceBlogsHtml}}
@@ -163,10 +172,6 @@ This is the most important rule for the blog content. These are highly associate
 -   **Forbidden Stilted Transitions**: accordingly, additionally, moreover, nevertheless, nonetheless, thus. **THE WORD "However" IS FORBIDDEN.**
 -   **Forbidden Generic Starters**: "In today’s world,", "In the era of,", "In this article,".
 -   **Forbidden Generic Endings**: "In conclusion,", "In summary,". State the takeaway naturally instead.
-
-{{#if knowledgeBase}}
-Additionally, consider the following from the Knowledge Base file: {{{knowledgeBase}}}
-{{/if}}
 
 {{#if brandGuidelines}}
 Additionally, adhere to the following Brand Guidelines: {{{brandGuidelines}}}
