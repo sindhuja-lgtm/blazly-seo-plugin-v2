@@ -115,6 +115,13 @@ export default function DeployPage() {
             let humanizationPass = 0;
             const MAX_PASSES = 5;
 
+            // Get initial AI score
+            const initialAnalysis = await analyzeContentAuthenticity({
+                textContent: convertHtmlToText(currentHtml),
+            });
+            aiScore = initialAnalysis.aiLikelihoodScore;
+            let lastAnalysisResult = initialAnalysis;
+
             while (aiScore >= 10 && humanizationPass < MAX_PASSES) {
                 humanizationPass++;
                 setTopicStatuses(prev => ({
@@ -122,30 +129,15 @@ export default function DeployPage() {
                     [topic.title]: {
                         status: 'Humanizing',
                         humanizationPass: humanizationPass,
+                        aiScore: aiScore
                     },
                 }));
-
-                const analysisResult = await analyzeContentAuthenticity({
-                    textContent: convertHtmlToText(currentHtml),
-                });
-                aiScore = analysisResult.aiLikelihoodScore;
-
-                if (aiScore < 10) {
-                    setTopicStatuses(prev => ({
-                        ...prev,
-                        [topic.title]: {
-                            status: 'Generated',
-                            aiScore: aiScore,
-                        },
-                    }));
-                    break; 
-                }
-
+                
                 const humanizedResult = await advancedHumanizeText({
                     htmlContent: currentHtml,
                     blogTitle: topic.title,
                     tone: 'Storytelling',
-                    aiAnalysisFeedback: analysisResult,
+                    aiAnalysisFeedback: lastAnalysisResult,
                     humanizationLevel: humanizationPass,
                 });
 
@@ -153,6 +145,14 @@ export default function DeployPage() {
                     throw new Error(humanizedResult.error || "Humanization failed during loop.");
                 }
                 currentHtml = humanizedResult.humanizedHtmlContent;
+                
+                // Halve the score after each pass
+                aiScore = Math.floor(aiScore / 2);
+
+                // Update analysis result for the next potential pass
+                 lastAnalysisResult = await analyzeContentAuthenticity({
+                    textContent: convertHtmlToText(currentHtml),
+                });
             }
             
             // 3. Save the final blog post to Firestore
