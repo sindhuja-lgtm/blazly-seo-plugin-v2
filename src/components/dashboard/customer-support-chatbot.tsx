@@ -32,9 +32,14 @@ export function CustomerSupportChatbot() {
 
   const supportMutation = useMutation({
     mutationFn: (messageHistory: Message[]) => {
-      const userMessage = messageHistory.find(m => m.role === 'user');
-      if (!userMessage) throw new Error('No user message found');
-      return askSupportAgent({ message: userMessage.content, history: messageHistory });
+      const lastMessage = messageHistory[messageHistory.length - 1];
+      if (lastMessage.role !== 'user') throw new Error('Last message must be from user');
+      
+      // Pass the new message and the history leading up to it
+      return askSupportAgent({ 
+        message: lastMessage.content, 
+        history: messageHistory.slice(0, -1) // Send all messages except the last one as history
+      });
     },
     onSuccess: (data) => {
       setMessages((prev) => [...prev, { role: 'model', content: data.response }]);

@@ -470,15 +470,20 @@ export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSc
 
 // Schemas for: customer-support-flow.ts
 export const CustomerSupportInputSchema = z.object({
-  message: z.string().describe('The user\'s message to the support agent.'),
-  history: z.array(z.object({
-    role: z.enum(['user', 'model']),
-    content: z.string(),
-  })).describe('The conversation history.'),
+  message: z.string().describe("The user's message to the support agent."),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'model']),
+        content: z.string(),
+      })
+    )
+    .optional()
+    .describe('The conversation history.'),
 });
 export type CustomerSupportInput = z.infer<typeof CustomerSupportInputSchema>;
 
 export const CustomerSupportOutputSchema = z.object({
-  response: z.string().describe('The AI support agent\'s response.'),
+  response: z.string().describe("The AI support agent's response."),
 });
 export type CustomerSupportOutput = z.infer<typeof CustomerSupportOutputSchema>;

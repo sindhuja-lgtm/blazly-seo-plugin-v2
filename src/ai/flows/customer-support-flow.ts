@@ -68,7 +68,15 @@ const customerSupportFlow = ai.defineFlow(
   },
   async (input) => {
     try {
-      const { output } = await supportPrompt(input);
+      // The prompt now expects a `history` array and a `message` string.
+      // The client will send the full history, with the latest user message at the end.
+      const promptInput = {
+        message: input.message,
+        history: input.history || [],
+      };
+      
+      const { output } = await supportPrompt(promptInput);
+
       if (output) {
         return output;
       } else {
