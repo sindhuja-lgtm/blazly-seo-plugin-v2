@@ -184,15 +184,22 @@ export default function IntegrationsPage() {
                 return;
             }
 
+            // Ensure the URL has a protocol
+            let formattedSiteUrl = wpSiteUrl.trim();
+            if (!/^https?:\/\//i.test(formattedSiteUrl)) {
+                formattedSiteUrl = 'https://' + formattedSiteUrl;
+            }
+
+
             try {
-                const verificationResult = await wordpressVerificationMutation.mutateAsync({ siteUrl: wpSiteUrl, username: wpUsername, applicationPassword: wpAppPassword });
+                const verificationResult = await wordpressVerificationMutation.mutateAsync({ siteUrl: formattedSiteUrl, username: wpUsername, applicationPassword: wpAppPassword });
                 if (!verificationResult.success) {
                     toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
                     return;
                 }
 
                 toast({ title: "Verification Successful!", description: "Saving your WordPress connection..." });
-                const credentials = { siteUrl: wpSiteUrl, username: wpUsername, applicationPassword: wpAppPassword };
+                const credentials = { siteUrl: formattedSiteUrl, username: wpUsername, applicationPassword: wpAppPassword };
 
                 if (editingIntegration) {
                     updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
