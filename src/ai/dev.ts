@@ -29,4 +29,5 @@ import '@/ai/tools/wordpress-publisher-tool.ts';
 import '@/ai/flows/publish-to-wordpress-flow.ts';
 import '@/ai/flows/fetch-url-content-flow.ts';
 import '@/ai/flows/format-scraped-content.ts';
+import '@/ai/flows/customer-support-flow.ts';
     
