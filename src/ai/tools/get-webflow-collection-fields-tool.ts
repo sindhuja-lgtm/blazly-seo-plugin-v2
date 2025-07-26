@@ -5,41 +5,38 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { getIntegrations } from '@/lib/firebase/firestoreService';
 import { 
     GetWebflowCollectionFieldsInputSchema, 
     GetWebflowCollectionFieldsOutputSchema,
+    type GetWebflowCollectionFieldsInput,
     type GetWebflowCollectionFieldsOutput
 } from '@/ai/types';
 
-export const getWebflowCollectionFieldsTool = ai.defineTool(
+export async function getWebflowCollectionFields(input: GetWebflowCollectionFieldsInput): Promise<GetWebflowCollectionFieldsOutput> {
+  return getWebflowCollectionFieldsFlow(input);
+}
+
+
+const getWebflowCollectionFieldsFlow = ai.defineFlow(
   {
-    name: 'getWebflowCollectionFieldsTool',
-    description: 'Fetches the fields for a specific Webflow CMS collection.',
+    name: 'getWebflowCollectionFieldsFlow',
     inputSchema: GetWebflowCollectionFieldsInputSchema,
     outputSchema: GetWebflowCollectionFieldsOutputSchema,
   },
   async (input): Promise<GetWebflowCollectionFieldsOutput> => {
     try {
-      // 1. Fetch Webflow integration credentials for the user
-      const integrations = await getIntegrations(input.userId);
-      const webflowIntegration = integrations.find(i => i.provider === 'Webflow');
-
-      if (!webflowIntegration) {
-        throw new Error('No Webflow integration found for this user.');
+      if (!input.apiKey) {
+        throw new Error('Webflow API key is required.');
       }
-      
-      const { apiKey } = webflowIntegration.credentials;
-      if (!apiKey) {
-        throw new Error('Webflow API key is missing from credentials.');
+       if (!input.collectionId) {
+        throw new Error('Webflow Collection ID is required.');
       }
 
-      // 2. Fetch the collection details, which include the fields
       const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}`, {
         method: 'GET',
         headers: {
             'accept': 'application/json',
-            'authorization': `Bearer ${apiKey}`,
+            'authorization': `Bearer ${input.apiKey}`,
         },
       });
 
@@ -50,19 +47,20 @@ export const getWebflowCollectionFieldsTool = ai.defineTool(
       
       const collectionData = await response.json();
       
-      const fields = collectionData.fields.map((field: any) => ({
+      const fields = collectionData.fields?.map((field: any) => ({
         id: field.id,
         displayName: field.displayName,
         slug: field.slug,
         type: field.type,
         isRequired: field.isRequired,
-      }));
+      })) || [];
 
       return { fields };
 
     } catch (error: any) {
       console.error('Error fetching Webflow collection fields:', error);
       return {
+        fields: [],
         error: error.message || 'An unknown error occurred while fetching collection fields.',
       };
     }

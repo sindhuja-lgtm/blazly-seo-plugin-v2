@@ -1,15 +1,17 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { getBlogPost, updateBlogPost, deleteBlogPost, getIntegrations } from '@/lib/firebase/firestoreService';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
+import { getWebflowCollectionFields } from '@/ai/tools/get-webflow-collection-fields-tool';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
+import type { WebflowField } from '@/ai/types';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
 import { Loader2, ArrowLeft, Trash2, FileUp, Share, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,7 +45,6 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertTitle } from '@/components/ui/alert';
 
 export default function EditBlogPage() {
   const params = useParams();
@@ -57,6 +58,13 @@ export default function EditBlogPage() {
   // Webflow state
   const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
   const [collectionId, setCollectionId] = useState('');
+  const [webflowFields, setWebflowFields] = useState<WebflowField[]>([]);
+  const [isFetchingFields, setIsFetchingFields] = useState(false);
+  const [fieldMappings, setFieldMappings] = useState({
+    content: '',
+    metaTitle: '',
+    metaDescription: '',
+  });
 
   // WordPress state
   const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
@@ -74,6 +82,30 @@ export default function EditBlogPage() {
     queryFn: () => getIntegrations(currentUser!.uid),
     enabled: !!currentUser,
   });
+
+  const webflowIntegration = useMemo(() => integrations?.find(i => i.provider === 'Webflow'), [integrations]);
+
+  // Fetch Webflow fields when collectionId changes
+  useEffect(() => {
+    if (collectionId.trim() && webflowIntegration?.credentials.apiKey) {
+      setIsFetchingFields(true);
+      getWebflowCollectionFields({
+        apiKey: webflowIntegration.credentials.apiKey,
+        collectionId: collectionId.trim()
+      })
+      .then(result => {
+        if (result.error) {
+          toast({ title: 'Error fetching fields', description: result.error, variant: 'destructive' });
+          setWebflowFields([]);
+        } else {
+          setWebflowFields(result.fields || []);
+        }
+      })
+      .finally(() => setIsFetchingFields(false));
+    } else {
+      setWebflowFields([]);
+    }
+  }, [collectionId, webflowIntegration, toast]);
 
   const updateMutation = useMutation({
     mutationFn: (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => 
@@ -102,23 +134,20 @@ export default function EditBlogPage() {
   
   const webflowPublishMutation = useMutation({
     mutationFn: () => {
-      if (!currentUser || !blog) throw new Error("User or blog data not available.");
-      if (!collectionId.trim()) {
-        throw new Error("Collection ID is required.");
-      }
-      
-      const webflowIntegration = integrations?.find(i => i.provider === 'Webflow');
-      if (!webflowIntegration || !webflowIntegration.credentials.apiKey) {
-        throw new Error("Webflow integration or API key not found.");
-      }
+      if (!blog || !webflowIntegration?.credentials.apiKey) throw new Error("Blog data or Webflow API key not available.");
+      if (!fieldMappings.content) throw new Error("Main Content field mapping is required.");
+
+      const slug = blog.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
 
       return publishToWebflow({
         apiKey: webflowIntegration.credentials.apiKey,
         collectionId,
         title: blog.title,
+        slug: slug,
         content: blog.content,
-        metaTitle: blog.metaTitle,
-        metaDescription: blog.metaDescription,
+        fieldMappings: fieldMappings,
+        blogMetaTitle: blog.metaTitle,
+        blogMetaDescription: blog.metaDescription,
       });
     },
     onSuccess: (result) => {
@@ -375,40 +404,83 @@ export default function EditBlogPage() {
 
       {/* Webflow Dialog */}
       <Dialog open={isWebflowPublishDialogOpen} onOpenChange={setIsWebflowPublishDialogOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Publish to Webflow</DialogTitle>
-                <DialogDescription>
-                    Enter your Webflow Collection ID to publish this post.
-                </DialogDescription>
-            </DialogHeader>
-            <div className="py-4 space-y-4">
-                <Alert>
-                    <Info className="h-4 w-4" />
-                    <AlertTitle>Heads Up!</AlertTitle>
-                    <div className="text-sm text-muted-foreground space-y-1">
-                        <p>For this to work, your Webflow CMS Collection must have fields with these exact slugs:</p>
-                        <ul className="list-disc pl-5">
-                            <li>`post-body` (for the Rich Text content)</li>
-                            <li>`meta-title` (for the SEO Title)</li>
-                            <li>`meta-description` (for the SEO Description)</li>
-                        </ul>
-                    </div>
-                </Alert>
-                <div className="space-y-2">
-                    <Label htmlFor="collection-id">Collection ID</Label>
-                    <Input id="collection-id" placeholder="e.g., 60c7e2..." value={collectionId} onChange={(e) => setCollectionId(e.target.value)} />
-                </div>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Publish to Webflow</DialogTitle>
+            <DialogDescription>
+              Map your blog content to your Webflow Collection fields.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="collection-id">Collection ID</Label>
+              <Input
+                id="collection-id"
+                placeholder="Enter your Webflow Collection ID"
+                value={collectionId}
+                onChange={(e) => setCollectionId(e.target.value)}
+              />
             </div>
-            <DialogFooter>
-                <DialogClose asChild>
-                    <Button type="button" variant="secondary">Cancel</Button>
-                </DialogClose>
-                <Button onClick={handlePublishToWebflow} disabled={webflowPublishMutation.isPending}>
-                    {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Publish Now
-                </Button>
-            </DialogFooter>
+            {isFetchingFields && <Loader2 className="animate-spin" />}
+            {webflowFields.length > 0 && !isFetchingFields && (
+              <>
+                <div className="space-y-2">
+                  <Label>Main Content (Rich Text)</Label>
+                  <Select
+                    onValueChange={(slug) => setFieldMappings(f => ({ ...f, content: slug }))}
+                    value={fieldMappings.content}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select a field..." /></SelectTrigger>
+                    <SelectContent>
+                      {webflowFields
+                        .filter(f => f.type === 'RichText')
+                        .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Meta Title (Plain Text)</Label>
+                  <Select
+                    onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaTitle: slug }))}
+                    value={fieldMappings.metaTitle}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                    <SelectContent>
+                      {webflowFields
+                        .filter(f => f.type === 'PlainText')
+                        .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Meta Description (Plain Text)</Label>
+                  <Select
+                    onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaDescription: slug }))}
+                    value={fieldMappings.metaDescription}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                    <SelectContent>
+                      {webflowFields
+                        .filter(f => f.type === 'PlainText')
+                        .map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">Cancel</Button>
+            </DialogClose>
+            <Button
+              onClick={handlePublishToWebflow}
+              disabled={webflowPublishMutation.isPending || isFetchingFields || !fieldMappings.content}
+            >
+              {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Publish Now
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       

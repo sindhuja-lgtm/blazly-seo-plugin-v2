@@ -9,54 +9,48 @@
 
 import { ai } from '@/ai/genkit';
 import {
-    WebflowPublisherInputSchema,
-    type WebflowPublisherInput,
-    WebflowPublisherOutputSchema,
-    type WebflowPublisherOutput
+    PublishToWebflowInputSchema as WebflowPublisherInputSchema,
+    type PublishToWebflowInput as WebflowPublisherInput,
+    PublishToWebflowOutputSchema as WebflowPublisherOutputSchema,
+    type PublishToWebflowOutput
 } from '@/ai/types';
 
 
 export const webflowPublisherTool = ai.defineTool(
   {
     name: 'webflowPublisherTool',
-    description: 'Publishes a blog post to a Webflow CMS collection.',
+    description: 'Publishes a blog post to a Webflow CMS collection using dynamic field mappings.',
     inputSchema: WebflowPublisherInputSchema,
     outputSchema: WebflowPublisherOutputSchema,
   },
   async (input): Promise<WebflowPublisherOutput> => {
     try {
-      if (!input.apiKey) {
-        throw new Error('Webflow API key is required.');
-      }
-      if (!input.collectionId) {
-        throw new Error('Webflow Collection ID is required.');
-      }
-      if (!input.content) {
-        throw new Error('Blog content is required to publish.');
+      if (!input.apiKey || !input.collectionId || !input.content || !input.fieldMappings.content) {
+        throw new Error('API Key, Collection ID, Content, and Content Field Slug are required.');
       }
 
-      // 1. Prepare the fields for the new CMS item, nested under a "fieldData" key.
+      // 1. Prepare the base fields for the new CMS item.
       const fieldData: { [key: string]: any } = {
         name: input.title,
         slug: input.slug,
-        'post-body': input.content, // Correctly assign the HTML content here
+        [input.fieldMappings.content]: input.content,
         _archived: false,
-        _draft: false, 
+        _draft: true, // Always publish as a draft first
       };
       
-      // Conditionally add meta title if value is provided
-      if (input.metaTitle) {
-        fieldData['meta-title'] = input.metaTitle;
+      // 2. Conditionally add meta title if mapping and value are provided
+      if (input.fieldMappings.metaTitle && input.blogMetaTitle) {
+        fieldData[input.fieldMappings.metaTitle] = input.blogMetaTitle;
       }
 
-      // Conditionally add meta description if value is provided
-      if (input.metaDescription) {
-        fieldData['meta-description'] = input.metaDescription;
+      // 3. Conditionally add meta description if mapping and value are provided
+      if (input.fieldMappings.metaDescription && input.blogMetaDescription) {
+        fieldData[input.fieldMappings.metaDescription] = input.blogMetaDescription;
       }
 
       const payload = { fieldData };
       
-      // 2. Create the new item in the specified collection using fetch
+      // 4. Create the new item in the specified collection using fetch
       const response = await fetch(`https://api.webflow.com/v2/collections/${input.collectionId}/items`, {
         method: 'POST',
         headers: {
@@ -79,10 +73,6 @@ export const webflowPublisherTool = ai.defineTool(
             errorMessage += ` Problems: ${errorData.problems.join(', ')}`;
         }
         
-        // This makes the error message more specific for the user.
-        if (response.status === 403 && errorMessage.includes('Forbidden')) {
-            errorMessage = "Publishing failed. This may be due to your Webflow site plan not supporting API access or the API token missing 'cms:write' permissions. Please check your Webflow settings.";
-        }
         throw new Error(errorMessage);
       }
 

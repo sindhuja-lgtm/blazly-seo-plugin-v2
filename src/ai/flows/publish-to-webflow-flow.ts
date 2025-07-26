@@ -47,8 +47,9 @@ const publishToWebflowFlow = ai.defineFlow(
         title: input.title,
         slug: slug,
         content: input.content,
-        metaTitle: input.metaTitle,
-        metaDescription: input.metaDescription,
+        fieldMappings: input.fieldMappings,
+        blogMetaTitle: input.blogMetaTitle,
+        blogMetaDescription: input.blogMetaDescription,
       });
 
       if (result && !result.success) {

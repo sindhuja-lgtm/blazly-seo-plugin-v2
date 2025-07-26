@@ -328,13 +328,13 @@ export type VerifyWebflowCredentialsOutput = z.infer<typeof VerifyWebflowCredent
 
 // Webflow: Publisher Tool
 export const WebflowPublisherInputSchema = z.object({
-  apiKey: z.string().describe('The API key for the Webflow account.'),
-  collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
-  title: z.string().describe('The title of the blog post, which will be used for the "name" field.'),
-  slug: z.string().describe('The URL-friendly slug for the blog post.'),
-  content: z.string().describe('The full HTML content of the blog post for the rich text field.'),
-  metaTitle: z.string().optional().describe('The meta title for the blog post.'),
-  metaDescription: z.string().optional().describe('The meta description for the blog post.'),
+    apiKey: z.string().describe('The API key for the Webflow account.'),
+    collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
+    title: z.string().describe('The title of the blog post, which will be used for the "name" field.'),
+    slug: z.string().describe('The URL-friendly slug for the blog post.'),
+    content: z.string().describe('The full HTML content of the blog post for the rich text field.'),
+    metaTitle: z.string().optional().describe('The meta title for the blog post.'),
+    metaDescription: z.string().optional().describe('The meta description for the blog post.'),
 });
 export type WebflowPublisherInput = z.infer<typeof WebflowPublisherInputSchema>;
 
@@ -366,7 +366,7 @@ export type GetWebflowCollectionsOutput = z.infer<typeof GetWebflowCollectionsOu
 
 // Webflow: Get Collection Fields Tool
 export const GetWebflowCollectionFieldsInputSchema = z.object({
-  userId: z.string().describe('The user ID to fetch credentials for.'),
+  apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the collection to fetch fields from.'),
 });
 export type GetWebflowCollectionFieldsInput = z.infer<typeof GetWebflowCollectionFieldsInputSchema>;
@@ -391,9 +391,15 @@ export const PublishToWebflowInputSchema = z.object({
   apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
   title: z.string().describe('The title of the blog post.'),
+  slug: z.string().describe('The URL-friendly slug for the blog post.'),
   content: z.string().describe('The full HTML content of the blog post.'),
-  metaTitle: z.string().optional().describe('The meta title for the blog post.'),
-  metaDescription: z.string().optional().describe('The meta description for the blog post.'),
+  fieldMappings: z.object({
+    content: z.string().describe('The slug of the rich text field for the main blog content.'),
+    metaTitle: z.string().optional().describe('The slug of the plain text field for the meta title.'),
+    metaDescription: z.string().optional().describe('The slug of the plain text field for the meta description.'),
+  }),
+  blogMetaTitle: z.string().optional().describe('The actual meta title value.'),
+  blogMetaDescription: z.string().optional().describe('The actual meta description value.'),
 });
 export type PublishToWebflowInput = z.infer<typeof PublishToWebflowInputSchema>;
 
