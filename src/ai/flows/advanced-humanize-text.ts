@@ -34,7 +34,7 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
 
 1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, and prior AI feedback). Internalize these constraints.
 2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of all rules listed below. Be extremely meticulous.
-3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. Preserve the original HTML structure (headings, paragraphs, lists). **Crucially, do NOT include a main title or an <h1> tag in your rewritten content. The content should start with a subheading (like <h2>) or a paragraph (<p>).**
+3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. **Crucially, do NOT include a main title or an <h1> tag in your rewritten content. The content MUST start with a paragraph tag (<p>). Do not start with a heading.**
 4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
 5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
 
@@ -190,3 +190,5 @@ const advancedHumanizeTextFlow = ai.defineFlow(
     }
   }
 );
+
+    

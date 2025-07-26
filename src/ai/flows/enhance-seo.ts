@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI agent that enhances on-page SEO of a blog post based on analysis feedback.
@@ -49,9 +50,10 @@ const enhanceSeoPrompt = ai.definePrompt({
 2.  **Rewrite Meta Title**: Rewrite the meta title to be between 50-60 characters and include the primary keyword, ideally near the beginning. It must be compelling.
 3.  **Rewrite Meta Description**: Rewrite the meta description to be between 150-160 characters. It must include the primary keyword naturally and be highly compelling to encourage clicks from search results.
 4.  **Rewrite HTML Content**: Rewrite the full HTML content. This is a deep rewrite, not just minor edits.
+    *   **CRITICAL STRUCTURE RULE:** The rewritten HTML content MUST start with a paragraph tag (<p>). Do not start with a heading.
     *   **Integrate Keywords**: Naturally weave the primary keyword into the H1 tag, at least one H2/H3 subheading, and within the first 100 words of the content. Ensure it appears naturally elsewhere.
     *   **Satisfy Search Intent**: Make sure the content comprehensively answers the likely questions a user searching for the primary keyword would have.
-    *   **Improve Readability**: Maintain a clear structure with headings (H1, H2, H3), short paragraphs, and lists.
+    *   **Improve Readability**: Maintain a clear structure with headings (H2, H3), short paragraphs, and lists.
     *   **Preserve Meaning**: Do NOT change the core message, facts, or tone of the original blog post. The goal is to enhance its SEO, not write a new article.
 5.  **Final Output**: Provide the rewritten, perfectly optimized content in the specified JSON format.
 
@@ -82,3 +84,5 @@ const enhanceSeoFlow = ai.defineFlow(
     }
   }
 );
+
+    

@@ -190,7 +190,7 @@ Competitor URLs Content for Comparison Table:
 {{/if}}
 
 **Final Output Formatting (HTML):**
-- The blog post content should start with an <h2> or <p> tag. Do NOT include the main blog title (which is '{{{blogTitle}}}') as an <h1> tag within the 'blogPost' field. The title will be handled separately.
+- The blog post content MUST start with a <p> tag. Do not start with a heading. Do NOT include the main blog title (which is '{{{blogTitle}}}') as an <h1> tag within the 'blogPost' field. The title will be handled separately.
 - Use <p>, <ul>, <ol>, <li>, <strong>. Do NOT use markdown.
 - Embed multimedia/link placeholders as HTML comments.
 - **CRITICAL**: The generated blog content MUST go in the 'blogPost' field.
@@ -298,3 +298,5 @@ const generateBlogPostFlow = ai.defineFlow(
     };
   }
 );
+
+    

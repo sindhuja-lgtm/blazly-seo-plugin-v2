@@ -106,7 +106,8 @@ const textToHtmlPrompt = ai.definePrompt({
   prompt: `Convert the following rewritten plain text into well-structured HTML.
 
 Guidelines:
-- **Do NOT include the main blog title ("{{blogTitle}}") or an <h1> tag.** The content should begin with the first paragraph or an <h2> subheading.
+- **Do NOT include the main blog title ("{{blogTitle}}") or an <h1> tag.**
+- **The content MUST begin with a paragraph tag (<p>). Do not start with a heading.**
 - Use <h2>, <h3>, and <h4> for headings as appropriate, based on the structure implied by the plain text.
 - Use <p> for paragraphs. Ensure distinct paragraphs in the plain text (separated by newlines) become distinct <p> tags.
 - Use <ul> with <li> for bullet points (lines typically starting with '*' or '-').
@@ -166,3 +167,5 @@ const rewritePlagiarismFreeFlow = ai.defineFlow(
     return { rewrittenHtmlContent: finalHtmlOutput };
   }
 );
+
+    
