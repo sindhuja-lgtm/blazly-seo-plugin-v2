@@ -301,3 +301,19 @@ export const saveToKnowledgeBase = async (itemData: Omit<KnowledgeBaseItem, 'id'
   });
   return docRef.id;
 };
+
+export const getKnowledgeBaseItems = async (userId: string): Promise<KnowledgeBaseItem[]> => {
+    const q = query(knowledgeBaseCollection, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+    const items: KnowledgeBaseItem[] = [];
+    querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      items.push({
+        id: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate(),
+        updatedAt: data.updatedAt?.toDate(),
+      } as KnowledgeBaseItem);
+    });
+    return items;
+};
