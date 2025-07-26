@@ -11,6 +11,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { parse } from 'node-html-parser';
 
 export const FetchUrlContentInputSchema = z.object({
   url: z.string().url().describe('The URL to fetch content from.'),
@@ -19,7 +20,7 @@ export type FetchUrlContentInput = z.infer<typeof FetchUrlContentInputSchema>;
 
 export const FetchUrlContentOutputSchema = z.object({
   url: z.string().url().describe('The original URL that was fetched.'),
-  htmlContent: z.string().optional().describe('The fetched HTML content of the page.'),
+  htmlContent: z.string().optional().describe('The fetched and cleaned HTML content of the page.'),
   error: z.string().optional().describe('An error message if fetching failed.'),
 });
 export type FetchUrlContentOutput = z.infer<typeof FetchUrlContentOutputSchema>;
@@ -27,7 +28,7 @@ export type FetchUrlContentOutput = z.infer<typeof FetchUrlContentOutputSchema>;
 export const fetchUrlContentTool = ai.defineTool(
   {
     name: 'fetchUrlContentTool',
-    description: 'Fetches the HTML content of a given URL. Returns the HTML content or an error message.',
+    description: 'Fetches and cleans the main HTML content of a given URL. Returns the HTML content or an error message.',
     inputSchema: FetchUrlContentInputSchema,
     outputSchema: FetchUrlContentOutputSchema,
   },
@@ -50,11 +51,40 @@ export const fetchUrlContentTool = ai.defineTool(
         return { url, error: `URL did not return HTML content. Content-Type: ${contentType}` };
       }
 
-      const htmlContent = await response.text();
-      if (!htmlContent.trim()) {
+      const rawHtml = await response.text();
+      if (!rawHtml.trim()) {
         return { url, error: 'Fetched HTML content is empty or whitespace.' };
       }
-      return { url, htmlContent };
+      
+      const root = parse(rawHtml);
+
+      // Attempt to find the main content of the article
+      let mainContent =
+        root.querySelector('article') ||
+        root.querySelector('main') ||
+        root.querySelector('[role="main"]') ||
+        root.querySelector('#main') ||
+        root.querySelector('#content') ||
+        root.querySelector('.post-content') ||
+        root.querySelector('.entry-content');
+      
+      // If a main content block is found, use it. Otherwise, fall back to the body.
+      const contentSource = mainContent || root.querySelector('body');
+
+      if (!contentSource) {
+        return { url, error: "Could not find a 'body' or main content element in the HTML." };
+      }
+      
+      // Remove unwanted tags like scripts, styles, navs, footers, etc.
+      contentSource.querySelectorAll('script, style, nav, footer, header, aside, .sidebar').forEach(el => el.remove());
+
+      const cleanedHtml = contentSource.innerHTML.trim();
+
+      if (!cleanedHtml) {
+        return { url, error: 'After cleaning, the main content is empty.' };
+      }
+
+      return { url, htmlContent: cleanedHtml };
 
     } catch (err: any) {
       if (err.name === 'TimeoutError') {

@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { fetchUrlContent } from '@/ai/flows/fetch-url-content-flow';
 import { saveToKnowledgeBase } from '@/lib/firebase/firestoreService';
@@ -28,11 +28,11 @@ export default function BrainPage() {
         toast({ title: 'Error Fetching Content', description: data.error, variant: 'destructive' });
         return;
       }
-      // Basic title extraction from HTML
-      const titleMatch = data.htmlContent?.match(/<title>(.*?)<\/title>/);
-      setSourceTitle(titleMatch ? titleMatch[1] : 'Untitled');
+      // Since the tool now returns cleaned content, we don't need to parse for title here.
+      // We'll use the URL as the title for now.
+      setSourceTitle(url);
       setContent(data.htmlContent || '');
-      toast({ title: 'Content Fetched!', description: 'You can now edit the content in the editor.' });
+      toast({ title: 'Content Fetched!', description: 'You can now edit the cleaned content in the editor.' });
     },
     onError: (error) => {
       toast({ title: 'Fetch Failed', description: error.message, variant: 'destructive' });
@@ -83,7 +83,7 @@ export default function BrainPage() {
             <BrainCircuit className="w-8 h-8 text-primary" />
             <CardTitle>Brain - Knowledge Extractor</CardTitle>
           </div>
-          <CardDescription>Enter a URL to scrape its content, edit it, and save it to your knowledge base.</CardDescription>
+          <CardDescription>Enter a URL to scrape its main content, edit it, and save it to your knowledge base.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
@@ -116,7 +116,7 @@ export default function BrainPage() {
           <CardTitle>Content Editor</CardTitle>
           <CardDescription>
             {fetchContentMutation.isPending
-              ? 'Fetching content...'
+              ? 'Fetching and cleaning content...'
               : 'The scraped content from the URL will appear here for editing.'}
           </CardDescription>
         </CardHeader>
