@@ -33,10 +33,12 @@ export const webflowPublisherTool = ai.defineTool(
       const fieldData: { [key: string]: any } = {
         name: input.title,
         slug: input.slug,
-        'post-body': input.content, // Hardcoded standard slug
         _archived: false,
         _draft: true, // Create as a draft to work with standard CMS permissions.
       };
+
+      // Assign the main content to the standardized 'post-body' slug.
+      fieldData['post-body'] = input.content;
 
       // Conditionally add meta title if value is provided
       if (input.metaTitle) {
