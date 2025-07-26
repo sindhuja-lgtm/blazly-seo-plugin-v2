@@ -38,16 +38,17 @@ export const webflowPublisherTool = ai.defineTool(
       };
 
       // Assign the main content to the standardized 'post-body' slug.
+      // This is the corrected line.
       fieldData['post-body'] = input.content;
 
       // Conditionally add meta title if value is provided
       if (input.metaTitle) {
-        fieldData['meta-title'] = input.metaTitle; // Hardcoded standard slug
+        fieldData['meta-title'] = input.metaTitle;
       }
 
       // Conditionally add meta description if value is provided
       if (input.metaDescription) {
-        fieldData['meta-description'] = input.metaDescription; // Hardcoded standard slug
+        fieldData['meta-description'] = input.metaDescription;
       }
 
       const payload = { fieldData };
