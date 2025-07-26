@@ -14,7 +14,6 @@ import {
     WebflowPublisherOutputSchema,
     type WebflowPublisherOutput
 } from '@/ai/types';
-import {htmlToJson} from 'html-to-json-parser';
 
 
 export const webflowPublisherTool = ai.defineTool(
@@ -38,9 +37,7 @@ export const webflowPublisherTool = ai.defineTool(
         _draft: false, 
       };
 
-      // Convert HTML content to the JSON structure Webflow expects for Rich Text fields
-      const richTextJson = await htmlToJson(input.content);
-      fieldData['post-body'] = richTextJson;
+      fieldData['post-body'] = input.content;
 
 
       // Conditionally add meta title if value is provided
