@@ -24,5 +24,7 @@ import '@/ai/flows/verify-webflow-credentials.ts';
 import '@/ai/tools/get-webflow-collections-tool.ts';
 import '@/ai/tools/get-webflow-collection-fields-tool.ts';
 import '@/ai/flows/publish-to-webflow-flow.ts';
-
+import '@/ai/flows/verify-wordpress-credentials.ts';
+import '@/ai/tools/wordpress-publisher-tool.ts';
+import '@/ai/flows/publish-to-wordpress-flow.ts';
     
