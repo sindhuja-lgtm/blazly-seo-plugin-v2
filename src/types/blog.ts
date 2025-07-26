@@ -9,10 +9,11 @@ export type Blog = {
   primaryKeyword?: string;
   secondaryKeywords?: string[];
   aiScore?: number;
+  seoScore?: number;
   humanizationCount?: number;
   createdAt: Date;
   updatedAt: Date;
   writerName?: string;
   tone?: string;
-  status: 'Published' | 'Draft' | 'Not Published';
+  status: 'Published' | 'Draft' | 'Generated' | 'Not Published';
 };

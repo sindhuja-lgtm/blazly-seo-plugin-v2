@@ -9,6 +9,8 @@ import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
+import { analyzeOnPageSEO } from '@/ai/flows/analyze-seo-onpage';
+import { enhanceSeo } from '@/ai/flows/enhance-seo';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
 import { getWebflowCollectionFields } from '@/ai/tools/get-webflow-collection-fields-tool';
@@ -48,7 +50,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published' | 'Draft';
+type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error' | 'Published' | 'Draft' | 'OptimizingSEO' | 'Finalizing';
 
 interface TopicState {
     status: TopicStatus;
@@ -56,6 +58,7 @@ interface TopicState {
     errorMessage?: string;
     humanizationPass?: number;
     aiScore?: number;
+    seoScore?: number;
     content?: string;
     metaTitle?: string;
     metaDescription?: string;
@@ -131,6 +134,7 @@ export default function DeployPage() {
                     status: existingBlog.status === 'Published' ? 'Published' : (existingBlog.status === 'Draft' ? 'Draft' : 'Generated'),
                     blogId: existingBlog.id, 
                     aiScore: existingBlog.aiScore,
+                    seoScore: existingBlog.seoScore,
                     content: existingBlog.content,
                     metaTitle: existingBlog.metaTitle,
                     metaDescription: existingBlog.metaDescription,
@@ -173,17 +177,15 @@ export default function DeployPage() {
                 throw new Error("Blog generation failed to produce content.");
             }
 
-            // 2. Iteratively humanize the content
             let currentHtml = generatedResult.blogPost;
-            let aiScore = 100;
+            let currentMetaTitle = generatedResult.metaTitle;
+            let currentMetaDescription = generatedResult.metaDescription;
+
+            // 2. Iteratively humanize the content
+            const initialAnalysis = await analyzeContentAuthenticity({ textContent: convertHtmlToText(currentHtml) });
+            let aiScore = initialAnalysis.aiLikelihoodScore;
             let humanizationPass = 0;
             const MAX_PASSES = 5;
-
-            // Get initial AI score
-            const initialAnalysis = await analyzeContentAuthenticity({
-                textContent: convertHtmlToText(currentHtml),
-            });
-            aiScore = initialAnalysis.aiLikelihoodScore;
 
             while (aiScore >= 10 && humanizationPass < MAX_PASSES) {
                 humanizationPass++;
@@ -197,7 +199,7 @@ export default function DeployPage() {
                     htmlContent: currentHtml,
                     blogTitle: topic.title,
                     tone: 'Storytelling',
-                    aiAnalysisFeedback: initialAnalysis,
+                    aiAnalysisFeedback: humanizationPass === 1 ? initialAnalysis : undefined,
                     humanizationLevel: humanizationPass,
                 });
 
@@ -205,11 +207,48 @@ export default function DeployPage() {
                     throw new Error(humanizedResult.error || "Humanization failed during loop.");
                 }
                 currentHtml = humanizedResult.humanizedHtmlContent;
-                
                 aiScore = Math.floor(aiScore / 2);
             }
+
+            // 3. Optimize for SEO
+            setTopicState(topic.title, { status: 'OptimizingSEO', aiScore });
+            const seoAnalysis = await analyzeOnPageSEO({
+                htmlContent: currentHtml,
+                metaTitle: currentMetaTitle,
+                metaDescription: currentMetaDescription,
+                primaryKeyword: topic.primaryKeyword
+            });
+
+            const enhancedSeoResult = await enhanceSeo({
+                htmlContent: currentHtml,
+                metaTitle: currentMetaTitle,
+                metaDescription: currentMetaDescription,
+                primaryKeyword: topic.primaryKeyword,
+                seoAnalysis: seoAnalysis
+            });
+
+            // 4. Final humanization pass
+            setTopicState(topic.title, { status: 'Finalizing' });
+            const finalHumanization = await advancedHumanizeText({
+                htmlContent: enhancedSeoResult.enhancedHtmlContent,
+                blogTitle: topic.title,
+                primaryKeyword: topic.primaryKeyword,
+                tone: 'Storytelling',
+                humanizationLevel: humanizationPass + 1,
+            });
+
+            currentHtml = finalHumanization.humanizedHtmlContent || enhancedSeoResult.enhancedHtmlContent;
+            currentMetaTitle = enhancedSeoResult.enhancedMetaTitle;
+            currentMetaDescription = enhancedSeoResult.enhancedMetaDescription;
+
+            const finalSeoCheck = await analyzeOnPageSEO({
+                htmlContent: currentHtml,
+                metaTitle: currentMetaTitle,
+                metaDescription: currentMetaDescription,
+                primaryKeyword: topic.primaryKeyword
+            });
             
-            // 3. Save the final blog post to Firestore
+            // 5. Save the final blog post to Firestore
             const blogId = await addBlogPost({
                 userId: currentUser.uid,
                 title: topic.title,
@@ -217,17 +256,18 @@ export default function DeployPage() {
                 primaryKeyword: topic.primaryKeyword,
                 secondaryKeywords: topic.secondaryKeywords,
                 aiScore: aiScore,
-                humanizationCount: humanizationPass,
+                seoScore: finalSeoCheck.seoScore,
+                humanizationCount: humanizationPass + 1,
                 tone: 'Storytelling',
-                status: 'Not Published',
-                metaTitle: generatedResult.metaTitle,
-                metaDescription: generatedResult.metaDescription,
+                status: 'Generated',
+                metaTitle: currentMetaTitle,
+                metaDescription: currentMetaDescription,
             });
 
-            return { ...topic, blogId, aiScore, content: currentHtml, metaTitle: generatedResult.metaTitle, metaDescription: generatedResult.metaDescription };
+            return { ...topic, blogId, aiScore, seoScore: finalSeoCheck.seoScore, content: currentHtml, metaTitle: currentMetaTitle, metaDescription: currentMetaDescription };
         },
         onSuccess: (data) => {
-            setTopicState(data.title, { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore, content: data.content, metaTitle: data.metaTitle, metaDescription: data.metaDescription });
+            setTopicState(data.title, { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore, seoScore: data.seoScore, content: data.content, metaTitle: data.metaTitle, metaDescription: data.metaDescription });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
@@ -455,25 +495,15 @@ export default function DeployPage() {
                     </div>
                 );
             case 'Generating':
-                return (
-                    <Badge variant="secondary">
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Generating...
-                    </Badge>
-                );
+                return <Badge variant="secondary"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Generating...</Badge>;
             case 'Humanizing':
-                 return (
-                    <Badge variant="secondary">
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Humanizing (Pass #{topic.humanizationPass})...
-                    </Badge>
-                );
+                 return <Badge variant="secondary"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Humanizing (Pass #{topic.humanizationPass})...</Badge>;
+            case 'OptimizingSEO':
+                 return <Badge variant="secondary"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Optimizing SEO...</Badge>;
+            case 'Finalizing':
+                 return <Badge variant="secondary"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Finalizing...</Badge>;
             case 'Error':
-                return (
-                    <Badge variant="destructive">
-                        Error
-                    </Badge>
-                );
+                return <Badge variant="destructive">Error</Badge>;
             case 'Pending':
             default:
                  return <Badge variant="outline">Pending</Badge>;
@@ -485,7 +515,7 @@ export default function DeployPage() {
             <div className="flex flex-wrap gap-4 justify-between items-center mb-4">
                 <div>
                   <h1 className="text-3xl font-bold">Deploy Strategy: {deploy.keyword}</h1>
-                  <p className="text-muted-foreground">Generate all your blog posts with a single click.</p>
+                  <p className="text-muted-foreground">Generate, optimize, and publish your content all in one place.</p>
                 </div>
                  <Button asChild variant="outline">
                     <Link href="/dashboard/saved-strategies">
@@ -498,7 +528,7 @@ export default function DeployPage() {
             <Card className="mb-8 shadow-lg">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3"><Bot className="w-6 h-6"/>Auto-Blog Generator</CardTitle>
-                    <CardDescription>Click the button below to generate all pending blog posts. The AI will automatically humanize each post until its AI score is below 10%.</CardDescription>
+                    <CardDescription>Click the button to generate all pending posts. The AI will humanize, optimize for SEO, and polish each one.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {isGeneratingAll && (
@@ -552,7 +582,7 @@ export default function DeployPage() {
                                         {index === 0 ? <Anchor className="w-5 h-5 text-primary" /> : <Star className="w-5 h-5 text-primary" />}
                                         {topic.title}
                                     </CardTitle>
-                                    <div className="flex items-center gap-4 text-sm text-muted-foreground mt-2">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-2">
                                         <div className="flex items-center gap-1.5">
                                             <CalendarDays className="h-4 w-4"/>
                                             <span>{topic.publishDate}</span>
@@ -572,14 +602,23 @@ export default function DeployPage() {
                                                 </PopoverContent>
                                             </Popover>
                                         </div>
-                                        <span>|</span>
+                                        <span className="hidden sm:inline">|</span>
                                         <span>{topic.primaryKeyword}</span>
                                         {topic.aiScore !== undefined && (
                                             <>
-                                                <span>|</span>
+                                                <span className="hidden sm:inline">|</span>
                                                 <Badge variant="outline" className="flex items-center gap-1.5">
                                                     <ShieldCheck className="h-4 w-4 text-green-500"/>
                                                     AI Score: {topic.aiScore}%
+                                                </Badge>
+                                            </>
+                                        )}
+                                        {topic.seoScore !== undefined && (
+                                             <>
+                                                <span className="hidden sm:inline">|</span>
+                                                <Badge variant="outline" className="flex items-center gap-1.5">
+                                                    <CheckCircle className="h-4 w-4 text-blue-500"/>
+                                                    SEO Score: {topic.seoScore}%
                                                 </Badge>
                                             </>
                                         )}

@@ -35,7 +35,7 @@ export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt
     ...blogData,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-    status: blogData.status || 'Not Published',
+    status: blogData.status || 'Generated',
   });
   return docRef.id;
 };
