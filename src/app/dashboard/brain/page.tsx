@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { fetchUrlContent } from '@/ai/flows/fetch-url-content-flow';
+import { formatScrapedContent } from '@/ai/flows/format-scraped-content';
 import { saveToKnowledgeBase } from '@/lib/firebase/firestoreService';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,22 +21,34 @@ export default function BrainPage() {
   const [url, setUrl] = useState('');
   const [content, setContent] = useState('');
   const [sourceTitle, setSourceTitle] = useState('');
+  const [isFormatting, setIsFormatting] = useState(false);
 
   const fetchContentMutation = useMutation({
-    mutationFn: (urlToFetch: string) => fetchUrlContent({ url: urlToFetch }),
-    onSuccess: (data) => {
-      if (data.error) {
-        toast({ title: 'Error Fetching Content', description: data.error, variant: 'destructive' });
-        return;
+    mutationFn: async (urlToFetch: string) => {
+      // Step 1: Fetch the raw, cleaned HTML
+      const fetchResult = await fetchUrlContent({ url: urlToFetch });
+      if (fetchResult.error || !fetchResult.htmlContent) {
+        throw new Error(fetchResult.error || 'Failed to fetch content.');
       }
-      // Since the tool now returns cleaned content, we don't need to parse for title here.
-      // We'll use the URL as the title for now.
+
+      // Step 2: Format the fetched HTML using the new flow
+      setIsFormatting(true);
+      const formatResult = await formatScrapedContent({ htmlContent: fetchResult.htmlContent });
+      if (formatResult.formattedHtmlContent === null) {
+          throw new Error('Failed to format the scraped content.');
+      }
+      return { ...fetchResult, formattedContent: formatResult.formattedHtmlContent };
+    },
+    onSuccess: (data) => {
       setSourceTitle(url);
-      setContent(data.htmlContent || '');
-      toast({ title: 'Content Fetched!', description: 'You can now edit the cleaned content in the editor.' });
+      setContent(data.formattedContent || '');
+      toast({ title: 'Content Fetched!', description: 'You can now edit the formatted content in the editor.' });
     },
     onError: (error) => {
       toast({ title: 'Fetch Failed', description: error.message, variant: 'destructive' });
+    },
+    onSettled: () => {
+        setIsFormatting(false);
     }
   });
 
@@ -74,6 +87,8 @@ export default function BrainPage() {
     }
   }
 
+  const isProcessing = fetchContentMutation.isPending || isFormatting;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
       {/* Left Panel */}
@@ -83,7 +98,7 @@ export default function BrainPage() {
             <BrainCircuit className="w-8 h-8 text-primary" />
             <CardTitle>Brain - Knowledge Extractor</CardTitle>
           </div>
-          <CardDescription>Enter a URL to scrape its main content, edit it, and save it to your knowledge base.</CardDescription>
+          <CardDescription>Enter a URL to scrape, format, and edit its main content for your knowledge base.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
@@ -96,8 +111,8 @@ export default function BrainPage() {
                 onChange={(e) => setUrl(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleFetchContent()}
               />
-              <Button onClick={handleFetchContent} disabled={fetchContentMutation.isPending}>
-                {fetchContentMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <LinkIcon className="h-5 w-5" />}
+              <Button onClick={handleFetchContent} disabled={isProcessing}>
+                {isProcessing ? <Loader2 className="h-5 w-5 animate-spin" /> : <LinkIcon className="h-5 w-5" />}
               </Button>
             </div>
           </div>
@@ -115,13 +130,11 @@ export default function BrainPage() {
         <CardHeader>
           <CardTitle>Content Editor</CardTitle>
           <CardDescription>
-            {fetchContentMutation.isPending
-              ? 'Fetching and cleaning content...'
-              : 'The scraped content from the URL will appear here for editing.'}
+            {fetchContentMutation.isPending ? 'Fetching content...' : (isFormatting ? 'Formatting content...' : 'The formatted content from the URL will appear here for editing.')}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {fetchContentMutation.isPending ? (
+          {isProcessing ? (
             <div className="flex justify-center items-center h-96">
               <Loader2 className="w-12 h-12 animate-spin text-primary" />
             </div>
@@ -130,7 +143,7 @@ export default function BrainPage() {
               value={content}
               onChange={setContent}
               onRegenerate={handleRegenerate}
-              isGenerating={fetchContentMutation.isPending}
+              isGenerating={isProcessing}
             />
           )}
         </CardContent>
