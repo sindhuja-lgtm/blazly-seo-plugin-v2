@@ -28,27 +28,24 @@ export const webflowPublisherTool = ai.defineTool(
       if (!input.apiKey) {
         throw new Error('Webflow API key is required.');
       }
-      if (!input.richTextFieldSlug) {
-        throw new Error('The slug for the rich text field is required.');
-      }
 
       // 1. Prepare the fields for the new CMS item, nested under a "fieldData" key.
       const fieldData: { [key: string]: any } = {
         name: input.title,
         slug: input.slug,
-        [input.richTextFieldSlug]: input.content,
+        'post-body': input.content, // Hardcoded standard slug
         _archived: false,
         _draft: true, // Create as a draft to work with standard CMS permissions.
       };
 
-      // Conditionally add meta title if slug and value are provided
-      if (input.metaTitleSlug && input.metaTitle) {
-        fieldData[input.metaTitleSlug] = input.metaTitle;
+      // Conditionally add meta title if value is provided
+      if (input.metaTitle) {
+        fieldData['meta-title'] = input.metaTitle; // Hardcoded standard slug
       }
 
-      // Conditionally add meta description if slug and value are provided
-      if (input.metaDescriptionSlug && input.metaDescription) {
-        fieldData[input.metaDescriptionSlug] = input.metaDescription;
+      // Conditionally add meta description if value is provided
+      if (input.metaDescription) {
+        fieldData['meta-description'] = input.metaDescription; // Hardcoded standard slug
       }
 
       const payload = { fieldData };

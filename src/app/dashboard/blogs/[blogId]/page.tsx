@@ -11,7 +11,7 @@ import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
-import { Loader2, ArrowLeft, Trash2, FileUp, Share } from 'lucide-react';
+import { Loader2, ArrowLeft, Trash2, FileUp, Share, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -43,6 +43,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 
 export default function EditBlogPage() {
   const params = useParams();
@@ -56,10 +57,6 @@ export default function EditBlogPage() {
   // Webflow state
   const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
   const [collectionId, setCollectionId] = useState('');
-  const [richTextFieldSlug, setRichTextFieldSlug] = useState('');
-  const [metaTitleSlug, setMetaTitleSlug] = useState('');
-  const [metaDescriptionSlug, setMetaDescriptionSlug] = useState('');
-
 
   // WordPress state
   const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
@@ -106,8 +103,8 @@ export default function EditBlogPage() {
   const webflowPublishMutation = useMutation({
     mutationFn: () => {
       if (!currentUser || !blog) throw new Error("User or blog data not available.");
-      if (!collectionId.trim() || !richTextFieldSlug.trim()) {
-        throw new Error("Collection ID and Rich Text Field Slug are required.");
+      if (!collectionId.trim()) {
+        throw new Error("Collection ID is required.");
       }
       
       const webflowIntegration = integrations?.find(i => i.provider === 'Webflow');
@@ -120,11 +117,8 @@ export default function EditBlogPage() {
         collectionId,
         title: blog.title,
         content: blog.content,
-        richTextFieldSlug,
         metaTitle: blog.metaTitle,
         metaDescription: blog.metaDescription,
-        metaTitleSlug: metaTitleSlug.trim() || undefined,
-        metaDescriptionSlug: metaDescriptionSlug.trim() || undefined,
       });
     },
     onSuccess: (result) => {
@@ -385,25 +379,25 @@ export default function EditBlogPage() {
             <DialogHeader>
                 <DialogTitle>Publish to Webflow</DialogTitle>
                 <DialogDescription>
-                    Enter your Webflow Collection details to publish this post.
+                    Enter your Webflow Collection ID to publish this post.
                 </DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
+                <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertTitle>Heads Up!</AlertTitle>
+                    <div className="text-sm text-muted-foreground space-y-1">
+                        <p>For this to work, your Webflow CMS Collection must have fields with these exact slugs:</p>
+                        <ul className="list-disc pl-5">
+                            <li>`post-body` (for the Rich Text content)</li>
+                            <li>`meta-title` (for the SEO Title)</li>
+                            <li>`meta-description` (for the SEO Description)</li>
+                        </ul>
+                    </div>
+                </Alert>
                 <div className="space-y-2">
                     <Label htmlFor="collection-id">Collection ID</Label>
                     <Input id="collection-id" placeholder="e.g., 60c7e2..." value={collectionId} onChange={(e) => setCollectionId(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="rich-text-slug">Rich Text Field Slug</Label>
-                    <Input id="rich-text-slug" placeholder="e.g., post-body" value={richTextFieldSlug} onChange={(e) => setRichTextFieldSlug(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="meta-title-slug">Meta Title Field Slug (Optional)</Label>
-                    <Input id="meta-title-slug" placeholder="e.g., meta-title" value={metaTitleSlug} onChange={(e) => setMetaTitleSlug(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="meta-desc-slug">Meta Description Field Slug (Optional)</Label>
-                    <Input id="meta-desc-slug" placeholder="e.g., meta-description" value={metaDescriptionSlug} onChange={(e) => setMetaDescriptionSlug(e.target.value)} />
                 </div>
             </div>
             <DialogFooter>
