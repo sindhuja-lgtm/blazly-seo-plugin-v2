@@ -318,3 +318,8 @@ export const getKnowledgeBaseItems = async (userId: string): Promise<KnowledgeBa
     // Sort client-side to avoid needing a composite index in Firestore
     return items.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
+
+export const deleteKnowledgeBaseItem = async (itemId: string): Promise<void> => {
+    const docRef = doc(db, 'knowledge_base_items', itemId);
+    await deleteDoc(docRef);
+};

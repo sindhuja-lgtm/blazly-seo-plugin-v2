@@ -6,18 +6,29 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { fetchUrlContent } from '@/ai/flows/fetch-url-content-flow';
 import { formatScrapedContent } from '@/ai/flows/format-scraped-content';
-import { saveToKnowledgeBase, getKnowledgeBaseItems } from '@/lib/firebase/firestoreService';
+import { saveToKnowledgeBase, getKnowledgeBaseItems, deleteKnowledgeBaseItem } from '@/lib/firebase/firestoreService';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Loader2, Link as LinkIcon, Save, BrainCircuit, RefreshCw, FileText, Calendar } from 'lucide-react';
+import { Loader2, Link as LinkIcon, Save, BrainCircuit, RefreshCw, FileText, Calendar, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDistanceToNow } from 'date-fns';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function BrainPage() {
   const { toast } = useToast();
@@ -85,6 +96,17 @@ export default function BrainPage() {
     },
     onError: (error) => {
       toast({ title: 'Save Failed', description: error.message, variant: 'destructive' });
+    }
+  });
+
+  const deleteKnowledgeMutation = useMutation({
+    mutationFn: (itemId: string) => deleteKnowledgeBaseItem(itemId),
+    onSuccess: () => {
+      toast({ title: 'Knowledge Deleted', description: 'The item has been removed from your Brain.' });
+      queryClient.invalidateQueries({ queryKey: ['knowledgeBaseItems', currentUser?.uid] });
+    },
+    onError: (error) => {
+      toast({ title: 'Delete Failed', description: error.message, variant: 'destructive' });
     }
   });
 
@@ -166,21 +188,47 @@ export default function BrainPage() {
                 <Skeleton className="h-8 w-full" />
               </div>
             ) : knowledgeItems && knowledgeItems.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-1">
                 {knowledgeItems.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleLoadItem(item)}
-                    className="w-full text-left p-2 rounded-md hover:bg-muted transition-colors flex items-start gap-3"
-                  >
-                    <FileText className="h-4 w-4 mt-1 flex-shrink-0 text-muted-foreground" />
-                    <div className="flex-grow">
-                      <p className="font-medium text-sm truncate">{item.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Saved {formatDistanceToNow(item.createdAt, { addSuffix: true })}
-                      </p>
-                    </div>
-                  </button>
+                  <div key={item.id} className="group flex items-center justify-between p-2 rounded-md hover:bg-muted transition-colors">
+                    <button
+                      onClick={() => handleLoadItem(item)}
+                      className="flex-grow text-left flex items-start gap-3"
+                    >
+                      <FileText className="h-4 w-4 mt-1 flex-shrink-0 text-muted-foreground" />
+                      <div className="flex-grow">
+                        <p className="font-medium text-sm truncate">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Saved {formatDistanceToNow(item.createdAt, { addSuffix: true })}
+                        </p>
+                      </div>
+                    </button>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This will permanently delete "{item.title}". This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => deleteKnowledgeMutation.mutate(item.id)}
+                            disabled={deleteKnowledgeMutation.isPending}
+                          >
+                            {deleteKnowledgeMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Delete
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
                 ))}
               </div>
             ) : (
