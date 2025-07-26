@@ -75,8 +75,8 @@ export const fetchUrlContentTool = ai.defineTool(
         return { url, error: "Could not find a 'body' or main content element in the HTML." };
       }
       
-      // Remove unwanted tags like scripts, styles, navs, footers, etc.
-      contentSource.querySelectorAll('script, style, nav, footer, header, aside, .sidebar').forEach(el => el.remove());
+      // Remove unwanted tags like scripts, styles, navs, footers, images, and SVGs.
+      contentSource.querySelectorAll('script, style, nav, footer, header, aside, .sidebar, img, svg').forEach(el => el.remove());
 
       const cleanedHtml = contentSource.innerHTML.trim();
 
