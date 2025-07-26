@@ -8,8 +8,10 @@ import { getDeploy, addBlogPost, getUserBlogPosts } from '@/lib/firebase/firesto
 import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
+import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
+import { convertHtmlToText } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,12 +22,18 @@ import { useAuth } from '@/hooks/use-auth';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Error';
-type TopicWithStatus = Topic & {
-  status: TopicStatus;
-  blogId?: string;
-  errorMessage?: string;
-};
+type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error';
+
+interface TopicState {
+    status: TopicStatus;
+    blogId?: string;
+    errorMessage?: string;
+    humanizationPass?: number;
+    aiScore?: number;
+}
+
+type TopicWithStatus = Topic & TopicState;
+
 
 export default function DeployPage() {
     const params = useParams();
@@ -39,7 +47,7 @@ export default function DeployPage() {
     const [isGeneratingAll, setIsGeneratingAll] = useState(false);
     const [generationProgress, setGenerationProgress] = useState(0);
     const [currentGeneratingTopic, setCurrentGeneratingTopic] = useState<string | null>(null);
-    const [topicStatuses, setTopicStatuses] = useState<Record<string, { status: TopicStatus; blogId?: string; errorMessage?: string }>>({});
+    const [topicStatuses, setTopicStatuses] = useState<Record<string, TopicState>>({});
 
     const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
@@ -71,7 +79,7 @@ export default function DeployPage() {
 
             const existingBlog = blogMapByTitle.get(topic.title);
             if (existingBlog) {
-                return { ...topic, status: 'Generated', blogId: existingBlog.id };
+                return { ...topic, status: 'Generated', blogId: existingBlog.id, aiScore: existingBlog.aiScore };
             }
             
             return { ...topic, status: 'Pending' };
@@ -86,7 +94,8 @@ export default function DeployPage() {
         mutationFn: async (topic: Topic) => {
             if (!currentUser) throw new Error("User not authenticated.");
 
-            // 1. Generate the blog post with 'Storytelling' tone
+            // 1. Generate the blog post
+            setTopicStatuses(prev => ({ ...prev, [topic.title]: { status: 'Generating' } }));
             const generatedResult = await generateBlogPost({
                 blogTitle: topic.title,
                 primaryKeyword: topic.primaryKeyword,
@@ -100,35 +109,71 @@ export default function DeployPage() {
                 throw new Error("Blog generation failed to produce content.");
             }
 
-            // 2. Humanize the content, also forcing 'Storytelling' tone
-            const humanizedResult = await advancedHumanizeText({
-                htmlContent: generatedResult.blogPost,
-                blogTitle: topic.title,
-                tone: 'Storytelling',
-                humanizationLevel: 1,
-            });
+            // 2. Iteratively humanize the content
+            let currentHtml = generatedResult.blogPost;
+            let aiScore = 100;
+            let humanizationPass = 0;
+            const MAX_PASSES = 5;
 
-            if (humanizedResult.error || !humanizedResult.humanizedHtmlContent) {
-                throw new Error(humanizedResult.error || "Humanization failed.");
+            while (aiScore >= 10 && humanizationPass < MAX_PASSES) {
+                humanizationPass++;
+                setTopicStatuses(prev => ({
+                    ...prev,
+                    [topic.title]: {
+                        status: 'Humanizing',
+                        humanizationPass: humanizationPass,
+                    },
+                }));
+
+                const analysisResult = await analyzeContentAuthenticity({
+                    textContent: convertHtmlToText(currentHtml),
+                });
+                aiScore = analysisResult.aiLikelihoodScore;
+
+                if (aiScore < 10) {
+                    setTopicStatuses(prev => ({
+                        ...prev,
+                        [topic.title]: {
+                            status: 'Generated',
+                            aiScore: aiScore,
+                        },
+                    }));
+                    break; 
+                }
+
+                const humanizedResult = await advancedHumanizeText({
+                    htmlContent: currentHtml,
+                    blogTitle: topic.title,
+                    tone: 'Storytelling',
+                    aiAnalysisFeedback: analysisResult,
+                    humanizationLevel: humanizationPass,
+                });
+
+                if (humanizedResult.error || !humanizedResult.humanizedHtmlContent) {
+                    throw new Error(humanizedResult.error || "Humanization failed during loop.");
+                }
+                currentHtml = humanizedResult.humanizedHtmlContent;
             }
             
             // 3. Save the final blog post to Firestore
             const blogId = await addBlogPost({
                 userId: currentUser.uid,
                 title: topic.title,
-                content: humanizedResult.humanizedHtmlContent,
+                content: currentHtml,
                 primaryKeyword: topic.primaryKeyword,
                 secondaryKeywords: topic.secondaryKeywords,
-                aiScore: 0,
-                humanizationCount: 1,
+                aiScore: aiScore,
+                humanizationCount: humanizationPass,
                 tone: 'Storytelling',
                 status: 'Not Published',
+                metaTitle: generatedResult.metaTitle,
+                metaDescription: generatedResult.metaDescription,
             });
 
-            return { ...topic, blogId };
+            return { ...topic, blogId, aiScore };
         },
         onSuccess: (data) => {
-            setTopicStatuses(prev => ({ ...prev, [data.title]: { status: 'Generated', blogId: data.blogId } }));
+            setTopicStatuses(prev => ({ ...prev, [data.title]: { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore } }));
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
@@ -151,12 +196,11 @@ export default function DeployPage() {
         for (let i = 0; i < totalToGenerate; i++) {
             const topic = pendingTopics[i];
             setCurrentGeneratingTopic(topic.title);
-            setTopicStatuses(prev => ({ ...prev, [topic.title]: { status: 'Generating' } }));
             
             try {
                 await generateBlogMutation.mutateAsync(topic);
             } catch (e) {
-                // onError already handles state update
+                // onError in mutation handles state updates
             }
 
             setGenerationProgress(((i + 1) / totalToGenerate) * 100);
@@ -218,10 +262,12 @@ export default function DeployPage() {
             case 'Generated':
                 return (
                     <div className="flex flex-col sm:flex-row gap-2 items-center">
-                        <Badge variant="default" className="bg-green-600 hover:bg-green-700">
-                            <CheckCircle className="mr-2 h-4 w-4" />
-                            Generated
-                        </Badge>
+                         {topic.aiScore !== undefined && (
+                            <Badge variant="outline">
+                                <ShieldCheck className="mr-1.5 h-4 w-4 text-green-500"/>
+                                AI Score: {topic.aiScore}%
+                            </Badge>
+                         )}
                         <Button asChild size="sm">
                             <Link href={`/dashboard/blogs/${topic.blogId}`}>
                                 <FileText className="mr-2 h-4 w-4" /> View & Edit
@@ -234,6 +280,13 @@ export default function DeployPage() {
                     <Badge variant="secondary">
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         Generating...
+                    </Badge>
+                );
+            case 'Humanizing':
+                 return (
+                    <Badge variant="secondary">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Humanizing (Pass #{topic.humanizationPass})...
                     </Badge>
                 );
             case 'Error':
@@ -266,14 +319,14 @@ export default function DeployPage() {
             <Card className="mb-8 shadow-lg">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3"><Bot className="w-6 h-6"/>Auto-Blog Generator</CardTitle>
-                    <CardDescription>Click the button below to start generating all pending blog posts for this strategy one by one.</CardDescription>
+                    <CardDescription>Click the button below to generate all pending blog posts. The AI will automatically humanize each post until its AI score is below 10%.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {isGeneratingAll && (
                         <div className="space-y-3">
                             <Progress value={generationProgress} className="w-full" />
                             <p className="text-sm text-center text-muted-foreground">
-                                {currentGeneratingTopic ? `Writing: "${currentGeneratingTopic}"...` : "Finishing up..."}
+                                {currentGeneratingTopic ? `Processing: "${currentGeneratingTopic}"...` : "Finishing up..."}
                             </p>
                         </div>
                     )}
