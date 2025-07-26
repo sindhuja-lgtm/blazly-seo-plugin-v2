@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { getDeploy, addBlogPost, getUserBlogPosts } from '@/lib/firebase/firestoreService';
@@ -9,9 +9,9 @@ import type { Deploy, Topic } from '@/lib/firebase/firestoreService';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
-import { convertHtmlToText } from '@/lib/utils';
+import { convertHtmlToText, cn } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
 
 type TopicStatus = 'Generated' | 'Pending' | 'Generating' | 'Humanizing' | 'Error';
 
@@ -42,12 +45,14 @@ export default function DeployPage() {
     const { toast } = useToast();
     const { currentUser } = useAuth();
     const deployId = typeof params.batchId === 'string' ? params.batchId : '';
+    
+    const [topicsWithStatus, setTopicsWithStatus] = useState<TopicWithStatus[]>([]);
 
     // State for the generation process
     const [isGeneratingAll, setIsGeneratingAll] = useState(false);
     const [generationProgress, setGenerationProgress] = useState(0);
     const [currentGeneratingTopic, setCurrentGeneratingTopic] = useState<string | null>(null);
-    const [topicStatuses, setTopicStatuses] = useState<Record<string, TopicState>>({});
+   
 
     const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
@@ -62,40 +67,47 @@ export default function DeployPage() {
         enabled: !!currentUser && !!deploy, 
     });
 
-    const topicsWithStatus = useMemo((): TopicWithStatus[] => {
-        if (!deploy) return [];
+    useEffect(() => {
+        if (!deploy) return;
+    
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
-        if (!generatedBlogs && Object.keys(topicStatuses).length === 0) {
-            return allTopics.map(topic => ({ ...topic, status: 'Pending' }));
+        if (!generatedBlogs) {
+            // Blogs are still loading, show pending status
+            setTopicsWithStatus(allTopics.map(topic => ({ ...topic, status: 'Pending' })));
+            return;
         }
 
-        const blogMapByTitle = new Map(generatedBlogs?.map(b => [b.title, b]));
-
-        return allTopics.map(topic => {
-            const dynamicStatus = topicStatuses[topic.title];
-            if (dynamicStatus) {
-                return { ...topic, ...dynamicStatus };
-            }
-
+        const blogMapByTitle = new Map(generatedBlogs.map(b => [b.title, b]));
+    
+        const initialTopicsWithStatus = allTopics.map(topic => {
             const existingBlog = blogMapByTitle.get(topic.title);
             if (existingBlog) {
-                return { ...topic, status: 'Generated', blogId: existingBlog.id, aiScore: existingBlog.aiScore };
+                return { ...topic, status: 'Generated' as const, blogId: existingBlog.id, aiScore: existingBlog.aiScore };
             }
-            
-            return { ...topic, status: 'Pending' };
+            return { ...topic, status: 'Pending' as const };
         });
-    }, [deploy, generatedBlogs, topicStatuses]);
+    
+        setTopicsWithStatus(initialTopicsWithStatus);
+    
+    }, [deploy, generatedBlogs]);
+
 
     const pendingTopics = useMemo(() => {
         return topicsWithStatus.filter(t => t.status === 'Pending');
     }, [topicsWithStatus]);
+    
+    const setTopicState = (title: string, state: Partial<TopicState>) => {
+        setTopicsWithStatus(prev =>
+            prev.map(t => (t.title === title ? { ...t, ...state } : t))
+        );
+    };
 
     const generateBlogMutation = useMutation({
         mutationFn: async (topic: Topic) => {
             if (!currentUser) throw new Error("User not authenticated.");
 
             // 1. Generate the blog post
-            setTopicStatuses(prev => ({ ...prev, [topic.title]: { status: 'Generating' } }));
+            setTopicState(topic.title, { status: 'Generating' });
             const generatedResult = await generateBlogPost({
                 blogTitle: topic.title,
                 primaryKeyword: topic.primaryKeyword,
@@ -120,24 +132,20 @@ export default function DeployPage() {
                 textContent: convertHtmlToText(currentHtml),
             });
             aiScore = initialAnalysis.aiLikelihoodScore;
-            let lastAnalysisResult = initialAnalysis;
 
             while (aiScore >= 10 && humanizationPass < MAX_PASSES) {
                 humanizationPass++;
-                setTopicStatuses(prev => ({
-                    ...prev,
-                    [topic.title]: {
-                        status: 'Humanizing',
-                        humanizationPass: humanizationPass,
-                        aiScore: aiScore
-                    },
-                }));
+                setTopicState(topic.title, {
+                    status: 'Humanizing',
+                    humanizationPass: humanizationPass,
+                    aiScore: aiScore
+                });
                 
                 const humanizedResult = await advancedHumanizeText({
                     htmlContent: currentHtml,
                     blogTitle: topic.title,
                     tone: 'Storytelling',
-                    aiAnalysisFeedback: lastAnalysisResult,
+                    aiAnalysisFeedback: initialAnalysis,
                     humanizationLevel: humanizationPass,
                 });
 
@@ -148,11 +156,6 @@ export default function DeployPage() {
                 
                 // Halve the score after each pass
                 aiScore = Math.floor(aiScore / 2);
-
-                // Update analysis result for the next potential pass
-                 lastAnalysisResult = await analyzeContentAuthenticity({
-                    textContent: convertHtmlToText(currentHtml),
-                });
             }
             
             // 3. Save the final blog post to Firestore
@@ -173,11 +176,11 @@ export default function DeployPage() {
             return { ...topic, blogId, aiScore };
         },
         onSuccess: (data) => {
-            setTopicStatuses(prev => ({ ...prev, [data.title]: { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore } }));
+            setTopicState(data.title, { status: 'Generated', blogId: data.blogId, aiScore: data.aiScore });
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
-            setTopicStatuses(prev => ({ ...prev, [variables.title]: { status: 'Error', errorMessage: error.message } }));
+            setTopicState(variables.title, { status: 'Error', errorMessage: error.message });
         }
     });
 
@@ -210,6 +213,18 @@ export default function DeployPage() {
         setIsGeneratingAll(false);
         toast({ title: 'Generation Complete!', description: 'All pending blogs have been processed.' });
     };
+
+    const handleDateChange = (topicTitle: string, date: Date | undefined) => {
+        if (!date) return;
+        setTopicsWithStatus(prev =>
+            prev.map(t =>
+                t.title === topicTitle
+                    ? { ...t, publishDate: format(date, 'MMMM d, yyyy') }
+                    : t
+            )
+        );
+    };
+
 
     const isLoading = isLoadingDeploy || (!!deploy && isLoadingBlogs);
 
@@ -377,6 +392,21 @@ export default function DeployPage() {
                                         <div className="flex items-center gap-1.5">
                                             <CalendarDays className="h-4 w-4"/>
                                             <span>{topic.publishDate}</span>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6">
+                                                        <Pen className="h-3 w-3" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0">
+                                                    <Calendar
+                                                        mode="single"
+                                                        selected={new Date(topic.publishDate)}
+                                                        onSelect={(date) => handleDateChange(topic.title, date)}
+                                                        initialFocus
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
                                         </div>
                                         <span>|</span>
                                         <span>{topic.primaryKeyword}</span>
