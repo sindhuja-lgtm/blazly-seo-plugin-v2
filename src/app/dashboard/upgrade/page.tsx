@@ -109,10 +109,11 @@ const annualPlans = [
         ],
         cta: 'Upgrade to Pro',
         isPrimary: true,
-        paypalPlanId: 'YOUR_PRO_YEARLY_PLAN_ID_HERE', // Placeholder
+        paypalPlanId: 'P-8HJ05371PW672811LNCC6VWI',
         style: {
             shape: 'rect',
             color: 'blue',
+            layout: 'horizontal',
         }
     },
 ];
@@ -254,7 +255,7 @@ const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPl
 export default function UpgradePage() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
 
-  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID;
+  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || 'AbbEsqiwwZcIW6f8GsxO62UPQ2ifN6-O0GVZlFUy_biXlrlwF0fR-JaYvDoqC3Wm_DFBHdHJbGEnJTA2';
 
   if (!paypalClientId) {
     return (
