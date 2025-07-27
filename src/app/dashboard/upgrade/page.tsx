@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-
+import { PayPalButtons, PayPalScriptProvider } from '@paypal/react-paypal-js';
 
 const monthlyPlans = [
   {
@@ -35,7 +35,8 @@ const monthlyPlans = [
       '10 Enhanced Strategies per month',
       'WordPress CMS integration',
     ],
-    cta: 'Start Free Trial',
+    cta: 'Upgrade to Standard',
+    paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
   },
   {
     name: 'Pro',
@@ -49,8 +50,9 @@ const monthlyPlans = [
       'Webflow & WordPress CMS integration',
       'Dedicated support for guaranteed ranking',
     ],
-    cta: 'Start Free Trial',
+    cta: 'Upgrade to Pro',
     isPrimary: true,
+    paypalPlanId: 'YOUR_PRO_MONTHLY_PLAN_ID_HERE', // Placeholder
   },
 ];
 
@@ -78,7 +80,8 @@ const annualPlans = [
           '10 Enhanced Strategies per month',
           'WordPress CMS integration',
         ],
-        cta: 'Start Free Trial',
+        cta: 'Upgrade to Standard',
+        paypalPlanId: 'YOUR_STANDARD_YEARLY_PLAN_ID_HERE', // Placeholder
     },
     {
         name: 'Pro',
@@ -92,8 +95,9 @@ const annualPlans = [
           'Webflow & WordPress CMS integration',
           'Dedicated support for guaranteed ranking',
         ],
-        cta: 'Start Free Trial',
+        cta: 'Upgrade to Pro',
         isPrimary: true,
+        paypalPlanId: 'YOUR_PRO_YEARLY_PLAN_ID_HERE', // Placeholder
     },
 ];
 
@@ -111,7 +115,49 @@ const Feature = ({ children, included = true }: { children: React.ReactNode, inc
   </li>
 );
 
-const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPlans[0] }) => (
+const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false }: { planId: string, ctaText: string, isPrimary?: boolean, disabled?: boolean }) => {
+  if (disabled) {
+    return (
+      <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
+        Your Current Plan
+      </Button>
+    );
+  }
+  
+  if (planId.includes('YOUR_')) {
+    return (
+      <Button className={cn('w-full text-lg py-6 font-bold', isPrimary && 'cta-button')} variant={isPrimary ? 'default' : 'outline'}>
+        {ctaText}
+      </Button>
+    )
+  }
+
+  return (
+    <PayPalButtons
+      style={{
+        shape: 'rect',
+        color: isPrimary ? 'blue' : 'gold',
+        layout: 'vertical',
+        label: 'subscribe',
+      }}
+      createSubscription={(data, actions) => {
+        return actions.subscription.create({
+          plan_id: planId,
+        });
+      }}
+      onApprove={(data, actions) => {
+        // You can add optional success message for the subscriber here
+        alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+        // Here you would typically handle the successful subscription on your backend
+        console.log('Subscription successful:', data);
+        return Promise.resolve();
+      }}
+    />
+  );
+};
+
+
+const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string } }) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
@@ -171,16 +217,12 @@ const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPla
             </ul>
         </CardContent>
         <CardFooter className="p-8 pt-0">
-            <Button
-                className={cn(
-                'w-full text-lg py-6 font-bold',
-                plan.isPrimary && 'cta-button'
-                )}
-                variant={plan.isCurrent || plan.isPrimary ? 'default' : 'outline'}
+             <PayPalSubscriptionButton 
+                planId={plan.paypalPlanId || ''} 
+                ctaText={plan.cta} 
+                isPrimary={plan.isPrimary}
                 disabled={plan.isCurrent}
-            >
-                {plan.cta}
-            </Button>
+             />
         </CardFooter>
     </Card>
 );
@@ -188,46 +230,59 @@ const PricingCard = ({ plan }: { plan: typeof monthlyPlans[0] | typeof annualPla
 export default function UpgradePage() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
 
+  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID;
+
+  if (!paypalClientId) {
+    return (
+        <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8 text-center">
+            <h2 className="text-2xl font-bold text-destructive">Configuration Error</h2>
+            <p className="text-muted-foreground">PayPal Client ID is not configured. Please set NEXT_PUBLIC_PAYPAL_CLIENT_ID in your environment variables.</p>
+        </div>
+    )
+  }
+
   return (
-    <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
-      <div className="text-center mb-8">
-        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
-          Find the Perfect Plan
-        </h1>
-        <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
-          Unlock more power and take your content strategy to the next level. Choose the plan that fits your needs.
-        </p>
-      </div>
-      
-      <div className="flex items-center justify-center space-x-4 mb-10">
-          <Label htmlFor="billing-cycle" className={cn("font-semibold", billingCycle === 'monthly' ? 'text-primary' : 'text-muted-foreground')}>
-            Monthly
-          </Label>
-          <Switch
-            id="billing-cycle"
-            checked={billingCycle === 'annually'}
-            onCheckedChange={(checked) => setBillingCycle(checked ? 'annually' : 'monthly')}
-          />
-          <Label htmlFor="billing-cycle" className={cn("font-semibold", billingCycle === 'annually' ? 'text-primary' : 'text-muted-foreground')}>
-            Annually
-          </Label>
-      </div>
+    <PayPalScriptProvider options={{ clientId: paypalClientId, intent: 'subscription', vault: true }}>
+        <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
+            <div className="text-center mb-8">
+                <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
+                Find the Perfect Plan
+                </h1>
+                <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
+                Unlock more power and take your content strategy to the next level. Choose the plan that fits your needs.
+                </p>
+            </div>
+            
+            <div className="flex items-center justify-center space-x-4 mb-10">
+                <Label htmlFor="billing-cycle" className={cn("font-semibold", billingCycle === 'monthly' ? 'text-primary' : 'text-muted-foreground')}>
+                    Monthly
+                </Label>
+                <Switch
+                    id="billing-cycle"
+                    checked={billingCycle === 'annually'}
+                    onCheckedChange={(checked) => setBillingCycle(checked ? 'annually' : 'monthly')}
+                />
+                <Label htmlFor="billing-cycle" className={cn("font-semibold", billingCycle === 'annually' ? 'text-primary' : 'text-muted-foreground')}>
+                    Annually
+                </Label>
+            </div>
 
-      {billingCycle === 'monthly' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-            {monthlyPlans.map((plan) => (
-                <PricingCard key={plan.name} plan={plan} />
-            ))}
-        </div>
-      )}
+            {billingCycle === 'monthly' && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+                    {monthlyPlans.map((plan) => (
+                        <PricingCard key={plan.name} plan={plan} />
+                    ))}
+                </div>
+            )}
 
-      {billingCycle === 'annually' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-            {annualPlans.map((plan) => (
-                <PricingCard key={plan.name} plan={plan} />
-            ))}
+            {billingCycle === 'annually' && (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+                    {annualPlans.map((plan) => (
+                        <PricingCard key={plan.name} plan={plan} />
+                    ))}
+                </div>
+            )}
         </div>
-      )}
-    </div>
+    </PayPalScriptProvider>
   );
 }
