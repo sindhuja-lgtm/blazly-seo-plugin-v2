@@ -52,7 +52,7 @@ const monthlyPlans = [
     ],
     cta: 'Upgrade to Pro',
     isPrimary: true,
-    paypalPlanId: 'YOUR_PRO_MONTHLY_PLAN_ID_HERE', // Placeholder
+    paypalPlanId: 'P-2WN41697HL879971LNCC6SZQ',
   },
 ];
 
