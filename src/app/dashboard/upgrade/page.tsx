@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { PayPalButtons, PayPalScriptProvider } from '@paypal/react-paypal-js';
+import { PayPalButtons, PayPalScriptProvider, type PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
 
 const monthlyPlans = [
   {
@@ -37,6 +37,10 @@ const monthlyPlans = [
     ],
     cta: 'Upgrade to Standard',
     paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
+    style: {
+        shape: 'rect',
+        color: 'gold',
+    }
   },
   {
     name: 'Pro',
@@ -53,6 +57,10 @@ const monthlyPlans = [
     cta: 'Upgrade to Pro',
     isPrimary: true,
     paypalPlanId: 'P-2WN41697HL879971LNCC6SZQ',
+    style: {
+        shape: 'rect',
+        color: 'blue',
+    }
   },
 ];
 
@@ -81,7 +89,11 @@ const annualPlans = [
           'WordPress CMS integration',
         ],
         cta: 'Upgrade to Standard',
-        paypalPlanId: 'YOUR_STANDARD_YEARLY_PLAN_ID_HERE', // Placeholder
+        paypalPlanId: 'P-93550320Y0709293PNCC6UTY',
+        style: {
+            shape: 'pill',
+            color: 'blue',
+        }
     },
     {
         name: 'Pro',
@@ -98,6 +110,10 @@ const annualPlans = [
         cta: 'Upgrade to Pro',
         isPrimary: true,
         paypalPlanId: 'YOUR_PRO_YEARLY_PLAN_ID_HERE', // Placeholder
+        style: {
+            shape: 'rect',
+            color: 'blue',
+        }
     },
 ];
 
@@ -115,49 +131,56 @@ const Feature = ({ children, included = true }: { children: React.ReactNode, inc
   </li>
 );
 
-const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false }: { planId: string, ctaText: string, isPrimary?: boolean, disabled?: boolean }) => {
-  if (disabled) {
-    return (
-      <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
-        Your Current Plan
-      </Button>
-    );
-  }
+interface PayPalSubscriptionButtonProps {
+    planId: string;
+    ctaText: string;
+    isPrimary?: boolean;
+    disabled?: boolean;
+    style?: PayPalButtonsComponentProps['style'];
+}
   
-  if (planId.includes('YOUR_')) {
+const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
+    if (disabled) {
+      return (
+        <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
+          Your Current Plan
+        </Button>
+      );
+    }
+    
+    if (planId.includes('YOUR_')) {
+      return (
+        <Button className={cn('w-full text-lg py-6 font-bold', isPrimary && 'cta-button')} variant={isPrimary ? 'default' : 'outline'}>
+          {ctaText}
+        </Button>
+      )
+    }
+  
     return (
-      <Button className={cn('w-full text-lg py-6 font-bold', isPrimary && 'cta-button')} variant={isPrimary ? 'default' : 'outline'}>
-        {ctaText}
-      </Button>
-    )
-  }
-
-  return (
-    <PayPalButtons
-      style={{
-        shape: 'rect',
-        color: isPrimary ? 'blue' : 'gold',
-        layout: 'vertical',
-        label: 'subscribe',
-      }}
-      createSubscription={(data, actions) => {
-        return actions.subscription.create({
-          plan_id: planId,
-        });
-      }}
-      onApprove={(data, actions) => {
-        // You can add optional success message for the subscriber here
-        alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-        // Here you would typically handle the successful subscription on your backend
-        console.log('Subscription successful:', data);
-        return Promise.resolve();
-      }}
-    />
-  );
+      <PayPalButtons
+        style={{
+          layout: 'vertical',
+          label: 'subscribe',
+          ...style
+        }}
+        createSubscription={(data, actions) => {
+          return actions.subscription.create({
+            plan_id: planId,
+          });
+        }}
+        onApprove={(data, actions) => {
+          // You can add optional success message for the subscriber here
+          alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+          // Here you would typically handle the successful subscription on your backend
+          console.log('Subscription successful:', data);
+          return Promise.resolve();
+        }}
+      />
+    );
 };
 
 
-const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string } }) => (
+const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] } }) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
@@ -222,6 +245,7 @@ const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPl
                 ctaText={plan.cta} 
                 isPrimary={plan.isPrimary}
                 disabled={plan.isCurrent}
+                style={plan.style}
              />
         </CardFooter>
     </Card>
