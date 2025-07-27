@@ -58,8 +58,8 @@ export default function SignupPage() {
     setIsSubmitting(true);
     try {
       await signup(values.email, values.password);
-      toast({ title: 'Sign Up Successful', description: 'Welcome! Redirecting to dashboard...' });
-      router.push('/dashboard');
+      toast({ title: 'Sign Up Successful', description: 'A verification link has been sent to your email.' });
+      router.push('/verify-email');
     } catch (error: any) {
       toast({
         title: 'Sign Up Failed',

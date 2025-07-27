@@ -45,20 +45,22 @@ export default function DashboardLayout({
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!loading && !currentUser) {
+    if (loading) return; // Don't do anything while loading
+
+    if (!currentUser) {
       router.replace('/login');
+      return;
     }
+
+    if (!currentUser.emailVerified) {
+      router.replace('/verify-email');
+      return;
+    }
+
   }, [currentUser, loading, router]);
 
-  if (loading) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
-      </div>
-    );
-  }
 
-  if (!currentUser) {
+  if (loading || !currentUser || !currentUser.emailVerified) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
