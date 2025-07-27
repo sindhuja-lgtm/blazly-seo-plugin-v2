@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle2, Award, Rocket, Star } from 'lucide-react';
@@ -9,7 +9,10 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { PayPalButtons, PayPalScriptProvider, type PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
+import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@paypal/react-paypal-js';
+import type { PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
+import { Loader2 } from 'lucide-react';
+
 
 const monthlyPlans = [
   {
@@ -35,7 +38,7 @@ const monthlyPlans = [
       '10 Enhanced Strategies per month',
       'WordPress CMS integration',
     ],
-    cta: 'Upgrade to Standard',
+    cta: 'Start Trial',
     paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
     style: {
         shape: 'rect',
@@ -145,9 +148,40 @@ interface PayPalSubscriptionButtonProps {
     isPrimary?: boolean;
     disabled?: boolean;
     style?: PayPalButtonsComponentProps['style'];
+    useCustomButton?: boolean;
 }
   
-const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
+const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false, style, useCustomButton = false }: PayPalSubscriptionButtonProps) => {
+    const [{ isPending }] = usePayPalScriptReducer();
+    const paypalButtonContainerRef = useRef<HTMLDivElement>(null);
+  
+    useEffect(() => {
+      if (isPending || !planId || useCustomButton || disabled || !paypalButtonContainerRef.current) return;
+  
+      // Clear container before rendering new button
+      paypalButtonContainerRef.current.innerHTML = '';
+  
+      // Manually render PayPal button if not using custom one
+      window.paypal?.Buttons?.({
+        style: {
+          layout: 'vertical',
+          label: 'subscribe',
+          ...style
+        },
+        createSubscription: (data, actions) => {
+          return actions.subscription.create({
+            plan_id: planId,
+          });
+        },
+        onApprove: (data, actions) => {
+          alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+          console.log('Subscription successful:', data);
+          return Promise.resolve();
+        },
+      }).render(paypalButtonContainerRef.current);
+  
+    }, [isPending, planId, style, useCustomButton, disabled]);
+  
     if (disabled) {
       return (
         <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
@@ -155,40 +189,42 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
         </Button>
       );
     }
-    
-    if (planId.includes('YOUR_')) {
+  
+    if (useCustomButton) {
       return (
-        <Button className={cn('w-full text-lg py-6 font-bold', isPrimary && 'cta-button')} variant={isPrimary ? 'default' : 'outline'}>
-          {ctaText}
-        </Button>
-      )
+        <div className="relative w-full">
+          <Button
+            className={cn('w-full text-lg py-6 font-bold', isPrimary ? 'cta-button' : '')}
+            variant={isPrimary ? 'default' : 'outline'}
+            onClick={() => {
+              const paypalButton = document.querySelector<HTMLElement>(`#paypal-button-container-${planId} [role="button"]`);
+              paypalButton?.click();
+            }}
+          >
+            {ctaText}
+          </Button>
+          <div id={`paypal-button-container-${planId}`} className="hidden">
+            <PayPalButtons
+              style={{ layout: 'vertical' }}
+              createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
+              onApprove={(data, actions) => {
+                alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+                console.log('Subscription successful:', data);
+                return Promise.resolve();
+              }}
+              key={planId} // Ensure re-render on planId change
+            />
+          </div>
+        </div>
+      );
     }
   
-    return (
-      <PayPalButtons
-        style={{
-          layout: 'vertical',
-          label: 'subscribe',
-          ...style
-        }}
-        createSubscription={(data, actions) => {
-          return actions.subscription.create({
-            plan_id: planId,
-          });
-        }}
-        onApprove={(data, actions) => {
-          // You can add optional success message for the subscriber here
-          alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-          // Here you would typically handle the successful subscription on your backend
-          console.log('Subscription successful:', data);
-          return Promise.resolve();
-        }}
-      />
-    );
+    // Default rendering in a div
+    return <div ref={paypalButtonContainerRef} className="w-full"></div>;
 };
 
 
-const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] } }) => (
+const PricingCard = ({ plan, useCustomButton = false }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] }, useCustomButton?: boolean }) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
@@ -254,6 +290,7 @@ const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPl
                 isPrimary={plan.isPrimary}
                 disabled={plan.isCurrent}
                 style={plan.style}
+                useCustomButton={useCustomButton}
              />
         </CardFooter>
     </Card>
@@ -263,6 +300,8 @@ export default function UpgradePage() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
 
   const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || 'AbbEsqiwwZcIW6f8GsxO62UPQ2ifN6-O0GVZlFUy_biXlrlwF0fR-JaYvDoqC3Wm_DFBHdHJbGEnJTA2';
+
+  const [{ isPending }] = usePayPalScriptReducer();
 
   if (!paypalClientId) {
     return (
@@ -299,15 +338,17 @@ export default function UpgradePage() {
                 </Label>
             </div>
 
-            {billingCycle === 'monthly' && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-                    {monthlyPlans.map((plan) => (
-                        <PricingCard key={plan.name} plan={plan} />
-                    ))}
+            {isPending ? (
+                <div className="flex justify-center items-center h-64">
+                    <Loader2 className="w-12 h-12 animate-spin text-primary" />
                 </div>
-            )}
-
-            {billingCycle === 'annually' && (
+            ) : billingCycle === 'monthly' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
+                    <PricingCard plan={monthlyPlans[0]} />
+                    <PricingCard plan={monthlyPlans[1]} useCustomButton={true} />
+                    <PricingCard plan={monthlyPlans[2]} />
+                </div>
+            ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
                     {annualPlans.map((plan) => (
                         <PricingCard key={plan.name} plan={plan} />
@@ -318,3 +359,5 @@ export default function UpgradePage() {
     </PayPalScriptProvider>
   );
 }
+
+    
