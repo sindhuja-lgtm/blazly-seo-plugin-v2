@@ -91,8 +91,10 @@ const annualPlans = [
         cta: 'Upgrade to Standard',
         paypalPlanId: 'P-93550320Y0709293PNCC6UTY',
         style: {
-            shape: 'pill',
+            shape: 'rect',
             color: 'blue',
+            layout: 'horizontal',
+            label: 'paypal'
         }
     },
     {
