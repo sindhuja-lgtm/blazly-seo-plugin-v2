@@ -45,7 +45,8 @@ const monthlyPlans = [
         color: 'blue',
         layout: 'horizontal',
         label: 'paypal',
-    }
+    },
+    useCustomButton: true,
   },
   {
     name: 'Pro',
@@ -156,29 +157,29 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
     const paypalButtonContainerRef = useRef<HTMLDivElement>(null);
   
     useEffect(() => {
-      if (isPending || !planId || useCustomButton || disabled || !paypalButtonContainerRef.current) return;
+        if (useCustomButton || disabled || !paypalButtonContainerRef.current || isPending || !window.paypal?.Buttons) return;
   
-      // Clear container before rendering new button
-      paypalButtonContainerRef.current.innerHTML = '';
-  
-      // Manually render PayPal button if not using custom one
-      window.paypal?.Buttons?.({
-        style: {
-          layout: 'vertical',
-          label: 'subscribe',
-          ...style
-        },
-        createSubscription: (data, actions) => {
-          return actions.subscription.create({
-            plan_id: planId,
-          });
-        },
-        onApprove: (data, actions) => {
-          alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-          console.log('Subscription successful:', data);
-          return Promise.resolve();
-        },
-      }).render(paypalButtonContainerRef.current);
+        // Clear container before rendering new button
+        paypalButtonContainerRef.current.innerHTML = '';
+        
+        // Manually render PayPal button if not using custom one
+        window.paypal.Buttons({
+            style: {
+            layout: 'vertical',
+            label: 'subscribe',
+            ...style
+            },
+            createSubscription: (data, actions) => {
+            return actions.subscription.create({
+                plan_id: planId,
+            });
+            },
+            onApprove: (data, actions) => {
+            alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+            console.log('Subscription successful:', data);
+            return Promise.resolve();
+            },
+        }).render(paypalButtonContainerRef.current);
   
     }, [isPending, planId, style, useCustomButton, disabled]);
   
@@ -197,8 +198,8 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
             className={cn('w-full text-lg py-6 font-bold', isPrimary ? 'cta-button' : '')}
             variant={isPrimary ? 'default' : 'outline'}
             onClick={() => {
-              const paypalButton = document.querySelector<HTMLElement>(`#paypal-button-container-${planId} [role="button"]`);
-              paypalButton?.click();
+                const paypalButton = document.querySelector<HTMLElement>(`#paypal-button-container-${planId} [role="button"]`);
+                paypalButton?.click();
             }}
           >
             {ctaText}
@@ -224,7 +225,7 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
 };
 
 
-const PricingCard = ({ plan, useCustomButton = false }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] }, useCustomButton?: boolean }) => (
+const PricingCard = ({ plan, useCustomButton = false }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'], useCustomButton?: boolean }, useCustomButton?: boolean }) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
@@ -290,30 +291,17 @@ const PricingCard = ({ plan, useCustomButton = false }: { plan: (typeof monthlyP
                 isPrimary={plan.isPrimary}
                 disabled={plan.isCurrent}
                 style={plan.style}
-                useCustomButton={useCustomButton}
+                useCustomButton={plan.useCustomButton}
              />
         </CardFooter>
     </Card>
 );
 
-export default function UpgradePage() {
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
+function PricingContent() {
+    const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
+    const [{ isPending }] = usePayPalScriptReducer();
 
-  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || 'AbbEsqiwwZcIW6f8GsxO62UPQ2ifN6-O0GVZlFUy_biXlrlwF0fR-JaYvDoqC3Wm_DFBHdHJbGEnJTA2';
-
-  const [{ isPending }] = usePayPalScriptReducer();
-
-  if (!paypalClientId) {
     return (
-        <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8 text-center">
-            <h2 className="text-2xl font-bold text-destructive">Configuration Error</h2>
-            <p className="text-muted-foreground">PayPal Client ID is not configured. Please set NEXT_PUBLIC_PAYPAL_CLIENT_ID in your environment variables.</p>
-        </div>
-    )
-  }
-
-  return (
-    <PayPalScriptProvider options={{ clientId: paypalClientId, intent: 'subscription', vault: true }}>
         <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
             <div className="text-center mb-8">
                 <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
@@ -344,9 +332,9 @@ export default function UpgradePage() {
                 </div>
             ) : billingCycle === 'monthly' ? (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-                    <PricingCard plan={monthlyPlans[0]} />
-                    <PricingCard plan={monthlyPlans[1]} useCustomButton={true} />
-                    <PricingCard plan={monthlyPlans[2]} />
+                    {monthlyPlans.map((plan) => (
+                         <PricingCard key={plan.name} plan={plan} />
+                    ))}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
@@ -356,8 +344,24 @@ export default function UpgradePage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function UpgradePage() {
+  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || 'AbbEsqiwwZcIW6f8GsxO62UPQ2ifN6-O0GVZlFUy_biXlrlwF0fR-JaYvDoqC3Wm_DFBHdHJbGEnJTA2';
+
+  if (!paypalClientId) {
+    return (
+        <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8 text-center">
+            <h2 className="text-2xl font-bold text-destructive">Configuration Error</h2>
+            <p className="text-muted-foreground">PayPal Client ID is not configured. Please set NEXT_PUBLIC_PAYPAL_CLIENT_ID in your environment variables.</p>
+        </div>
+    )
+  }
+
+  return (
+    <PayPalScriptProvider options={{ clientId: paypalClientId, intent: 'subscription', vault: true }}>
+        <PricingContent />
     </PayPalScriptProvider>
   );
 }
-
-    
