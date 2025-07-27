@@ -76,6 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [currentUser, handleUser]);
   
+  const actionCodeSettings = {
+    // URL to redirect back to. The domain (www.example.com) must be authorized
+    // in the Firebase console.
+    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/login`,
+    // This must be true.
+    handleCodeInApp: true,
+  };
+
 
   const login = (email: string, pass: string) => {
     return signInWithEmailAndPassword(auth, email, pass);
@@ -83,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const signup = async (email: string, pass: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-    await sendEmailVerification(userCredential.user);
+    await sendEmailVerification(userCredential.user, actionCodeSettings);
     return userCredential;
   };
 
@@ -98,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const resendVerificationEmail = async () => {
     if (auth.currentUser) {
-      await sendEmailVerification(auth.currentUser);
+      await sendEmailVerification(auth.currentUser, actionCodeSettings);
     } else {
       throw new Error("You must be logged in to resend a verification email.");
     }
