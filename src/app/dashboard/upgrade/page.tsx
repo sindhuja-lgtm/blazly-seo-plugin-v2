@@ -153,36 +153,7 @@ interface PayPalSubscriptionButtonProps {
 }
   
 const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false, style, useCustomButton = false }: PayPalSubscriptionButtonProps) => {
-    const [{ isPending }] = usePayPalScriptReducer();
-    const paypalButtonContainerRef = useRef<HTMLDivElement>(null);
-  
-    useEffect(() => {
-        if (useCustomButton || disabled || !paypalButtonContainerRef.current || isPending || !window.paypal?.Buttons) return;
-  
-        // Clear container before rendering new button
-        paypalButtonContainerRef.current.innerHTML = '';
-        
-        // Manually render PayPal button if not using custom one
-        window.paypal.Buttons({
-            style: {
-            layout: 'vertical',
-            label: 'subscribe',
-            ...style
-            },
-            createSubscription: (data, actions) => {
-            return actions.subscription.create({
-                plan_id: planId,
-            });
-            },
-            onApprove: (data, actions) => {
-            alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-            console.log('Subscription successful:', data);
-            return Promise.resolve();
-            },
-        }).render(paypalButtonContainerRef.current);
-  
-    }, [isPending, planId, style, useCustomButton, disabled]);
-  
+    
     if (disabled) {
       return (
         <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
@@ -220,12 +191,23 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
       );
     }
   
-    // Default rendering in a div
-    return <div ref={paypalButtonContainerRef} className="w-full"></div>;
+    return (
+        <div className="w-full">
+            <PayPalButtons
+                style={{ layout: 'horizontal', label: 'subscribe', ...style }}
+                createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
+                onApprove={(data, actions) => {
+                    alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
+                    return Promise.resolve();
+                }}
+                key={planId}
+            />
+        </div>
+    );
 };
 
 
-const PricingCard = ({ plan, useCustomButton = false }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'], useCustomButton?: boolean }, useCustomButton?: boolean }) => (
+const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'], useCustomButton?: boolean }}) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
