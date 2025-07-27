@@ -216,7 +216,7 @@ const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPl
                 })}
             </ul>
         </CardContent>
-        <CardFooter className="p-8 pt-0">
+        <CardFooter className="p-8 pt-0 w-full justify-center">
              <PayPalSubscriptionButton 
                 planId={plan.paypalPlanId || ''} 
                 ctaText={plan.cta} 
