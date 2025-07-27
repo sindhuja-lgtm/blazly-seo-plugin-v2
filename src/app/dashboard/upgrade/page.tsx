@@ -61,7 +61,9 @@ const monthlyPlans = [
     paypalPlanId: 'P-2WN41697HL879971LNCC6SZQ',
     style: {
         shape: 'rect',
-        color: 'gold',
+        color: 'blue',
+        layout: 'horizontal',
+        label: 'paypal'
     }
   },
 ];
@@ -118,6 +120,7 @@ const annualPlans = [
             shape: 'rect',
             color: 'blue',
             layout: 'horizontal',
+            label: 'paypal'
         }
     },
 ];
