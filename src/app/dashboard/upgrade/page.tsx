@@ -21,6 +21,8 @@ const monthlyPlans = [
     features: [
       '10 keyword searches per day',
       '10 AI blogs per month',
+      'AI text humanization',
+      'SEO optimization',
       '3 Content Strategies per month',
       'No CMS integration',
     ],
@@ -34,6 +36,8 @@ const monthlyPlans = [
     features: [
       'Unlimited keyword searches',
       'Unlimited AI blog generation',
+      'AI text humanization',
+      'SEO optimization',
       '10 Enhanced Strategies per month',
       'WordPress CMS integration',
     ],
@@ -53,6 +57,8 @@ const monthlyPlans = [
     features: [
       'Unlimited keyword searches',
       'Unlimited AI blog generation',
+      'AI text humanization',
+      'SEO optimization',
       'Unlimited Enhanced Strategies',
       '1:1 onboarding call with SEO suggestions',
       'Webflow & WordPress CMS integration',
@@ -78,6 +84,8 @@ const annualPlans = [
         features: [
           '10 keyword searches per day',
           '10 AI blogs per month',
+          'AI text humanization',
+          'SEO optimization',
           '3 Content Strategies per month',
           'No CMS integration',
         ],
@@ -91,6 +99,8 @@ const annualPlans = [
         features: [
           'Unlimited keyword searches',
           'Unlimited AI blog generation',
+          'AI text humanization',
+          'SEO optimization',
           '10 Enhanced Strategies per month',
           'WordPress CMS integration',
         ],
@@ -110,6 +120,8 @@ const annualPlans = [
         features: [
           'Unlimited keyword searches',
           'Unlimited AI blog generation',
+          'AI text humanization',
+          'SEO optimization',
           'Unlimited Enhanced Strategies',
           '1:1 onboarding call with SEO suggestions',
           'Webflow & WordPress CMS integration',
