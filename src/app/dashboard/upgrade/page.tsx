@@ -13,7 +13,6 @@ import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@pa
 import type { PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
 import { Loader2 } from 'lucide-react';
 
-
 const monthlyPlans = [
   {
     name: 'Free',
@@ -38,15 +37,14 @@ const monthlyPlans = [
       '10 Enhanced Strategies per month',
       'WordPress CMS integration',
     ],
-    cta: 'Start Trial',
+    cta: 'Upgrade to Standard',
     paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
     style: {
         shape: 'rect',
         color: 'blue',
         layout: 'horizontal',
-        label: 'paypal',
+        label: 'subscribe',
     },
-    useCustomButton: true,
   },
   {
     name: 'Pro',
@@ -124,7 +122,7 @@ const annualPlans = [
             shape: 'rect',
             color: 'blue',
             layout: 'horizontal',
-            label: 'paypal'
+            label: 'subscribe'
         }
     },
 ];
@@ -194,7 +192,7 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
     return (
         <div className="w-full">
             <PayPalButtons
-                style={{ layout: 'horizontal', label: 'subscribe', ...style }}
+                style={{ layout: 'vertical', label: 'subscribe', ...style }}
                 createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
                 onApprove={(data, actions) => {
                     alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
