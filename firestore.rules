@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -55,6 +56,16 @@ service cloud.firestore {
       allow read, update, delete: if isOwner();
       // Any authenticated user can create a knowledge item, as long as they set themselves as the owner.
       allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
+    // Secure the 'subscriptions' collection
+    match /subscriptions/{subscriptionId} {
+      // Allow read and update access only to the user who owns the subscription.
+      allow read, update: if isOwner();
+      // Any authenticated user can create a subscription, as long as they set themselves as the owner.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      // Deletion of subscriptions is disallowed to maintain payment history.
+      allow delete: if false;
     }
   }
 }

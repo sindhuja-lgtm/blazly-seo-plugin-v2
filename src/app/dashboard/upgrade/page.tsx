@@ -12,6 +12,12 @@ import { Switch } from '@/components/ui/switch';
 import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@paypal/react-paypal-js';
 import type { PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
 import { Loader2 } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import { addUserSubscription } from '@/lib/firebase/firestoreService';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+import { useMutation } from '@tanstack/react-query';
+
 
 const monthlyPlans = [
   {
@@ -41,7 +47,7 @@ const monthlyPlans = [
       '10 Enhanced Strategies per month',
       'WordPress CMS integration',
     ],
-    cta: 'Upgrade to Standard',
+    cta: 'Subscribe',
     paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
     style: {
         shape: 'rect',
@@ -64,7 +70,7 @@ const monthlyPlans = [
       'Webflow & WordPress CMS integration',
       'Dedicated support for guaranteed ranking',
     ],
-    cta: 'Upgrade to Pro',
+    cta: 'Subscribe',
     isPrimary: true,
     paypalPlanId: 'P-2WN41697HL879971LNCC6SZQ',
     style: {
@@ -104,7 +110,7 @@ const annualPlans = [
           '10 Enhanced Strategies per month',
           'WordPress CMS integration',
         ],
-        cta: 'Upgrade to Standard',
+        cta: 'Subscribe',
         paypalPlanId: 'P-93550320Y0709293PNCC6UTY',
         style: {
             shape: 'rect',
@@ -127,7 +133,7 @@ const annualPlans = [
           'Webflow & WordPress CMS integration',
           'Dedicated support for guaranteed ranking',
         ],
-        cta: 'Upgrade to Pro',
+        cta: 'Subscribe',
         isPrimary: true,
         paypalPlanId: 'P-8HJ05371PW672811LNCC6VWI',
         style: {
@@ -155,6 +161,7 @@ const Feature = ({ children, included = true }: { children: React.ReactNode, inc
 
 interface PayPalSubscriptionButtonProps {
     planId: string;
+    planName: string;
     ctaText: string;
     isPrimary?: boolean;
     disabled?: boolean;
@@ -162,8 +169,29 @@ interface PayPalSubscriptionButtonProps {
     useCustomButton?: boolean;
 }
   
-const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled = false, style, useCustomButton = false }: PayPalSubscriptionButtonProps) => {
-    
+const PayPalSubscriptionButton = ({ planId, planName, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
+    const { currentUser } = useAuth();
+    const { toast } = useToast();
+    const router = useRouter();
+
+    const addSubscriptionMutation = useMutation({
+        mutationFn: addUserSubscription,
+        onSuccess: () => {
+          toast({
+            title: 'Subscription Successful!',
+            description: 'Your plan has been upgraded. Redirecting to dashboard...',
+          });
+          router.push('/dashboard');
+        },
+        onError: (error) => {
+          toast({
+            title: 'Failed to Save Subscription',
+            description: error.message,
+            variant: 'destructive',
+          });
+        },
+    });
+
     if (disabled) {
       return (
         <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
@@ -172,43 +200,25 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
       );
     }
   
-    if (useCustomButton) {
-      return (
-        <div className="relative w-full">
-          <Button
-            className={cn('w-full text-lg py-6 font-bold', isPrimary ? 'cta-button' : '')}
-            variant={isPrimary ? 'default' : 'outline'}
-            onClick={() => {
-                const paypalButton = document.querySelector<HTMLElement>(`#paypal-button-container-${planId} [role="button"]`);
-                paypalButton?.click();
-            }}
-          >
-            {ctaText}
-          </Button>
-          <div id={`paypal-button-container-${planId}`} className="hidden">
-            <PayPalButtons
-              style={{ layout: 'vertical' }}
-              createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
-              onApprove={(data, actions) => {
-                alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-                console.log('Subscription successful:', data);
-                return Promise.resolve();
-              }}
-              key={planId} // Ensure re-render on planId change
-            />
-          </div>
-        </div>
-      );
-    }
-  
     return (
         <div className="w-full">
             <PayPalButtons
                 style={{ layout: 'vertical', label: 'subscribe', ...style }}
                 createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
-                onApprove={(data, actions) => {
-                    alert(`Subscription successful! Subscription ID: ${data.subscriptionID}`);
-                    return Promise.resolve();
+                onApprove={async (data, actions) => {
+                    if (!currentUser) {
+                        toast({ title: 'Error', description: 'You must be logged in to subscribe.', variant: 'destructive' });
+                        router.push('/login');
+                        return;
+                    }
+                    console.log('Subscription successful:', data);
+                    await addSubscriptionMutation.mutateAsync({
+                        userId: currentUser.uid,
+                        paypalSubscriptionId: data.subscriptionID,
+                        planId: planId,
+                        planName: planName,
+                        status: 'active',
+                    });
                 }}
                 key={planId}
             />
@@ -217,7 +227,7 @@ const PayPalSubscriptionButton = ({ planId, ctaText, isPrimary = false, disabled
 };
 
 
-const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'], useCustomButton?: boolean }}) => (
+const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] }}) => (
     <Card
         className={cn(
         'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
@@ -279,11 +289,11 @@ const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPl
         <CardFooter className="p-8 pt-0 w-full justify-center">
              <PayPalSubscriptionButton 
                 planId={plan.paypalPlanId || ''} 
+                planName={plan.name}
                 ctaText={plan.cta} 
                 isPrimary={plan.isPrimary}
                 disabled={plan.isCurrent}
                 style={plan.style}
-                useCustomButton={plan.useCustomButton}
              />
         </CardFooter>
     </Card>

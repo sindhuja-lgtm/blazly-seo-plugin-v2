@@ -20,6 +20,7 @@ import { GenerateContentStrategyOutputSchema } from '@/ai/types';
 import type { GenerateContentStrategyOutput as Strategy, Topic } from '@/ai/types';
 import type { Integration } from '@/types/integration';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
+import type { Subscription } from '@/types/subscription';
 
 
 const db = getFirestore(app);
@@ -29,6 +30,7 @@ const savedStrategiesCollection = collection(db, 'saved_strategies');
 const deploysCollection = collection(db, 'deploys');
 const integrationsCollection = collection(db, 'integrations');
 const knowledgeBaseCollection = collection(db, 'knowledge_base_items');
+const subscriptionsCollection = collection(db, 'subscriptions');
 
 
 // Create a new blog post
@@ -323,3 +325,12 @@ export const deleteKnowledgeBaseItem = async (itemId: string): Promise<void> => 
     const docRef = doc(db, 'knowledge_base_items', itemId);
     await deleteDoc(docRef);
 };
+
+// --- Subscription Functions ---
+export const addUserSubscription = async (subscriptionData: Omit<Subscription, 'id' | 'createdAt'>): Promise<string> => {
+    const docRef = await addDoc(subscriptionsCollection, {
+      ...subscriptionData,
+      createdAt: serverTimestamp(),
+    });
+    return docRef.id;
+  };
