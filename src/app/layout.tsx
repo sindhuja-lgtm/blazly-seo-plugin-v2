@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: "Tregno",
   description: "Your AI Blog Writing Assistant",
   icons: {
-    icon: 'https://i.ibb.co/tMqRNJxs/Tregno-1.png',
+    icon: 'https://iili.io/FSkEH1R.png',
   },
 };
 
