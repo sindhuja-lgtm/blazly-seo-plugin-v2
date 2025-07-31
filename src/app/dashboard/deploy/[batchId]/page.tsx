@@ -325,15 +325,16 @@ export default function DeployPage() {
     };
 
     const handleDateChange = (topicTitle: string, date: Date | undefined) => {
-        if (!date) return;
-        setTopicsWithStatus(prev =>
-            prev.map(t =>
-                t.title === topicTitle
-                    ? { ...t, publishDate: format(date, 'MMMM d, yyyy') }
-                    : t
-            )
-        );
-        setOpenPopoverId(null); // Close the popover after selection
+        if (date) {
+            setTopicsWithStatus(prevTopics =>
+                prevTopics.map(t =>
+                    t.title === topicTitle
+                        ? { ...t, publishDate: format(date, 'MMMM d, yyyy') }
+                        : t
+                )
+            );
+            setOpenPopoverId(null);
+        }
     };
 
     // Publishing logic
@@ -877,4 +878,3 @@ export default function DeployPage() {
     );
 }
 
-    
