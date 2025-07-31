@@ -437,7 +437,8 @@ export const WordPressPublisherInputSchema = z.object({
   credentials: WordPressCredentialsSchema.describe('The WordPress credentials.'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The HTML content of the blog post.'),
-  status: z.enum(['publish', 'draft', 'pending', 'private']).default('draft').describe('The publishing status of the post.'),
+  status: z.enum(['publish', 'draft', 'pending', 'private', 'future']).default('draft').describe('The publishing status of the post.'),
+  date: z.string().optional().describe('The date for the post, in ISO-8601 format. Used for scheduling.'),
   excerpt: z.string().optional().describe('The post excerpt, often used as a meta description.'),
 });
 export type WordPressPublisherInput = z.infer<typeof WordPressPublisherInputSchema>;
@@ -455,7 +456,8 @@ export const PublishToWordPressInputSchema = z.object({
   credentials: WordPressCredentialsSchema.describe('The WordPress credentials.'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The HTML content of the blog post.'),
-  status: z.enum(['publish', 'draft']).default('draft').describe('Whether to publish directly or create a draft.'),
+  status: z.enum(['publish', 'draft', 'future']).default('draft').describe('Whether to publish directly or create a draft.'),
+  date: z.string().optional().describe('The date for the post, in ISO-8601 format. Used for scheduling.'),
   excerpt: z.string().optional().describe('The post excerpt, often used as a meta description.'),
 });
 export type PublishToWordPressInput = z.infer<typeof PublishToWordPressInputSchema>;

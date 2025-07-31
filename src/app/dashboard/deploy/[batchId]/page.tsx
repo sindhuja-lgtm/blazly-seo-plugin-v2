@@ -19,7 +19,7 @@ import { convertHtmlToText, cn } from '@/lib/utils';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
-import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit, BrainCircuit, X } from 'lucide-react';
+import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit, BrainCircuit, X, Rocket as RocketIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -104,6 +104,12 @@ export default function DeployPage() {
     const [fieldMappings, setFieldMappings] = useState({ content: '', metaTitle: '', metaDescription: '' });
     const [wpPostStatus, setWpPostStatus] = useState<'draft' | 'publish'>('draft');
 
+    // Bulk publishing state
+    const [isBulkPublishing, setIsBulkPublishing] = useState(false);
+    const [bulkPublishProgress, setBulkPublishProgress] = useState(0);
+    const [isBulkPublishDialogOpen, setIsBulkPublishDialogOpen] = useState(false);
+    const [bulkPublishPlatform, setBulkPublishPlatform] = useState<'webflow' | 'wordpress' | null>(null);
+
     const { data: deploy, isLoading: isLoadingDeploy, isError: isDeployError, error: deployError } = useQuery<Deploy | null, Error>({
         queryKey: ['deploy', deployId],
         queryFn: () => getDeploy(deployId),
@@ -168,6 +174,10 @@ export default function DeployPage() {
 
     const pendingTopics = useMemo(() => {
         return topicsWithStatus.filter(t => t.status === 'Pending');
+    }, [topicsWithStatus]);
+
+    const allBlogsGenerated = useMemo(() => {
+        return topicsWithStatus.length > 0 && topicsWithStatus.every(t => t.status !== 'Pending' && t.status !== 'Generating' && t.status !== 'Error' && t.status !== 'Humanizing' && t.status !== 'OptimizingSEO' && t.status !== 'Finalizing');
     }, [topicsWithStatus]);
     
     const setTopicState = (title: string, state: Partial<TopicState>) => {
@@ -360,49 +370,44 @@ export default function DeployPage() {
     }, [collectionId, webflowIntegration, toast]);
     
     const webflowPublishMutation = useMutation({
-        mutationFn: () => {
-            if (!publishingTopic || !webflowIntegration?.credentials.apiKey || !publishingTopic.content) throw new Error("Blog data or Webflow API key not available.");
+        mutationFn: (topic: TopicWithStatus) => {
+            if (!topic || !webflowIntegration?.credentials.apiKey || !topic.content) throw new Error("Blog data or Webflow API key not available.");
             if (!fieldMappings.content) throw new Error("Main Content field mapping is required.");
 
-            const slug = publishingTopic.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+            const slug = topic.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
 
             return publishToWebflow({
                 apiKey: webflowIntegration.credentials.apiKey,
                 collectionId,
-                title: publishingTopic.title,
+                title: topic.title,
                 slug: slug,
-                content: publishingTopic.content,
+                content: topic.content,
                 fieldMappings: fieldMappings,
-                blogMetaTitle: publishingTopic.metaTitle,
-                blogMetaDescription: publishingTopic.metaDescription,
+                blogMetaTitle: topic.metaTitle,
+                blogMetaDescription: topic.metaDescription,
             });
         },
-        onSuccess: async (result) => {
-            if (result.success && publishingTopic?.blogId) {
-                toast({ title: 'Published to Webflow!', description: 'Your blog has been sent to Webflow as a draft.' });
-                await updateBlogPost(publishingTopic.blogId, { status: 'Draft' });
-                queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-                setTopicState(publishingTopic.title, { status: 'Draft' });
-                setIsWebflowPublishDialogOpen(false);
+        onSuccess: async (result, topic) => {
+            if (result.success && topic?.blogId) {
+                toast({ title: 'Published to Webflow!', description: `"${topic.title}" sent as a draft.` });
+                await updateBlogPost(topic.blogId, { status: 'Draft' });
+                setTopicState(topic.title, { status: 'Draft' });
             } else {
-                toast({
-                title: 'Publish Failed',
-                description: result.error || 'An unknown error occurred during publishing.',
-                variant: 'destructive',
-                });
+                throw new Error(result.error || `Failed to publish "${topic.title}"`);
             }
         },
-        onError: (error: Error) => {
-            toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
-        }
     });
 
     const wpPublishMutation = useMutation({
-        mutationFn: () => {
-            if (!currentUser || !publishingTopic || !publishingTopic.content) throw new Error("User or blog data not available.");
+        mutationFn: (topic: TopicWithStatus) => {
+            if (!currentUser || !topic || !topic.content) throw new Error("User or blog data not available.");
             if (!wordpressIntegration || !wordpressIntegration.credentials.siteUrl || !wordpressIntegration.credentials.username || !wordpressIntegration.credentials.applicationPassword) {
                 throw new Error("WordPress integration not configured properly.");
             }
+
+            // For bulk publishing, we set the date from the topic
+            const postDate = isBulkPublishing ? new Date(topic.publishDate).toISOString() : undefined;
+            const postStatus = isBulkPublishing ? 'future' : wpPostStatus;
 
             return publishToWordPress({
                 credentials: {
@@ -410,32 +415,55 @@ export default function DeployPage() {
                     username: wordpressIntegration.credentials.username,
                     applicationPassword: wordpressIntegration.credentials.applicationPassword
                 },
-                title: publishingTopic.title,
-                content: publishingTopic.content,
-                status: wpPostStatus,
-                excerpt: publishingTopic.metaDescription,
+                title: topic.title,
+                content: topic.content,
+                status: postStatus,
+                date: postDate,
+                excerpt: topic.metaDescription,
             });
         },
-        onSuccess: async (result) => {
-            if (result.success && publishingTopic?.blogId) {
-                const newStatus = wpPostStatus === 'publish' ? 'Published' : 'Draft';
-                toast({ title: 'Published to WordPress!', description: `Your blog has been sent to WordPress as a ${wpPostStatus}.` });
-                await updateBlogPost(publishingTopic.blogId, { status: newStatus });
-                queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-                setTopicState(publishingTopic.title, { status: newStatus });
-                setIsWpPublishDialogOpen(false);
+        onSuccess: async (result, topic) => {
+            if (result.success && topic?.blogId) {
+                const newStatus = isBulkPublishing ? 'Draft' : (wpPostStatus === 'publish' ? 'Published' : 'Draft');
+                const message = isBulkPublishing ? `"${topic.title}" has been scheduled in WordPress.` : `Your blog has been sent to WordPress as a ${wpPostStatus}.`;
+                toast({ title: 'Published to WordPress!', description: message });
+                await updateBlogPost(topic.blogId, { status: newStatus });
+                setTopicState(topic.title, { status: newStatus });
             } else {
-                toast({
-                title: 'Publish Failed',
-                description: result.error || 'An unknown error occurred during publishing.',
-                variant: 'destructive',
-                });
+                 throw new Error(result.error || `Failed to publish "${topic.title}"`);
             }
         },
-        onError: (error: Error) => {
-            toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
-        },
     });
+
+    const handleBulkPublish = async () => {
+        setIsBulkPublishing(true);
+        setIsBulkPublishDialogOpen(false);
+        setBulkPublishProgress(0);
+
+        const topicsToPublish = topicsWithStatus.filter(t => t.status === 'Generated' || t.status === 'Draft');
+        const totalToPublish = topicsToPublish.length;
+
+        toast({ title: `Starting Bulk Publish to ${bulkPublishPlatform}`, description: `Publishing ${totalToPublish} articles...` });
+
+        for(let i = 0; i < totalToPublish; i++) {
+            const topic = topicsToPublish[i];
+            try {
+                if (bulkPublishPlatform === 'wordpress') {
+                    await wpPublishMutation.mutateAsync(topic);
+                } else if (bulkPublishPlatform === 'webflow') {
+                    await webflowPublishMutation.mutateAsync(topic);
+                }
+            } catch (error: any) {
+                toast({ title: 'Publish Error', description: error.message, variant: 'destructive' });
+                // We can decide to stop or continue on error. For now, we continue.
+            }
+            setBulkPublishProgress(((i + 1) / totalToPublish) * 100);
+        }
+
+        toast({ title: 'Bulk Publish Complete!', description: `All articles have been processed.` });
+        setIsBulkPublishing(false);
+        queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+    }
 
     const handleOpenWebflowDialog = (topic: TopicWithStatus) => {
         setPublishingTopic(topic);
@@ -569,18 +597,19 @@ export default function DeployPage() {
             <Card className="mb-8 shadow-lg">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3"><Bot className="w-6 h-6"/>Auto-Blog Generator</CardTitle>
-                    <CardDescription>Click the button to generate all pending posts. The AI will humanize, optimize for SEO, and polish each one.</CardDescription>
+                    <CardDescription>Generate all pending posts, then publish them to your CMS.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {isGeneratingAll && (
+                    {(isGeneratingAll || isBulkPublishing) && (
                         <div className="space-y-3">
-                            <Progress value={generationProgress} className="w-full" />
+                            <Progress value={isGeneratingAll ? generationProgress : bulkPublishProgress} className="w-full" />
                             <p className="text-sm text-center text-muted-foreground">
-                                {currentGeneratingTopic ? `Processing: "${currentGeneratingTopic}"...` : "Finishing up..."}
+                                {isGeneratingAll && (currentGeneratingTopic ? `Processing: "${currentGeneratingTopic}"...` : "Finishing up...")}
+                                {isBulkPublishing && `Publishing to ${bulkPublishPlatform}...`}
                             </p>
                         </div>
                     )}
-                     {confirmedKnowledgeContent && !isGeneratingAll && (
+                     {confirmedKnowledgeContent && !isGeneratingAll && !isBulkPublishing && (
                         <Alert>
                             <BrainCircuit className="h-4 w-4" />
                             <AlertTitle>Knowledge Context Applied</AlertTitle>
@@ -594,16 +623,25 @@ export default function DeployPage() {
                     <Button 
                         className="w-full flex-1 cta-button" 
                         onClick={handleGenerateAll}
-                        disabled={isGeneratingAll || pendingTopics.length === 0}
+                        disabled={isGeneratingAll || isBulkPublishing || pendingTopics.length === 0}
                     >
                         {isGeneratingAll ? (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : (
                             <Wand2 className="mr-2 h-4 w-4" />
                         )}
-                        {isGeneratingAll ? 'Generating in Progress...' : `Generate All (${pendingTopics.length} Remaining)`}
+                        {isGeneratingAll ? 'Generating...' : `Generate All (${pendingTopics.length})`}
                     </Button>
-                    <Button variant="outline" className="w-full flex-1" onClick={() => setIsBrainDialogOpen(true)}>
+                     <Button 
+                        variant="default" 
+                        className="w-full flex-1" 
+                        disabled={!allBlogsGenerated || isGeneratingAll || isBulkPublishing}
+                        onClick={() => setIsBulkPublishDialogOpen(true)}
+                     >
+                        {isBulkPublishing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RocketIcon className="mr-2 h-4 w-4"/>}
+                        Publish All
+                    </Button>
+                    <Button variant="outline" className="w-full flex-1" onClick={() => setIsBrainDialogOpen(true)} disabled={isGeneratingAll || isBulkPublishing}>
                         <BrainCircuit className="mr-2 h-4 w-4"/>
                         Use Brain
                     </Button>
@@ -639,11 +677,11 @@ export default function DeployPage() {
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-2">
                                         <div className="flex items-center gap-1.5">
                                             <CalendarDays className="h-4 w-4"/>
-                                            <span>{topic.publishDate}</span>
                                             <Popover open={openPopoverId === topic.title} onOpenChange={(isOpen) => setOpenPopoverId(isOpen ? topic.title : null)}>
                                                 <PopoverTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-6 w-6">
-                                                        <Pen className="h-3 w-3" />
+                                                    <Button variant="ghost" className="p-0 h-auto font-normal">
+                                                        <span>{format(new Date(topic.publishDate), 'PPP')}</span>
+                                                        <Pen className="h-3 w-3 ml-2" />
                                                     </Button>
                                                 </PopoverTrigger>
                                                 <PopoverContent className="w-auto p-0">
@@ -769,7 +807,7 @@ export default function DeployPage() {
                     <Button type="button" variant="secondary">Cancel</Button>
                     </DialogClose>
                     <Button
-                        onClick={() => webflowPublishMutation.mutate()}
+                        onClick={() => publishingTopic && webflowPublishMutation.mutate(publishingTopic)}
                         disabled={webflowPublishMutation.isPending || isFetchingFields || !fieldMappings.content}
                     >
                     {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -809,9 +847,107 @@ export default function DeployPage() {
                         <DialogClose asChild>
                             <Button type="button" variant="secondary">Cancel</Button>
                         </DialogClose>
-                        <Button onClick={() => wpPublishMutation.mutate()} disabled={wpPublishMutation.isPending}>
+                        <Button onClick={() => publishingTopic && wpPublishMutation.mutate(publishingTopic)} disabled={wpPublishMutation.isPending}>
                             {wpPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Publish Now
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+             {/* Bulk Publish Dialog */}
+            <Dialog open={isBulkPublishDialogOpen} onOpenChange={setIsBulkPublishDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Bulk Publish All Articles</DialogTitle>
+                        <DialogDescription>
+                            Select your platform. Articles will be scheduled in WordPress or sent as drafts to Webflow.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-6">
+                       <Select onValueChange={(value: 'webflow' | 'wordpress') => setBulkPublishPlatform(value)}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select a platform..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="wordpress" disabled={!wordpressIntegration}>WordPress</SelectItem>
+                                <SelectItem value="webflow" disabled={!webflowIntegration}>Webflow</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {bulkPublishPlatform === 'webflow' && (
+                             <div className="py-4 space-y-4">
+                                <div className="space-y-2">
+                                <Label htmlFor="bulk-collection-id">Collection ID</Label>
+                                <Input
+                                    id="bulk-collection-id"
+                                    placeholder="Enter your Webflow Collection ID"
+                                    value={collectionId}
+                                    onChange={(e) => setCollectionId(e.target.value)}
+                                />
+                                </div>
+                                {isFetchingFields && <Loader2 className="animate-spin" />}
+                                {webflowFields.length > 0 && !isFetchingFields && (
+                                <>
+                                    <div className="space-y-2">
+                                        <Label>Main Content (Rich Text)</Label>
+                                        <Select
+                                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, content: slug }))}
+                                            value={fieldMappings.content}
+                                        >
+                                            <SelectTrigger><SelectValue placeholder="Select a field..." /></SelectTrigger>
+                                            <SelectContent>
+                                            {webflowFields.filter(f => f.type === 'RichText').map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Meta Title (Plain Text)</Label>
+                                        <Select
+                                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaTitle: slug }))}
+                                            value={fieldMappings.metaTitle}
+                                        >
+                                            <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                                            <SelectContent>
+                                            {webflowFields.filter(f => f.type === 'PlainText').map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Meta Description (Plain Text)</Label>
+                                        <Select
+                                            onValueChange={(slug) => setFieldMappings(f => ({ ...f, metaDescription: slug }))}
+                                            value={fieldMappings.metaDescription}
+                                        >
+                                            <SelectTrigger><SelectValue placeholder="Select an optional field..." /></SelectTrigger>
+                                            <SelectContent>
+                                            {webflowFields.filter(f => f.type === 'PlainText').map(f => <SelectItem key={f.id} value={f.slug}>{f.displayName}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </>
+                                )}
+                            </div>
+                        )}
+                        {bulkPublishPlatform === 'wordpress' && (
+                            <Alert>
+                                <RocketIcon className="h-4 w-4" />
+                                <AlertTitle>Ready to Schedule!</AlertTitle>
+                                <AlertDescription>
+                                    All generated articles will be published to WordPress with a "future" status, based on their scheduled dates.
+                                </AlertDescription>
+                            </Alert>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button type="button" variant="secondary">Cancel</Button>
+                        </DialogClose>
+                        <Button 
+                            onClick={handleBulkPublish} 
+                            disabled={!bulkPublishPlatform || (bulkPublishPlatform === 'webflow' && !fieldMappings.content)}
+                        >
+                            Confirm & Publish All
                         </Button>
                     </DialogFooter>
                 </DialogContent>

@@ -35,6 +35,7 @@ const publishToWordPressFlow = ai.defineFlow(
         title: input.title,
         content: input.content,
         status: input.status,
+        date: input.date,
         excerpt: input.excerpt, // Pass the excerpt through
       });
 

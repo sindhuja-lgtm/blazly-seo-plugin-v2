@@ -40,12 +40,17 @@ export const wordpressPublisherTool = ai.defineTool(
       const payload: any = {
         title: input.title,
         content: input.content,
-        status: input.status, // 'draft' or 'publish'
+        status: input.status, // 'draft', 'publish', or 'future'
       };
 
       // Add excerpt if it exists
       if(input.excerpt) {
         payload.excerpt = input.excerpt;
+      }
+      
+      // Add date if it exists (for scheduling)
+      if (input.date) {
+        payload.date = input.date;
       }
       
       // 3. Create the new post using the WordPress REST API
