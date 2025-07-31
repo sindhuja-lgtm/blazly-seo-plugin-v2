@@ -90,6 +90,9 @@ export default function DeployPage() {
     const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set());
     const [confirmedKnowledgeContent, setConfirmedKnowledgeContent] = useState<string>('');
 
+    // Calendar popover state
+    const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
+
 
     // Publishing state
     const [publishingTopic, setPublishingTopic] = useState<TopicWithStatus | null>(null);
@@ -330,6 +333,7 @@ export default function DeployPage() {
                     : t
             )
         );
+        setOpenPopoverId(null); // Close the popover after selection
     };
 
     // Publishing logic
@@ -635,7 +639,7 @@ export default function DeployPage() {
                                         <div className="flex items-center gap-1.5">
                                             <CalendarDays className="h-4 w-4"/>
                                             <span>{topic.publishDate}</span>
-                                            <Popover>
+                                            <Popover open={openPopoverId === topic.title} onOpenChange={(isOpen) => setOpenPopoverId(isOpen ? topic.title : null)}>
                                                 <PopoverTrigger asChild>
                                                     <Button variant="ghost" size="icon" className="h-6 w-6">
                                                         <Pen className="h-3 w-3" />
