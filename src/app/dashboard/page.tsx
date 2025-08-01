@@ -89,14 +89,12 @@ const convertHtmlToText = (html: string): string => {
 };
 
 const generationPhrases = [
-    "Researching competitors...",
-    "Analyzing top-ranking content...",
-    "Started drafting outline...",
-    "Writing the first sections...",
+    "Researching...",
+    "Started drafting...",
     "Applying basic humanization...",
-    "Optimizing for primary keyword...",
+    "Applying secret algorithm...",
+    "SEO optimizing...",
     "Finishing draft...",
-    "Almost there..."
 ];
 
 export default function AIBlogWriterPage() {
@@ -738,10 +736,10 @@ export default function AIBlogWriterPage() {
             <CardFooter>
               <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
                  {generateBlogMutation.isPending ? (
-                    <div className="flex items-center justify-center">
+                    <>
                         <Loader2 className="animate-spin mr-2" />
-                        <span>{currentGenerationPhrase}</span>
-                    </div>
+                        <span>Generating...</span>
+                    </>
                 ) : (
                     <>
                         <Wand2 className="mr-2" />
@@ -762,36 +760,45 @@ export default function AIBlogWriterPage() {
                 <CardDescription>Review and edit your AI-generated blog post and meta tags below.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div>
-                    <Label>Meta Title</Label>
-                    <Textarea 
-                        value={generatedContent?.metaTitle || ''} 
-                        onChange={(e) => setGeneratedContent(c => c ? {...c, metaTitle: e.target.value} : null)} 
-                        placeholder="Generated Meta Title will appear here..." 
-                        className="min-h-[40px]"
-                    />
-                    <p className="text-xs text-muted-foreground text-right mt-1">
-                        {generatedContent?.metaTitle?.length || 0} characters
-                    </p>
-                </div>
-                <div>
-                    <Label>Meta Description</Label>
-                    <Textarea 
-                        value={generatedContent?.metaDescription || ''} 
-                        onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} 
-                        placeholder="Generated Meta Description will appear here..." 
-                    />
-                     <p className="text-xs text-muted-foreground text-right mt-1">
-                        {generatedContent?.metaDescription?.length || 0} characters
-                    </p>
-                </div>
-                
-                <RichTextEditor
-                    value={generatedContent?.blogPost || ''}
-                    onChange={handleContentChange}
-                    onRegenerate={() => form.handleSubmit(handleGenerateBlog)()}
-                    isGenerating={generateBlogMutation.isPending}
-                />
+                 {generateBlogMutation.isPending ? (
+                    <div className="flex flex-col items-center justify-center min-h-[500px] text-center">
+                        <Loader2 className="w-12 h-12 animate-spin text-primary mb-4" />
+                        <p className="text-lg font-semibold text-muted-foreground">{currentGenerationPhrase}</p>
+                    </div>
+                ) : (
+                    <>
+                        <div>
+                            <Label>Meta Title</Label>
+                            <Textarea 
+                                value={generatedContent?.metaTitle || ''} 
+                                onChange={(e) => setGeneratedContent(c => c ? {...c, metaTitle: e.target.value} : null)} 
+                                placeholder="Generated Meta Title will appear here..." 
+                                className="min-h-[40px]"
+                            />
+                            <p className="text-xs text-muted-foreground text-right mt-1">
+                                {generatedContent?.metaTitle?.length || 0} characters
+                            </p>
+                        </div>
+                        <div>
+                            <Label>Meta Description</Label>
+                            <Textarea 
+                                value={generatedContent?.metaDescription || ''} 
+                                onChange={(e) => setGeneratedContent(c => c ? {...c, metaDescription: e.target.value} : null)} 
+                                placeholder="Generated Meta Description will appear here..." 
+                            />
+                            <p className="text-xs text-muted-foreground text-right mt-1">
+                                {generatedContent?.metaDescription?.length || 0} characters
+                            </p>
+                        </div>
+                        
+                        <RichTextEditor
+                            value={generatedContent?.blogPost || ''}
+                            onChange={handleContentChange}
+                            onRegenerate={() => form.handleSubmit(handleGenerateBlog)()}
+                            isGenerating={generateBlogMutation.isPending}
+                        />
+                    </>
+                )}
             </CardContent>
         </Card>
 
