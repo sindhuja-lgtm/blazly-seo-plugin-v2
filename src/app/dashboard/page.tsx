@@ -33,8 +33,7 @@ import type {
     AnalyzeOnPageSEOOutput,
     AdvancedHumanizeTextInput,
     EnhanceSeoInput,
-    AdvancedHumanizeTextOutput,
-    EnhanceSeoOutput
+    AdvancedHumanizeTextOutput
 } from '@/ai/types';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
@@ -89,6 +88,17 @@ const convertHtmlToText = (html: string): string => {
     return tempDiv.textContent || tempDiv.innerText || '';
 };
 
+const generationPhrases = [
+    "Researching competitors...",
+    "Analyzing top-ranking content...",
+    "Started drafting outline...",
+    "Writing the first sections...",
+    "Applying basic humanization...",
+    "Optimizing for primary keyword...",
+    "Finishing draft...",
+    "Almost there..."
+];
+
 export default function AIBlogWriterPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -102,7 +112,7 @@ export default function AIBlogWriterPage() {
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
   const [humanizationLevel, setHumanizationLevel] = useState(1);
   const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
-
+  const [currentGenerationPhrase, setCurrentGenerationPhrase] = useState(generationPhrases[0]);
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -227,6 +237,25 @@ export default function AIBlogWriterPage() {
         console.error(error);
     }
   });
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (generateBlogMutation.isPending) {
+        interval = setInterval(() => {
+            setCurrentGenerationPhrase(prev => {
+                const currentIndex = generationPhrases.indexOf(prev);
+                const nextIndex = (currentIndex + 1) % generationPhrases.length;
+                return generationPhrases[nextIndex];
+            });
+        }, 2000); // Change phrase every 2 seconds
+    }
+    return () => {
+        if (interval) {
+            clearInterval(interval);
+            setCurrentGenerationPhrase(generationPhrases[0]);
+        }
+    };
+  }, [generateBlogMutation.isPending]);
   
   const seoCheckMutation = useMutation({
     mutationFn: async (content?: string) => {
@@ -708,8 +737,17 @@ export default function AIBlogWriterPage() {
             </CardContent>
             <CardFooter>
               <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
-                {generateBlogMutation.isPending ? <Loader2 className="animate-spin mr-2" /> : <Wand2 className="mr-2" />}
-                Generate Blog
+                 {generateBlogMutation.isPending ? (
+                    <div className="flex items-center justify-center">
+                        <Loader2 className="animate-spin mr-2" />
+                        <span>{currentGenerationPhrase}</span>
+                    </div>
+                ) : (
+                    <>
+                        <Wand2 className="mr-2" />
+                        Generate Blog
+                    </>
+                )}
               </Button>
             </CardFooter>
           </form>
@@ -958,3 +996,5 @@ export default function AIBlogWriterPage() {
     </div>
   );
 }
+
+    
