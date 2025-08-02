@@ -12,6 +12,8 @@ import {
   deleteDoc,
   serverTimestamp,
   orderBy,
+  Timestamp,
+  runTransaction,
 } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import type { Blog } from '@/types/blog';
@@ -31,6 +33,7 @@ const deploysCollection = collection(db, 'deploys');
 const integrationsCollection = collection(db, 'integrations');
 const knowledgeBaseCollection = collection(db, 'knowledge_base_items');
 const subscriptionsCollection = collection(db, 'subscriptions');
+const dailyUsageCollection = collection(db, 'daily_usage');
 
 
 // Create a new blog post
@@ -333,4 +336,81 @@ export const addUserSubscription = async (subscriptionData: Omit<Subscription, '
       createdAt: serverTimestamp(),
     });
     return docRef.id;
-  };
+};
+
+export const getIsSubscribed = async (userId: string): Promise<boolean> => {
+    if (!userId) return false;
+    const q = query(
+        subscriptionsCollection, 
+        where('userId', '==', userId), 
+        where('status', '==', 'active')
+    );
+    const querySnapshot = await getDocs(q);
+    return !querySnapshot.empty;
+};
+
+
+// --- Usage Limit Functions ---
+
+export const getMonthlyBlogCount = async (userId: string): Promise<number> => {
+    if (!userId) return 0;
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const q = query(
+        blogsCollection, 
+        where('userId', '==', userId),
+        where('createdAt', '>=', Timestamp.fromDate(startOfMonth))
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.size;
+};
+
+
+type DailyUsageType = 'keywordSearches';
+
+interface DailyUsage {
+    keywordSearches?: number;
+}
+
+export const checkAndIncrementUsage = async (userId: string, type: DailyUsageType, limit: number): Promise<boolean> => {
+    if (!userId) throw new Error("User ID is required.");
+
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    const docRef = doc(dailyUsageCollection, `${userId}_${today}`);
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const docSnap = await transaction.get(docRef);
+
+            if (!docSnap.exists()) {
+                transaction.set(docRef, { userId, date: today, [type]: 1 });
+            } else {
+                const currentUsage = docSnap.data()?.[type] || 0;
+                if (currentUsage >= limit) {
+                    throw new Error("Usage limit reached for today.");
+                }
+                transaction.update(docRef, { [type]: currentUsage + 1 });
+            }
+        });
+        return true; // Increment successful
+    } catch (error: any) {
+        if (error.message.includes("Usage limit reached")) {
+            return false; // Limit was reached
+        }
+        console.error("Transaction failed: ", error);
+        throw error; // Re-throw other errors
+    }
+};
+
+export const getDailyUsage = async (userId: string, type: DailyUsageType): Promise<number> => {
+    if (!userId) return 0;
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    const docRef = doc(dailyUsageCollection, `${userId}_${today}`);
+    const docSnap = await getDoc(docRef);
+
+    if (docSnap.exists()) {
+        return docSnap.data()?.[type] || 0;
+    }
+    return 0;
+};

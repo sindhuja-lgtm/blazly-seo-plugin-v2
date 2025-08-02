@@ -5,10 +5,10 @@ import React, { useState, useMemo } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { discoverSeoKeywords } from '@/ai/flows/discover-seo-keywords';
 import type { DiscoverSeoKeywordsOutput, KeywordSuggestion, CountryVolume, TrendDataPoint } from '@/ai/types';
-import { addSavedKeyword } from '@/lib/firebase/firestoreService';
+import { addSavedKeyword, getIsSubscribed, checkAndIncrementUsage, getDailyUsage } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Bookmark, Lightbulb, TrendingUp, Check, Info } from 'lucide-react';
+import { Loader2, Search, Bookmark, Lightbulb, TrendingUp, Check, Info, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Gauge } from '@mui/x-charts/Gauge';
@@ -36,6 +36,8 @@ const discoverSchema = z.object({
 });
 
 type DiscoverForm = z.infer<typeof discoverSchema>;
+
+const KEYWORD_SEARCH_LIMIT_FREE_TIER = 10;
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -92,6 +94,18 @@ export default function DiscoverKeywordsPage() {
   const [analysis, setAnalysis] = useState<DiscoverSeoKeywordsOutput | null>(null);
   const [savedKeywords, setSavedKeywords] = useState<Set<string>>(new Set());
 
+  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
+    queryKey: ['subscriptionStatus', currentUser?.uid],
+    queryFn: () => getIsSubscribed(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+
+  const { data: dailyUsage, isLoading: isLoadingUsage } = useQuery({
+    queryKey: ['dailyUsage', currentUser?.uid, 'keywordSearches'],
+    queryFn: () => getDailyUsage(currentUser!.uid, 'keywordSearches'),
+    enabled: !!currentUser && !isSubscribed,
+  });
+
   const form = useForm<DiscoverForm>({
     resolver: zodResolver(discoverSchema),
     defaultValues: {
@@ -120,7 +134,17 @@ export default function DiscoverKeywordsPage() {
   });
 
   const discoverMutation = useMutation({
-    mutationFn: (topic: string) => discoverSeoKeywords({ topic }),
+    mutationFn: async (topic: string) => {
+        if (!currentUser) throw new Error("User not authenticated.");
+        if (!isSubscribed) {
+            const canProceed = await checkAndIncrementUsage(currentUser.uid, 'keywordSearches', KEYWORD_SEARCH_LIMIT_FREE_TIER);
+            if (!canProceed) {
+                throw new Error("Daily keyword search limit reached. Please upgrade for unlimited searches.");
+            }
+        }
+        queryClient.invalidateQueries({ queryKey: ['dailyUsage', currentUser.uid, 'keywordSearches'] });
+        return discoverSeoKeywords({ topic });
+    },
     onSuccess: (data) => {
       setAnalysis(data);
       if (!data) {
@@ -143,6 +167,8 @@ export default function DiscoverKeywordsPage() {
   const handleSaveKeyword = (keyword: KeywordSuggestion) => {
     saveKeywordMutation.mutate(keyword);
   };
+
+  const hasReachedLimit = !isSubscribed && dailyUsage !== undefined && dailyUsage >= KEYWORD_SEARCH_LIMIT_FREE_TIER;
 
   const renderSkeleton = () => (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
@@ -173,32 +199,47 @@ export default function DiscoverKeywordsPage() {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-2">
-              <FormField
-                control={form.control}
-                name="topic"
-                render={({ field }) => (
-                  <FormItem className="flex-grow">
-                    <FormLabel className="sr-only">Topic</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g., 'sustainable gardening' or 'best coffee makers'"
-                        {...field}
-                        className="text-base"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-2">
+                <div className="flex items-end gap-2">
+                    <FormField
+                        control={form.control}
+                        name="topic"
+                        render={({ field }) => (
+                        <FormItem className="flex-grow">
+                            <FormLabel className="sr-only">Topic</FormLabel>
+                            <FormControl>
+                            <Input
+                                placeholder="e.g., 'sustainable gardening' or 'best coffee makers'"
+                                {...field}
+                                className="text-base"
+                            />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <Button type="submit" disabled={discoverMutation.isPending || hasReachedLimit}>
+                        {discoverMutation.isPending ? (
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        ) : hasReachedLimit ? (
+                        <Lock className="mr-2 h-5 w-5"/>
+                        ) : (
+                        <Search className="mr-2 h-5 w-5" />
+                        )}
+                        Discover
+                    </Button>
+                </div>
+                 {!isSubscribed && (
+                    <div className="text-center text-xs text-muted-foreground mt-1">
+                        {isLoadingUsage ? (
+                            <Loader2 className="h-4 w-4 animate-spin inline-block"/>
+                        ) : (
+                            <>
+                                You have used {dailyUsage || 0} of {KEYWORD_SEARCH_LIMIT_FREE_TIER} searches today. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
+                            </>
+                        )}
+                    </div>
                 )}
-              />
-              <Button type="submit" disabled={discoverMutation.isPending}>
-                {discoverMutation.isPending ? (
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                ) : (
-                  <Search className="mr-2 h-5 w-5" />
-                )}
-                Discover
-              </Button>
             </form>
           </Form>
         </CardContent>

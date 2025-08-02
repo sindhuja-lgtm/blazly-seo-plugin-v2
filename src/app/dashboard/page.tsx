@@ -5,9 +5,9 @@ import React, { useState, useEffect } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addBlogPost } from '@/lib/firebase/firestoreService';
+import { addBlogPost, getIsSubscribed, getMonthlyBlogCount } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown, Lock } from 'lucide-react';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
@@ -44,6 +44,7 @@ import { Gauge } from '@mui/x-charts/Gauge';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import Link from 'next/link';
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
@@ -97,6 +98,8 @@ const generationPhrases = [
     "Finishing draft...",
 ];
 
+const BLOG_LIMIT_FREE_TIER = 10;
+
 export default function AIBlogWriterPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -111,6 +114,19 @@ export default function AIBlogWriterPage() {
   const [humanizationLevel, setHumanizationLevel] = useState(1);
   const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
   const [currentGenerationPhrase, setCurrentGenerationPhrase] = useState(generationPhrases[0]);
+
+  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
+    queryKey: ['subscriptionStatus', currentUser?.uid],
+    queryFn: () => getIsSubscribed(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+
+  const { data: monthlyBlogCount, isLoading: isLoadingBlogCount } = useQuery({
+    queryKey: ['monthlyBlogCount', currentUser?.uid],
+    queryFn: () => getMonthlyBlogCount(currentUser!.uid),
+    enabled: !!currentUser && !isSubscribed,
+  });
+
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -171,6 +187,7 @@ export default function AIBlogWriterPage() {
     onSuccess: (blogId) => {
       toast({ title: 'Blog Saved!', description: 'Your blog has been saved to "My Blogs".' });
       queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+      queryClient.invalidateQueries({ queryKey: ['monthlyBlogCount', currentUser?.uid] });
       router.push(`/dashboard/blogs/${blogId}`);
     },
     onError: (error) => {
@@ -434,6 +451,14 @@ export default function AIBlogWriterPage() {
 
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
+    if (!isSubscribed && monthlyBlogCount !== undefined && monthlyBlogCount >= BLOG_LIMIT_FREE_TIER) {
+        toast({
+            title: 'Monthly Limit Reached',
+            description: 'You have used all your free blog generations for this month. Please upgrade for unlimited access.',
+            variant: 'destructive',
+        });
+        return;
+    }
     setGeneratedContent(null);
     generateBlogMutation.mutate(data);
   };
@@ -619,6 +644,10 @@ export default function AIBlogWriterPage() {
       />
     );
   };
+
+  const blogsRemaining = monthlyBlogCount !== undefined ? BLOG_LIMIT_FREE_TIER - monthlyBlogCount : 0;
+  const hasReachedLimit = !isSubscribed && blogsRemaining <= 0;
+
   
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
@@ -733,12 +762,17 @@ export default function AIBlogWriterPage() {
                 />
               </div>
             </CardContent>
-            <CardFooter>
-              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
+            <CardFooter className="flex flex-col gap-2">
+              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending || hasReachedLimit}>
                  {generateBlogMutation.isPending ? (
                     <>
                         <Loader2 className="animate-spin mr-2" />
                         <span>Generating...</span>
+                    </>
+                ) : hasReachedLimit ? (
+                    <>
+                        <Lock className="mr-2" />
+                        Limit Reached
                     </>
                 ) : (
                     <>
@@ -747,6 +781,17 @@ export default function AIBlogWriterPage() {
                     </>
                 )}
               </Button>
+              {!isSubscribed && (
+                 <div className="text-center text-xs text-muted-foreground">
+                    {isLoadingBlogCount ? (
+                        <Loader2 className="h-4 w-4 animate-spin inline-block"/>
+                    ) : (
+                        <>
+                            You have {blogsRemaining} of {BLOG_LIMIT_FREE_TIER} blogs remaining this month. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
+                        </>
+                    )}
+                 </div>
+              )}
             </CardFooter>
           </form>
         </Form>

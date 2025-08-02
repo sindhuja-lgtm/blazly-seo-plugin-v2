@@ -1,14 +1,14 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
-import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
+import { addSavedStrategy, type SavedStrategy, getIsSubscribed } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot, CalendarDays, Zap } from 'lucide-react';
+import { Loader2, Search, Network, Lightbulb, TrendingUp, Target, Star, Anchor, Rocket, CheckCircle2, DraftingCompass, Save, Workflow, Mic, FileText, Bot, CalendarDays, Zap, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -24,12 +24,34 @@ import { Gauge } from '@mui/x-charts/Gauge';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useRouter } from 'next/navigation';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import Link from 'next/link';
 
 const strategySchema = z.object({
   keyword: z.string().min(2, 'Keyword must be at least 2 characters long.'),
 });
 
 type StrategyForm = z.infer<typeof strategySchema>;
+
+function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Use the Strategy Builder</DialogTitle>
+                    <DialogDescription>
+                        Building and enhancing full content strategies is a premium feature. Please upgrade to a paid plan to unlock this powerful tool.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button asChild className="w-full cta-button">
+                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -150,6 +172,20 @@ export default function StrategyBuilderPage() {
   const [enhancedStrategyResult, setEnhancedStrategyResult] = useState<EnhancedContentStrategyOutput | null>(null);
   const [isStrategySaved, setIsStrategySaved] = useState(false);
   const [isEnhancedStrategySaved, setIsEnhancedStrategySaved] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
+
+  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
+    queryKey: ['subscriptionStatus', currentUser?.uid],
+    queryFn: () => getIsSubscribed(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+
+  useEffect(() => {
+    if (!isLoadingSubscription && !isSubscribed) {
+        setShowUpgradeModal(true);
+    }
+  }, [isSubscribed, isLoadingSubscription]);
 
   const form = useForm<StrategyForm>({
     resolver: zodResolver(strategySchema),
@@ -253,176 +289,182 @@ export default function StrategyBuilderPage() {
         }
     });
   };
-
+  
+  if (isLoadingSubscription) {
+    return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div>
+  }
 
   return (
-    <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-      <Card className="max-w-4xl mx-auto shadow-lg">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Network className="w-8 h-8 text-primary" />
-            <div>
-              <CardTitle className="text-2xl">Content Strategy Builder</CardTitle>
-              <CardDescription>Enter a keyword to build a pillar & cluster content model.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-2">
-              <FormField
-                control={form.control}
-                name="keyword"
-                render={({ field }) => (
-                  <FormItem className="flex-grow">
-                    <FormLabel className="sr-only">Keyword</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder="e.g., 'email marketing' or 'indoor plants'"
-                        {...field}
-                        className="text-base"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
-                {strategyMutation.isPending ? (
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                ) : (
-                  <Lightbulb className="mr-2 h-5 w-5" />
-                )}
-                Build Strategy
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-
-      {strategyMutation.isPending && (
-        <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
-          <CardHeader>
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </CardHeader>
-          <CardContent className="space-y-4 text-center">
-             <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
-             <p className="text-muted-foreground">Building strategy...</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {strategyResult && !strategyMutation.isPending && (
-         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+    <>
+      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal}/>
+      <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
+        <Card className="max-w-4xl mx-auto shadow-lg">
             <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2">
-                  <TrendingUp className="w-8 h-8 text-primary"/>
-                  Content Strategy for "{form.getValues('keyword')}"
-                </CardTitle>
-                <CardDescription>{strategyResult.strategySummary}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="flex flex-col md:flex-row justify-around items-center p-4 border rounded-lg bg-muted/30">
-                     <div className="flex flex-col items-center space-y-2 mb-4 md:mb-0">
-                        <h3 className="text-sm font-medium text-muted-foreground">Competition Level</h3>
-                        <CompetitionBadge level={strategyResult.competition} />
-                     </div>
-                     <GaugeDisplay value={strategyResult.rankingProbability} isLoading={false} isInitial={false} />
+            <div className="flex items-center gap-3">
+                <Network className="w-8 h-8 text-primary" />
+                <div>
+                <CardTitle className="text-2xl">Content Strategy Builder</CardTitle>
+                <CardDescription>Enter a keyword to build a pillar & cluster content model.</CardDescription>
                 </div>
-                
-                {/* Tree Diagram Structure */}
-                <div className="flex flex-col items-center">
-                    {/* Pillar Topic */}
-                    <div className="w-full md:w-3/4 lg:w-2/3">
-                         <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
-                        <TopicCard topic={strategyResult.pillarTopic} isPillar={true}/>
+            </div>
+            </CardHeader>
+            <CardContent>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-2">
+                <FormField
+                    control={form.control}
+                    name="keyword"
+                    render={({ field }) => (
+                    <FormItem className="flex-grow">
+                        <FormLabel className="sr-only">Keyword</FormLabel>
+                        <FormControl>
+                        <Input
+                            placeholder="e.g., 'email marketing' or 'indoor plants'"
+                            {...field}
+                            className="text-base"
+                        />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
+                    {strategyMutation.isPending ? (
+                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                    ) : (
+                    <Lightbulb className="mr-2 h-5 w-5" />
+                    )}
+                    Build Strategy
+                </Button>
+                </form>
+            </Form>
+            </CardContent>
+        </Card>
+
+        {strategyMutation.isPending && (
+            <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+            <CardHeader>
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent className="space-y-4 text-center">
+                <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
+                <p className="text-muted-foreground">Building strategy...</p>
+            </CardContent>
+            </Card>
+        )}
+
+        {strategyResult && !strategyMutation.isPending && (
+            <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
+                <CardHeader>
+                    <CardTitle className="text-2xl flex items-center gap-2">
+                    <TrendingUp className="w-8 h-8 text-primary"/>
+                    Content Strategy for "{form.getValues('keyword')}"
+                    </CardTitle>
+                    <CardDescription>{strategyResult.strategySummary}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="flex flex-col md:flex-row justify-around items-center p-4 border rounded-lg bg-muted/30">
+                        <div className="flex flex-col items-center space-y-2 mb-4 md:mb-0">
+                            <h3 className="text-sm font-medium text-muted-foreground">Competition Level</h3>
+                            <CompetitionBadge level={strategyResult.competition} />
+                        </div>
+                        <GaugeDisplay value={strategyResult.rankingProbability} isLoading={false} isInitial={false} />
                     </div>
+                    
+                    {/* Tree Diagram Structure */}
+                    <div className="flex flex-col items-center">
+                        {/* Pillar Topic */}
+                        <div className="w-full md:w-3/4 lg:w-2/3">
+                            <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Anchor className="w-6 h-6 text-primary"/>Pillar Topic</h3>
+                            <TopicCard topic={strategyResult.pillarTopic} isPillar={true}/>
+                        </div>
 
-                    {/* Connecting Lines */}
-                    <div className="h-12 w-px bg-border my-4"></div>
-                    <div className="w-3/4 h-px bg-border"></div>
-                    <div className="h-8 w-px bg-border"></div>
+                        {/* Connecting Lines */}
+                        <div className="h-12 w-px bg-border my-4"></div>
+                        <div className="w-3/4 h-px bg-border"></div>
+                        <div className="h-8 w-px bg-border"></div>
 
-                    {/* Cluster Topics */}
-                    <div>
-                        <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                           {strategyResult.clusterTopics.map((topic, index) => (
-                               <TopicCard topic={topic} key={index}/>
-                           ))}
+                        {/* Cluster Topics */}
+                        <div>
+                            <h3 className="text-xl font-bold flex items-center gap-2 mb-4 justify-center"><Star className="w-6 h-6 text-primary"/>Cluster Topics ({strategyResult.clusterTopics.length})</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {strategyResult.clusterTopics.map((topic, index) => (
+                                <TopicCard topic={topic} key={index}/>
+                            ))}
+                            </div>
                         </div>
                     </div>
-                </div>
 
-            </CardContent>
-            <CardFooter className="flex-col gap-4">
-                <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
-                     {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
-                     {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
-                </Button>
-            </CardFooter>
-         </Card>
-      )}
+                </CardContent>
+                <CardFooter className="flex-col gap-4">
+                    <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
+                        {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
+                        {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
+                    </Button>
+                </CardFooter>
+            </Card>
+        )}
 
-      {enhanceStrategyMutation.isPending && (
-         <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
-          <CardHeader>
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </CardHeader>
-          <CardContent className="space-y-4">
-             <div className="flex justify-around items-center p-4 border rounded-lg">
-                 <div className="flex flex-col items-center space-y-2">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-6 w-16" />
-                 </div>
-                 <GaugeDisplay value={null} isLoading={true} isInitial={false} />
-             </div>
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Separator/>
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-          </CardContent>
-        </Card>
-      )}
-
-      {enhancedStrategyResult && !enhanceStrategyMutation.isPending && (
-         <Card className="max-w-4xl mx-auto mt-8 shadow-lg border-primary">
+        {enhanceStrategyMutation.isPending && (
+            <Card className="max-w-4xl mx-auto mt-8 shadow-lg">
             <CardHeader>
-                <CardTitle className="text-2xl flex items-center gap-2 text-primary">
-                  <Rocket className="w-8 h-8"/>
-                  Expert-Level Enhanced Strategy
-                </CardTitle>
-                <CardDescription>{enhancedStrategyResult.newStrategySummary}</CardDescription>
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
             </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="flex justify-center items-center p-4 border rounded-lg bg-muted/30">
-                     <GaugeDisplay value={enhancedStrategyResult.newRankingProbability} isLoading={false} isInitial={false} />
-                </div>
-                
-                <div>
-                  <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>New Cluster Topics ({enhancedStrategyResult.newClusterTopics.length})</h3>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                       {enhancedStrategyResult.newClusterTopics.map((topic, index) => (
-                           <TopicCard topic={topic} key={index}/>
-                       ))}
+            <CardContent className="space-y-4">
+                <div className="flex justify-around items-center p-4 border rounded-lg">
+                    <div className="flex flex-col items-center space-y-2">
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-6 w-16" />
                     </div>
+                    <GaugeDisplay value={null} isLoading={true} isInitial={false} />
                 </div>
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+                <Separator/>
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
             </CardContent>
-         </Card>
-      )}
+            </Card>
+        )}
 
-      {(strategyResult) && !strategyMutation.isPending && (
-        <div className="max-w-4xl mx-auto mt-4">
-             <Button className="w-full text-lg py-6 cta-button" onClick={handleSaveStrategy} disabled={saveStrategyMutation.isPending}>
-                {saveStrategyMutation.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin"/> : <Save className="mr-2 h-5 w-5"/>} 
-                Save Strategy & Generate Later
-             </Button>
-        </div>
-      )}
-    </div>
+        {enhancedStrategyResult && !enhanceStrategyMutation.isPending && (
+            <Card className="max-w-4xl mx-auto mt-8 shadow-lg border-primary">
+                <CardHeader>
+                    <CardTitle className="text-2xl flex items-center gap-2 text-primary">
+                    <Rocket className="w-8 h-8"/>
+                    Expert-Level Enhanced Strategy
+                    </CardTitle>
+                    <CardDescription>{enhancedStrategyResult.newStrategySummary}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="flex justify-center items-center p-4 border rounded-lg bg-muted/30">
+                        <GaugeDisplay value={enhancedStrategyResult.newRankingProbability} isLoading={false} isInitial={false} />
+                    </div>
+                    
+                    <div>
+                    <h3 className="text-xl font-bold flex items-center gap-2 mb-4"><Star className="w-6 h-6 text-primary"/>New Cluster Topics ({enhancedStrategyResult.newClusterTopics.length})</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {enhancedStrategyResult.newClusterTopics.map((topic, index) => (
+                            <TopicCard topic={topic} key={index}/>
+                        ))}
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        )}
+
+        {(strategyResult) && !strategyMutation.isPending && (
+            <div className="max-w-4xl mx-auto mt-4">
+                <Button className="w-full text-lg py-6 cta-button" onClick={handleSaveStrategy} disabled={saveStrategyMutation.isPending}>
+                    {saveStrategyMutation.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin"/> : <Save className="mr-2 h-5 w-5"/>} 
+                    Save Strategy & Generate Later
+                </Button>
+            </div>
+        )}
+      </div>
+    </>
   );
 }

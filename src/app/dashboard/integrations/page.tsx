@@ -1,13 +1,13 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit } from 'lucide-react';
+import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit, Lock } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration } from '@/lib/firebase/firestoreService';
+import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration, getIsSubscribed } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
 import { verifyWordPressCredentials } from '@/ai/flows/verify-wordpress-credentials';
 import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput } from '@/ai/types';
@@ -31,11 +31,42 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog as FeatureDialog,
+    DialogTrigger,
+    DialogContent as FeatureDialogContent,
+    DialogHeader as FeatureDialogHeader,
+    DialogTitle as FeatureDialogTitle,
+    DialogDescription as FeatureDialogDescription,
+    DialogFooter as FeatureDialogFooter
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+
+
+function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+    return (
+        <FeatureDialog open={open} onOpenChange={onOpenChange}>
+            <FeatureDialogContent>
+                <FeatureDialogHeader>
+                    <FeatureDialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Use Integrations</FeatureDialogTitle>
+                    <FeatureDialogDescription>
+                        Directly publishing your content to Webflow or WordPress is a premium feature. Please upgrade to a paid plan to connect your CMS.
+                    </FeatureDialogDescription>
+                </FeatureDialogHeader>
+                <FeatureDialogFooter>
+                    <Button asChild className="w-full cta-button">
+                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
+                    </Button>
+                </FeatureDialogFooter>
+            </FeatureDialogContent>
+        </FeatureDialog>
+    );
+}
 
 const integrationPlatforms = [
   {
@@ -57,6 +88,8 @@ export default function IntegrationsPage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
     const [editingIntegration, setEditingIntegration] = useState<Integration | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
 
     // Webflow credentials
     const [apiKey, setApiKey] = useState('');
@@ -67,6 +100,12 @@ export default function IntegrationsPage() {
     const [wpUsername, setWpUsername] = useState('');
     const [wpAppPassword, setWpAppPassword] = useState('');
 
+    const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
+        queryKey: ['subscriptionStatus', currentUser?.uid],
+        queryFn: () => getIsSubscribed(currentUser!.uid),
+        enabled: !!currentUser,
+    });
+
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
         queryFn: () => {
@@ -75,6 +114,13 @@ export default function IntegrationsPage() {
         },
         enabled: !!currentUser,
     });
+    
+    useEffect(() => {
+        if (!isLoadingSubscription && !isSubscribed) {
+            setShowUpgradeModal(true);
+        }
+    }, [isSubscribed, isLoadingSubscription]);
+
 
     const resetForm = () => {
         setApiKey('');
@@ -213,6 +259,11 @@ export default function IntegrationsPage() {
     };
 
     const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending;
+    
+    if (isLoadingSubscription) {
+        return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div>
+    }
+
 
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -237,124 +288,127 @@ export default function IntegrationsPage() {
     );
 
   return (
-    <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold flex items-center gap-3"><Share2 className="w-8 h-8" /> CMS Integrations</h1>
-      </div>
+    <>
+      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
+      <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
+        <div className="flex justify-between items-center mb-8">
+            <h1 className="text-3xl font-bold flex items-center gap-3"><Share2 className="w-8 h-8" /> CMS Integrations</h1>
+        </div>
 
-      {isLoading ? renderSkeleton() : (
-         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {integrationPlatforms.map(platform => {
-                const connectionDetails = integrations?.find(integ => integ.provider === platform.name);
-                const isConnected = !!connectionDetails;
+        {isLoading ? renderSkeleton() : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {integrationPlatforms.map(platform => {
+                    const connectionDetails = integrations?.find(integ => integ.provider === platform.name);
+                    const isConnected = !!connectionDetails;
 
-                return (
-                    <Card key={platform.name} className="shadow-lg flex flex-col">
-                        <CardHeader className="flex flex-row items-center gap-4">
-                            <div className="flex-1">
-                                <CardTitle className="text-2xl">{platform.name}</CardTitle>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="flex-grow">
-                            <p className="text-muted-foreground">{platform.description}</p>
-                        </CardContent>
-                        <CardFooter>
-                           {isConnected ? (
-                             <div className="w-full">
-                                <Badge variant="default" className="mb-4 bg-green-600">Connected</Badge>
-                                <div className="flex gap-2">
-                                     <Button variant="outline" onClick={() => handleEditClick(connectionDetails)}>
-                                        <Edit className="mr-2 h-4 w-4"/>Edit Connection
-                                     </Button>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="destructive" disabled={deleteIntegrationMutation.isPending}>
-                                                {deleteIntegrationMutation.isPending && deleteIntegrationMutation.variables === connectionDetails.id ? (
-                                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                ) : (
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                )}
-                                                Delete
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    This will disconnect your {platform.name} integration. You will need to re-enter your credentials to connect again.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction onClick={() => deleteIntegrationMutation.mutate(connectionDetails.id)} disabled={deleteIntegrationMutation.isPending}>
-                                                    Disconnect
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
+                    return (
+                        <Card key={platform.name} className="shadow-lg flex flex-col">
+                            <CardHeader className="flex flex-row items-center gap-4">
+                                <div className="flex-1">
+                                    <CardTitle className="text-2xl">{platform.name}</CardTitle>
                                 </div>
-                             </div>
-                           ) : (
-                             <Button onClick={() => handleConnectClick(platform.name)}>
-                                <LinkIcon className="mr-2 h-4 w-4"/> Connect to {platform.name}
-                            </Button>
-                           )}
-                        </CardFooter>
-                    </Card>
-                );
-            })}
-         </div>
-      )}
+                            </CardHeader>
+                            <CardContent className="flex-grow">
+                                <p className="text-muted-foreground">{platform.description}</p>
+                            </CardContent>
+                            <CardFooter>
+                            {isConnected ? (
+                                <div className="w-full">
+                                    <Badge variant="default" className="mb-4 bg-green-600">Connected</Badge>
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" onClick={() => handleEditClick(connectionDetails)}>
+                                            <Edit className="mr-2 h-4 w-4"/>Edit Connection
+                                        </Button>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" disabled={deleteIntegrationMutation.isPending}>
+                                                    {deleteIntegrationMutation.isPending && deleteIntegrationMutation.variables === connectionDetails.id ? (
+                                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                    ) : (
+                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                    )}
+                                                    Delete
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will disconnect your {platform.name} integration. You will need to re-enter your credentials to connect again.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => deleteIntegrationMutation.mutate(connectionDetails.id)} disabled={deleteIntegrationMutation.isPending}>
+                                                        Disconnect
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                                </div>
+                            ) : (
+                                <Button onClick={() => handleConnectClick(platform.name)}>
+                                    <LinkIcon className="mr-2 h-4 w-4"/> Connect to {platform.name}
+                                </Button>
+                            )}
+                            </CardFooter>
+                        </Card>
+                    );
+                })}
+            </div>
+        )}
 
-       <Dialog open={isDialogOpen} onOpenChange={(isOpen) => { setIsDialogOpen(isOpen); if (!isOpen) resetForm(); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Connect to {selectedPlatform}</DialogTitle>
-            <DialogDescription>
-              Enter your credentials to connect. These are stored securely after verification.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            {selectedPlatform === 'Webflow' && (
-                <>
-                    <div className="space-y-2">
-                        <Label htmlFor="webflow-api-key">API Key</Label>
-                        <Input id="webflow-api-key" placeholder="Enter your Webflow API Key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="webflow-site-id">Site ID</Label>
-                        <Input id="webflow-site-id" placeholder="Enter your Webflow Site ID" value={siteId} onChange={(e) => setSiteId(e.target.value)} />
-                    </div>
-                </>
-            )}
-             {selectedPlatform === 'WordPress' && (
-                <>
-                    <div className="space-y-2">
-                        <Label htmlFor="wp-url">Your WordPress Site URL</Label>
-                        <Input id="wp-url" placeholder="https://example.com" value={wpSiteUrl} onChange={e => setWpSiteUrl(e.target.value)} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="wp-user">Username or Email</Label>
-                        <Input id="wp-user" placeholder="Enter your WordPress username" value={wpUsername} onChange={e => setWpUsername(e.target.value)} />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="wp-password">Application Password</Label>
-                        <Input id="wp-password" type="password" placeholder="Enter your application password" value={wpAppPassword} onChange={e => setWpAppPassword(e.target.value)} />
-                    </div>
-                </>
-            )}
-          </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="secondary">Cancel</Button>
-            </DialogClose>
-            <Button onClick={handleSaveConnection} disabled={isMutationPending}>
-                {isMutationPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {editingIntegration ? 'Update Connection' : 'Verify & Save'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <Dialog open={isDialogOpen} onOpenChange={(isOpen) => { setIsDialogOpen(isOpen); if (!isOpen) resetForm(); }}>
+            <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Connect to {selectedPlatform}</DialogTitle>
+                <DialogDescription>
+                Enter your credentials to connect. These are stored securely after verification.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+                {selectedPlatform === 'Webflow' && (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="webflow-api-key">API Key</Label>
+                            <Input id="webflow-api-key" placeholder="Enter your Webflow API Key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="webflow-site-id">Site ID</Label>
+                            <Input id="webflow-site-id" placeholder="Enter your Webflow Site ID" value={siteId} onChange={(e) => setSiteId(e.target.value)} />
+                        </div>
+                    </>
+                )}
+                {selectedPlatform === 'WordPress' && (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="wp-url">Your WordPress Site URL</Label>
+                            <Input id="wp-url" placeholder="https://example.com" value={wpSiteUrl} onChange={e => setWpSiteUrl(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="wp-user">Username or Email</Label>
+                            <Input id="wp-user" placeholder="Enter your WordPress username" value={wpUsername} onChange={e => setWpUsername(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="wp-password">Application Password</Label>
+                            <Input id="wp-password" type="password" placeholder="Enter your application password" value={wpAppPassword} onChange={e => setWpAppPassword(e.target.value)} />
+                        </div>
+                    </>
+                )}
+            </div>
+            <DialogFooter>
+                <DialogClose asChild>
+                <Button type="button" variant="secondary">Cancel</Button>
+                </DialogClose>
+                <Button onClick={handleSaveConnection} disabled={isMutationPending}>
+                    {isMutationPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {editingIntegration ? 'Update Connection' : 'Verify & Save'}
+                </Button>
+            </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      </div>
+    </>
   );
 }
