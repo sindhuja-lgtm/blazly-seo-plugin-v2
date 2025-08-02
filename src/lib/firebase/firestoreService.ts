@@ -338,8 +338,14 @@ export const addUserSubscription = async (subscriptionData: Omit<Subscription, '
     return docRef.id;
 };
 
-export const getIsSubscribed = async (userId: string): Promise<boolean> => {
+export const getIsSubscribed = async (userId: string | undefined, userEmail: string | null | undefined): Promise<boolean> => {
+    // Admin override
+    if (userEmail === 'jerrytonsurya@gmail.com') {
+        return true;
+    }
+
     if (!userId) return false;
+    
     const q = query(
         subscriptionsCollection, 
         where('userId', '==', userId), 

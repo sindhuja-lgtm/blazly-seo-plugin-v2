@@ -177,7 +177,7 @@ export default function StrategyBuilderPage() {
 
   const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
     queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser!.uid),
+    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
     enabled: !!currentUser,
   });
 

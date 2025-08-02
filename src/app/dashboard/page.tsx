@@ -43,7 +43,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Gauge } from '@mui/x-charts/Gauge';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import Link from 'next/link';
 
 const blogGeneratorSchema = z.object({
@@ -117,7 +117,7 @@ export default function AIBlogWriterPage() {
 
   const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
     queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser!.uid),
+    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
     enabled: !!currentUser,
   });
 
