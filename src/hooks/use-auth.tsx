@@ -10,7 +10,9 @@ import {
   createUserWithEmailAndPassword, 
   GoogleAuthProvider, 
   signInWithPopup,
-  sendEmailVerification
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  confirmPasswordReset as firebaseConfirmPasswordReset,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
@@ -28,6 +30,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   signInWithGoogle: () => Promise<any>;
   resendVerificationEmail: () => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
+  confirmPasswordReset: (code: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -112,6 +116,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const sendPasswordReset = async (email: string) => {
+    await sendPasswordResetEmail(auth, email, {
+      url: `${window.location.origin}/change-password`,
+      handleCodeInApp: true,
+    });
+  };
+
+  const confirmPasswordReset = async (code: string, newPassword: string) => {
+    await firebaseConfirmPasswordReset(auth, code, newPassword);
+  };
+
 
   const value = {
     currentUser,
@@ -121,6 +136,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout,
     signInWithGoogle,
     resendVerificationEmail,
+    sendPasswordReset,
+    confirmPasswordReset,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
