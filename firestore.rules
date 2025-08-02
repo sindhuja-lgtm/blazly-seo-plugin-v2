@@ -10,12 +10,17 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == resource.data.userId;
     }
 
+    // Helper function to check if the incoming request's user ID matches the one in the document.
+    function isCreatingForSelf() {
+      return request.auth != null && request.auth.uid == request.resource.data.userId;
+    }
+
     // Secure the 'blogs' collection
     match /blogs/{blogId} {
       // Allow read and write access only to the user who owns the blog post.
       allow read, update, delete: if isOwner();
       // Any authenticated user can create a blog post, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
     }
 
     // Secure the 'saved_keywords' collection
@@ -23,7 +28,7 @@ service cloud.firestore {
       // Allow read and write access only to the user who owns the keyword.
       allow read, update, delete: if isOwner();
       // Any authenticated user can create a saved keyword, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
     }
 
     // Secure the 'saved_strategies' collection
@@ -31,7 +36,7 @@ service cloud.firestore {
       // Allow read and write access only to the user who owns the strategy.
       allow read, update, delete: if isOwner();
       // Any authenticated user can create a saved strategy, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
     }
     
     // Secure the 'deploys' collection
@@ -39,7 +44,7 @@ service cloud.firestore {
         // Allow read and write access only to the user who owns the deployment.
         allow read, update, delete: if isOwner();
         // Any authenticated user can create a deployment, as long as they set themselves as the owner.
-        allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+        allow create: if isCreatingForSelf();
     }
 
     // Secure the 'integrations' collection
@@ -47,7 +52,7 @@ service cloud.firestore {
       // Allow read and write access only to the user who owns the integration.
       allow read, update, delete: if isOwner();
       // Any authenticated user can create an integration, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
     }
 
     // Secure the 'knowledge_base_items' collection
@@ -55,7 +60,7 @@ service cloud.firestore {
       // Allow read and write access only to the user who owns the knowledge base item.
       allow read, update, delete: if isOwner();
       // Any authenticated user can create a knowledge item, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
     }
 
     // Secure the 'subscriptions' collection
@@ -63,8 +68,19 @@ service cloud.firestore {
       // Allow read and update access only to the user who owns the subscription.
       allow read, update: if isOwner();
       // Any authenticated user can create a subscription, as long as they set themselves as the owner.
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow create: if isCreatingForSelf();
       // Deletion of subscriptions is disallowed to maintain payment history.
+      allow delete: if false;
+    }
+
+    // Secure the 'daily_usage' collection
+    match /daily_usage/{usageId} {
+      // A user can read, create, and update their own usage document.
+      // The usageId is formatted as '{userId}_{date}'.
+      allow read, write: if request.auth != null && request.auth.uid == usageId.split('_')[0];
+      // On create, ensure the userId field in the document matches the authenticated user.
+      allow create: if isCreatingForSelf() && request.auth.uid == usageId.split('_')[0];
+      // Disallow deletion.
       allow delete: if false;
     }
   }
