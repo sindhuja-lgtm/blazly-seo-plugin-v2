@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
-import { addSavedStrategy, type SavedStrategy, getIsSubscribed } from '@/lib/firebase/firestoreService';
+import { addSavedStrategy, type SavedStrategy, getIsSubscribed, getMonthlyStrategyCount } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,8 @@ const strategySchema = z.object({
 });
 
 type StrategyForm = z.infer<typeof strategySchema>;
+
+const STRATEGY_LIMIT_FREE_TIER = 3;
 
 function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
     return (
@@ -181,11 +183,11 @@ export default function StrategyBuilderPage() {
     enabled: !!currentUser,
   });
 
-  useEffect(() => {
-    if (!isLoadingSubscription && !isSubscribed) {
-        setShowUpgradeModal(true);
-    }
-  }, [isSubscribed, isLoadingSubscription]);
+  const { data: monthlyStrategyCount, isLoading: isLoadingStrategyCount } = useQuery({
+    queryKey: ['monthlyStrategyCount', currentUser?.uid],
+    queryFn: () => getMonthlyStrategyCount(currentUser!.uid),
+    enabled: !!currentUser && !isSubscribed,
+  });
 
   const form = useForm<StrategyForm>({
     resolver: zodResolver(strategySchema),
@@ -199,6 +201,7 @@ export default function StrategyBuilderPage() {
     onSuccess: () => {
         toast({ title: "Strategy Saved!", description: "Your content strategy has been saved." });
         queryClient.invalidateQueries({ queryKey: ['savedStrategies', currentUser?.uid] });
+        queryClient.invalidateQueries({ queryKey: ['monthlyStrategyCount', currentUser?.uid] });
     },
     onError: (error) => {
         toast({ title: 'Error saving strategy', description: error.message, variant: 'destructive' });
@@ -234,6 +237,15 @@ export default function StrategyBuilderPage() {
   
 
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
+    if (!isSubscribed && monthlyStrategyCount !== undefined && monthlyStrategyCount >= STRATEGY_LIMIT_FREE_TIER) {
+        toast({
+            title: 'Monthly Limit Reached',
+            description: `You have used all your free ${STRATEGY_LIMIT_FREE_TIER} strategies for this month. Please upgrade for more.`,
+            variant: 'destructive',
+        });
+        return;
+    }
+
     setStrategyResult(null);
     setEnhancedStrategyResult(null);
     setIsStrategySaved(false);
@@ -243,6 +255,10 @@ export default function StrategyBuilderPage() {
 
   const handleEnhanceStrategy = () => {
     if (strategyResult) {
+      if (!isSubscribed) {
+        setShowUpgradeModal(true);
+        return;
+      }
       setEnhancedStrategyResult(null);
       setIsEnhancedStrategySaved(false);
       enhanceStrategyMutation.mutate(strategyResult);
@@ -290,9 +306,9 @@ export default function StrategyBuilderPage() {
     });
   };
   
-  if (isLoadingSubscription) {
-    return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div>
-  }
+  const strategiesRemaining = monthlyStrategyCount !== undefined ? STRATEGY_LIMIT_FREE_TIER - monthlyStrategyCount : 0;
+  const hasReachedLimit = !isSubscribed && strategiesRemaining <= 0;
+
 
   return (
     <>
@@ -310,32 +326,47 @@ export default function StrategyBuilderPage() {
             </CardHeader>
             <CardContent>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="flex items-end gap-2">
-                <FormField
-                    control={form.control}
-                    name="keyword"
-                    render={({ field }) => (
-                    <FormItem className="flex-grow">
-                        <FormLabel className="sr-only">Keyword</FormLabel>
-                        <FormControl>
-                        <Input
-                            placeholder="e.g., 'email marketing' or 'indoor plants'"
-                            {...field}
-                            className="text-base"
+                <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-2">
+                    <div className="flex items-end gap-2">
+                        <FormField
+                            control={form.control}
+                            name="keyword"
+                            render={({ field }) => (
+                            <FormItem className="flex-grow">
+                                <FormLabel className="sr-only">Keyword</FormLabel>
+                                <FormControl>
+                                <Input
+                                    placeholder="e.g., 'email marketing' or 'indoor plants'"
+                                    {...field}
+                                    className="text-base"
+                                />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
                         />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
+                        <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending || hasReachedLimit}>
+                            {strategyMutation.isPending ? (
+                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                            ) : hasReachedLimit ? (
+                                <Lock className="mr-2 h-5 w-5"/>
+                            ) : (
+                            <Lightbulb className="mr-2 h-5 w-5" />
+                            )}
+                            Build Strategy
+                        </Button>
+                    </div>
+                     {!isSubscribed && (
+                        <div className="text-center text-xs text-muted-foreground mt-1">
+                            {isLoadingStrategyCount ? (
+                                <Loader2 className="h-4 w-4 animate-spin inline-block"/>
+                            ) : (
+                                <>
+                                    You have {strategiesRemaining} of {STRATEGY_LIMIT_FREE_TIER} strategies remaining this month. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
+                                </>
+                            )}
+                        </div>
                     )}
-                />
-                <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
-                    {strategyMutation.isPending ? (
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    ) : (
-                    <Lightbulb className="mr-2 h-5 w-5" />
-                    )}
-                    Build Strategy
-                </Button>
                 </form>
             </Form>
             </CardContent>
@@ -398,9 +429,10 @@ export default function StrategyBuilderPage() {
 
                 </CardContent>
                 <CardFooter className="flex-col gap-4">
-                    <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
+                    <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult || !isSubscribed}>
                         {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
                         {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
+                        {!isSubscribed && <Lock className="ml-2 h-4 w-4" />}
                     </Button>
                 </CardFooter>
             </Card>

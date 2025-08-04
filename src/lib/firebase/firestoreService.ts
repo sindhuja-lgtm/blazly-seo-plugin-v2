@@ -372,6 +372,20 @@ export const getMonthlyBlogCount = async (userId: string): Promise<number> => {
     return querySnapshot.size;
 };
 
+export const getMonthlyStrategyCount = async (userId: string): Promise<number> => {
+    if (!userId) return 0;
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const q = query(
+        savedStrategiesCollection, 
+        where('userId', '==', userId),
+        where('createdAt', '>=', Timestamp.fromDate(startOfMonth))
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.size;
+};
+
 
 type DailyUsageType = 'keywordSearches';
 
