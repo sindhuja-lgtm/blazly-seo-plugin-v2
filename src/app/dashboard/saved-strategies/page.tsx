@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getSavedStrategies, deleteSavedStrategy, addDeploy, getDeploy, type SavedStrategy, getIsSubscribed } from '@/lib/firebase/firestoreService';
+import { getSavedStrategies, deleteSavedStrategy, addDeploy, getDeploy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,15 +29,6 @@ import {
   DialogDescription,
   DialogClose,
 } from '@/components/ui/dialog';
-import {
-    Dialog as FeatureDialog,
-    DialogTrigger,
-    DialogContent as FeatureDialogContent,
-    DialogHeader as FeatureDialogHeader,
-    DialogTitle as FeatureDialogTitle,
-    DialogDescription as FeatureDialogDescription,
-    DialogFooter as FeatureDialogFooter
-} from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -53,26 +44,6 @@ const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   return <Badge variant={variant as any}>{level}</Badge>;
 };
 
-function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
-    return (
-        <FeatureDialog open={open} onOpenChange={onOpenChange}>
-            <FeatureDialogContent>
-                <FeatureDialogHeader>
-                    <FeatureDialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Use Saved Strategies</FeatureDialogTitle>
-                    <FeatureDialogDescription>
-                        Saving and deploying full content strategies is a premium feature designed for rapid content scaling. Please upgrade to unlock this functionality.
-                    </FeatureDialogDescription>
-                </FeatureDialogHeader>
-                <FeatureDialogFooter>
-                    <Button asChild className="w-full cta-button">
-                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
-                    </Button>
-                </FeatureDialogFooter>
-            </FeatureDialogContent>
-        </FeatureDialog>
-    );
-}
-
 export default function SavedStrategiesPage() {
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
@@ -80,13 +51,6 @@ export default function SavedStrategiesPage() {
   const router = useRouter();
   const [selectedStrategy, setSelectedStrategy] = useState<SavedStrategy | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-    queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-    enabled: !!currentUser,
-  });
 
   const { data: savedStrategies, isLoading, error } = useQuery<SavedStrategy[], Error>({
     queryKey: ['savedStrategies', currentUser?.uid],
@@ -96,13 +60,6 @@ export default function SavedStrategiesPage() {
     },
     enabled: !!currentUser?.uid,
   });
-  
-  useEffect(() => {
-    if (!isLoadingSubscription && !isSubscribed) {
-        setShowUpgradeModal(true);
-    }
-  }, [isSubscribed, isLoadingSubscription]);
-
 
   const deleteMutation = useMutation({
     mutationFn: (strategyId: string) => deleteSavedStrategy(strategyId),
@@ -168,7 +125,7 @@ export default function SavedStrategiesPage() {
     </div>
   );
 
-  if (isLoading || isLoadingSubscription) {
+  if (isLoading) {
     return (
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
         <div className="flex justify-between items-center mb-8">
@@ -195,8 +152,6 @@ export default function SavedStrategiesPage() {
   }
 
   return (
-    <>
-      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal}/>
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
         <div className="flex justify-between items-center mb-8">
             <h1 className="text-3xl font-bold flex items-center gap-3"><FolderClock className="w-8 h-8" /> Saved Strategies</h1>
@@ -352,6 +307,5 @@ export default function SavedStrategiesPage() {
             </DialogContent>
         </Dialog>
       </div>
-    </>
   );
 }

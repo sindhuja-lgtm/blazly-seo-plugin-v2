@@ -37,8 +37,6 @@ const discoverSchema = z.object({
 
 type DiscoverForm = z.infer<typeof discoverSchema>;
 
-const KEYWORD_SEARCH_LIMIT_FREE_TIER = 10;
-
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
     Low: 'default',
@@ -94,18 +92,6 @@ export default function DiscoverKeywordsPage() {
   const [analysis, setAnalysis] = useState<DiscoverSeoKeywordsOutput | null>(null);
   const [savedKeywords, setSavedKeywords] = useState<Set<string>>(new Set());
 
-  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-    queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-    enabled: !!currentUser,
-  });
-
-  const { data: dailyUsage, isLoading: isLoadingUsage } = useQuery({
-    queryKey: ['dailyUsage', currentUser?.uid, 'keywordSearches'],
-    queryFn: () => getDailyUsage(currentUser!.uid, 'keywordSearches'),
-    enabled: !!currentUser && !isSubscribed,
-  });
-
   const form = useForm<DiscoverForm>({
     resolver: zodResolver(discoverSchema),
     defaultValues: {
@@ -136,13 +122,6 @@ export default function DiscoverKeywordsPage() {
   const discoverMutation = useMutation({
     mutationFn: async (topic: string) => {
         if (!currentUser) throw new Error("User not authenticated.");
-        if (!isSubscribed) {
-            const canProceed = await checkAndIncrementUsage(currentUser.uid, 'keywordSearches', KEYWORD_SEARCH_LIMIT_FREE_TIER);
-            if (!canProceed) {
-                throw new Error("Daily keyword search limit reached. Please upgrade for unlimited searches.");
-            }
-        }
-        queryClient.invalidateQueries({ queryKey: ['dailyUsage', currentUser.uid, 'keywordSearches'] });
         return discoverSeoKeywords({ topic });
     },
     onSuccess: (data) => {
@@ -167,8 +146,6 @@ export default function DiscoverKeywordsPage() {
   const handleSaveKeyword = (keyword: KeywordSuggestion) => {
     saveKeywordMutation.mutate(keyword);
   };
-
-  const hasReachedLimit = !isSubscribed && dailyUsage !== undefined && dailyUsage >= KEYWORD_SEARCH_LIMIT_FREE_TIER;
 
   const renderSkeleton = () => (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
@@ -218,28 +195,15 @@ export default function DiscoverKeywordsPage() {
                         </FormItem>
                         )}
                     />
-                    <Button type="submit" disabled={discoverMutation.isPending || hasReachedLimit}>
+                    <Button type="submit" disabled={discoverMutation.isPending}>
                         {discoverMutation.isPending ? (
                         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                        ) : hasReachedLimit ? (
-                        <Lock className="mr-2 h-5 w-5"/>
                         ) : (
                         <Search className="mr-2 h-5 w-5" />
                         )}
                         Discover
                     </Button>
                 </div>
-                 {!isSubscribed && (
-                    <div className="text-center text-xs text-muted-foreground mt-1">
-                        {isLoadingUsage ? (
-                            <Loader2 className="h-4 w-4 animate-spin inline-block"/>
-                        ) : (
-                            <>
-                                You have used {dailyUsage || 0} of {KEYWORD_SEARCH_LIMIT_FREE_TIER} searches today. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
-                            </>
-                        )}
-                    </div>
-                )}
             </form>
           </Form>
         </CardContent>

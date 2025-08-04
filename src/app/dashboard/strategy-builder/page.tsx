@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { generateContentStrategy } from '@/ai/flows/generate-content-strategy';
 import { enhanceContentStrategy } from '@/ai/flows/enhance-content-strategy';
-import { addSavedStrategy, type SavedStrategy, getIsSubscribed, getMonthlyStrategyCount } from '@/lib/firebase/firestoreService';
+import { addSavedStrategy, type SavedStrategy } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import type { GenerateContentStrategyOutput, EnhancedContentStrategyOutput, Topic as TopicType } from '@/ai/types';
 import { Button } from '@/components/ui/button';
@@ -32,28 +32,6 @@ const strategySchema = z.object({
 });
 
 type StrategyForm = z.infer<typeof strategySchema>;
-
-const STRATEGY_LIMIT_FREE_TIER = 3;
-
-function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Use the Strategy Builder</DialogTitle>
-                    <DialogDescription>
-                        Building and enhancing full content strategies is a premium feature. Please upgrade to a paid plan to unlock this powerful tool.
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                    <Button asChild className="w-full cta-button">
-                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -174,20 +152,6 @@ export default function StrategyBuilderPage() {
   const [enhancedStrategyResult, setEnhancedStrategyResult] = useState<EnhancedContentStrategyOutput | null>(null);
   const [isStrategySaved, setIsStrategySaved] = useState(false);
   const [isEnhancedStrategySaved, setIsEnhancedStrategySaved] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-
-  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-    queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-    enabled: !!currentUser,
-  });
-
-  const { data: monthlyStrategyCount, isLoading: isLoadingStrategyCount } = useQuery({
-    queryKey: ['monthlyStrategyCount', currentUser?.uid],
-    queryFn: () => getMonthlyStrategyCount(currentUser!.uid),
-    enabled: !!currentUser && !isSubscribed,
-  });
 
   const form = useForm<StrategyForm>({
     resolver: zodResolver(strategySchema),
@@ -237,15 +201,6 @@ export default function StrategyBuilderPage() {
   
 
   const onSubmit: SubmitHandler<StrategyForm> = (data) => {
-    if (!isSubscribed && monthlyStrategyCount !== undefined && monthlyStrategyCount >= STRATEGY_LIMIT_FREE_TIER) {
-        toast({
-            title: 'Monthly Limit Reached',
-            description: `You have used all your free ${STRATEGY_LIMIT_FREE_TIER} strategies for this month. Please upgrade for more.`,
-            variant: 'destructive',
-        });
-        return;
-    }
-
     setStrategyResult(null);
     setEnhancedStrategyResult(null);
     setIsStrategySaved(false);
@@ -255,10 +210,6 @@ export default function StrategyBuilderPage() {
 
   const handleEnhanceStrategy = () => {
     if (strategyResult) {
-      if (!isSubscribed) {
-        setShowUpgradeModal(true);
-        return;
-      }
       setEnhancedStrategyResult(null);
       setIsEnhancedStrategySaved(false);
       enhanceStrategyMutation.mutate(strategyResult);
@@ -305,14 +256,8 @@ export default function StrategyBuilderPage() {
         }
     });
   };
-  
-  const strategiesRemaining = monthlyStrategyCount !== undefined ? STRATEGY_LIMIT_FREE_TIER - monthlyStrategyCount : 0;
-  const hasReachedLimit = !isSubscribed && strategiesRemaining <= 0;
-
 
   return (
-    <>
-      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal}/>
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
         <Card className="max-w-4xl mx-auto shadow-lg">
             <CardHeader>
@@ -345,28 +290,15 @@ export default function StrategyBuilderPage() {
                             </FormItem>
                             )}
                         />
-                        <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending || hasReachedLimit}>
+                        <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
                             {strategyMutation.isPending ? (
                             <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                            ) : hasReachedLimit ? (
-                                <Lock className="mr-2 h-5 w-5"/>
                             ) : (
                             <Lightbulb className="mr-2 h-5 w-5" />
                             )}
                             Build Strategy
                         </Button>
                     </div>
-                     {!isSubscribed && (
-                        <div className="text-center text-xs text-muted-foreground mt-1">
-                            {isLoadingStrategyCount ? (
-                                <Loader2 className="h-4 w-4 animate-spin inline-block"/>
-                            ) : (
-                                <>
-                                    You have {strategiesRemaining} of {STRATEGY_LIMIT_FREE_TIER} strategies remaining this month. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
-                                </>
-                            )}
-                        </div>
-                    )}
                 </form>
             </Form>
             </CardContent>
@@ -429,10 +361,9 @@ export default function StrategyBuilderPage() {
 
                 </CardContent>
                 <CardFooter className="flex-col gap-4">
-                    <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult || !isSubscribed}>
+                    <Button className="w-full cta-button" onClick={handleEnhanceStrategy} disabled={enhanceStrategyMutation.isPending || !!enhancedStrategyResult}>
                         {enhanceStrategyMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Rocket className="mr-2"/>} 
                         {!!enhancedStrategyResult ? 'Strategy Enhanced' : 'Enhance Strategy'}
-                        {!isSubscribed && <Lock className="ml-2 h-4 w-4" />}
                     </Button>
                 </CardFooter>
             </Card>
@@ -497,6 +428,5 @@ export default function StrategyBuilderPage() {
             </div>
         )}
       </div>
-    </>
   );
 }

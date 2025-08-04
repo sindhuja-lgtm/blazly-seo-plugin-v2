@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addBlogPost, getIsSubscribed, getMonthlyBlogCount } from '@/lib/firebase/firestoreService';
+import { addBlogPost } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -98,8 +98,6 @@ const generationPhrases = [
     "Finishing draft...",
 ];
 
-const BLOG_LIMIT_FREE_TIER = 10;
-
 export default function AIBlogWriterPage() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
@@ -114,19 +112,6 @@ export default function AIBlogWriterPage() {
   const [humanizationLevel, setHumanizationLevel] = useState(1);
   const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
   const [currentGenerationPhrase, setCurrentGenerationPhrase] = useState(generationPhrases[0]);
-
-  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-    queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-    enabled: !!currentUser,
-  });
-
-  const { data: monthlyBlogCount, isLoading: isLoadingBlogCount } = useQuery({
-    queryKey: ['monthlyBlogCount', currentUser?.uid],
-    queryFn: () => getMonthlyBlogCount(currentUser!.uid),
-    enabled: !!currentUser && !isSubscribed,
-  });
-
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -167,7 +152,7 @@ export default function AIBlogWriterPage() {
     if (wordCount) {
         form.setValue('targetWordCount', wordCount);
     }
-  }, [searchParams, form.setValue]);
+  }, [searchParams, form]);
 
 
   const { fields: competitorFields, append: appendCompetitor, remove: removeCompetitor } = useFieldArray({
@@ -451,14 +436,6 @@ export default function AIBlogWriterPage() {
 
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
-    if (!isSubscribed && monthlyBlogCount !== undefined && monthlyBlogCount >= BLOG_LIMIT_FREE_TIER) {
-        toast({
-            title: 'Monthly Limit Reached',
-            description: 'You have used all your free blog generations for this month. Please upgrade for unlimited access.',
-            variant: 'destructive',
-        });
-        return;
-    }
     setGeneratedContent(null);
     generateBlogMutation.mutate(data);
   };
@@ -645,10 +622,6 @@ export default function AIBlogWriterPage() {
     );
   };
 
-  const blogsRemaining = monthlyBlogCount !== undefined ? BLOG_LIMIT_FREE_TIER - monthlyBlogCount : 0;
-  const hasReachedLimit = !isSubscribed && blogsRemaining <= 0;
-
-  
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
       {/* Left Panel */}
@@ -763,16 +736,11 @@ export default function AIBlogWriterPage() {
               </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
-              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending || hasReachedLimit}>
+              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
                  {generateBlogMutation.isPending ? (
                     <>
                         <Loader2 className="animate-spin mr-2" />
                         <span>Generating...</span>
-                    </>
-                ) : hasReachedLimit ? (
-                    <>
-                        <Lock className="mr-2" />
-                        Limit Reached
                     </>
                 ) : (
                     <>
@@ -781,17 +749,6 @@ export default function AIBlogWriterPage() {
                     </>
                 )}
               </Button>
-              {!isSubscribed && (
-                 <div className="text-center text-xs text-muted-foreground">
-                    {isLoadingBlogCount ? (
-                        <Loader2 className="h-4 w-4 animate-spin inline-block"/>
-                    ) : (
-                        <>
-                            You have {blogsRemaining} of {BLOG_LIMIT_FREE_TIER} blogs remaining this month. <Link href="/dashboard/upgrade" className="underline text-primary">Upgrade</Link>
-                        </>
-                    )}
-                 </div>
-              )}
             </CardFooter>
           </form>
         </Form>

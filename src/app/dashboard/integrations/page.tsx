@@ -31,42 +31,12 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-    Dialog as FeatureDialog,
-    DialogTrigger,
-    DialogContent as FeatureDialogContent,
-    DialogHeader as FeatureDialogHeader,
-    DialogTitle as FeatureDialogTitle,
-    DialogDescription as FeatureDialogDescription,
-    DialogFooter as FeatureDialogFooter
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-
-
-function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
-    return (
-        <FeatureDialog open={open} onOpenChange={onOpenChange}>
-            <FeatureDialogContent>
-                <FeatureDialogHeader>
-                    <FeatureDialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Use Integrations</FeatureDialogTitle>
-                    <FeatureDialogDescription>
-                        Directly publishing your content to Webflow or WordPress is a premium feature. Please upgrade to a paid plan to connect your CMS.
-                    </FeatureDialogDescription>
-                </FeatureDialogHeader>
-                <FeatureDialogFooter>
-                    <Button asChild className="w-full cta-button">
-                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
-                    </Button>
-                </FeatureDialogFooter>
-            </FeatureDialogContent>
-        </FeatureDialog>
-    );
-}
 
 const integrationPlatforms = [
   {
@@ -88,8 +58,6 @@ export default function IntegrationsPage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
     const [editingIntegration, setEditingIntegration] = useState<Integration | null>(null);
-    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
 
     // Webflow credentials
     const [apiKey, setApiKey] = useState('');
@@ -100,12 +68,6 @@ export default function IntegrationsPage() {
     const [wpUsername, setWpUsername] = useState('');
     const [wpAppPassword, setWpAppPassword] = useState('');
 
-    const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-        queryKey: ['subscriptionStatus', currentUser?.uid],
-        queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-        enabled: !!currentUser,
-    });
-
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
         queryFn: () => {
@@ -115,13 +77,6 @@ export default function IntegrationsPage() {
         enabled: !!currentUser,
     });
     
-    useEffect(() => {
-        if (!isLoadingSubscription && !isSubscribed) {
-            setShowUpgradeModal(true);
-        }
-    }, [isSubscribed, isLoadingSubscription]);
-
-
     const resetForm = () => {
         setApiKey('');
         setSiteId('');
@@ -260,11 +215,6 @@ export default function IntegrationsPage() {
 
     const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending;
     
-    if (isLoadingSubscription) {
-        return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div>
-    }
-
-
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[...Array(2)].map((_, i) => (
@@ -288,8 +238,6 @@ export default function IntegrationsPage() {
     );
 
   return (
-    <>
-      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
         <div className="flex justify-between items-center mb-8">
             <h1 className="text-3xl font-bold flex items-center gap-3"><Share2 className="w-8 h-8" /> CMS Integrations</h1>
@@ -409,6 +357,5 @@ export default function IntegrationsPage() {
             </DialogContent>
         </Dialog>
       </div>
-    </>
   );
 }
