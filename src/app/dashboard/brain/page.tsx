@@ -6,12 +6,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { fetchUrlContent } from '@/ai/flows/fetch-url-content-flow';
 import { formatScrapedContent } from '@/ai/flows/format-scraped-content';
-import { saveToKnowledgeBase, getKnowledgeBaseItems, deleteKnowledgeBaseItem, getIsSubscribed } from '@/lib/firebase/firestoreService';
+import { saveToKnowledgeBase, getKnowledgeBaseItems, deleteKnowledgeBaseItem } from '@/lib/firebase/firestoreService';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Loader2, Link as LinkIcon, Save, BrainCircuit, RefreshCw, FileText, Calendar, Trash2, Lock } from 'lucide-react';
+import { Loader2, Link as LinkIcon, Save, BrainCircuit, RefreshCw, FileText, Calendar, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Label } from '@/components/ui/label';
@@ -29,37 +29,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-    Dialog,
-    DialogTrigger,
-    DialogContent as FeatureDialogContent,
-    DialogHeader as FeatureDialogHeader,
-    DialogTitle as FeatureDialogTitle,
-    DialogDescription as FeatureDialogDescription,
-    DialogFooter as FeatureDialogFooter
-} from '@/components/ui/dialog';
-import Link from 'next/link';
-
-function UpgradeModal({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <FeatureDialogContent>
-                <FeatureDialogHeader>
-                    <FeatureDialogTitle className="flex items-center gap-2"><Lock className="text-primary"/> Upgrade to Unlock "The Brain"</FeatureDialogTitle>
-                    <FeatureDialogDescription>
-                        This powerful feature allows you to build a personal knowledge base, making your AI-generated content truly unique and on-brand. Please upgrade to a paid plan to access it.
-                    </FeatureDialogDescription>
-                </FeatureDialogHeader>
-                <FeatureDialogFooter>
-                    <Button asChild className="w-full cta-button">
-                        <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
-                    </Button>
-                </FeatureDialogFooter>
-            </FeatureDialogContent>
-        </Dialog>
-    );
-}
-
 
 export default function BrainPage() {
   const { toast } = useToast();
@@ -70,25 +39,12 @@ export default function BrainPage() {
   const [documentTitle, setDocumentTitle] = useState('');
   const [content, setContent] = useState('');
   const [isFormatting, setIsFormatting] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-
-  const { data: isSubscribed, isLoading: isLoadingSubscription } = useQuery({
-    queryKey: ['subscriptionStatus', currentUser?.uid],
-    queryFn: () => getIsSubscribed(currentUser?.uid, currentUser?.email),
-    enabled: !!currentUser,
-  });
 
   const { data: knowledgeItems, isLoading: isLoadingKnowledge } = useQuery<KnowledgeBaseItem[], Error>({
     queryKey: ['knowledgeBaseItems', currentUser?.uid],
     queryFn: () => getKnowledgeBaseItems(currentUser!.uid),
     enabled: !!currentUser,
   });
-
-  useEffect(() => {
-    if (!isLoadingSubscription && !isSubscribed) {
-        setShowUpgradeModal(true);
-    }
-  }, [isSubscribed, isLoadingSubscription]);
 
   const fetchContentMutation = useMutation({
     mutationFn: async (urlToFetch: string) => {
@@ -178,13 +134,8 @@ export default function BrainPage() {
 
   const isProcessing = fetchContentMutation.isPending || isFormatting;
 
-  if (isLoadingSubscription) {
-    return <div className="flex h-screen w-full items-center justify-center"><Loader2 className="h-12 w-12 animate-spin"/></div>
-  }
-
   return (
     <>
-      <UpgradeModal open={showUpgradeModal} onOpenChange={setShowUpgradeModal} />
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
         {/* Left Panel */}
         <Card className="lg:col-span-2 h-fit flex flex-col">
