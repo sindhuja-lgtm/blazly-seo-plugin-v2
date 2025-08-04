@@ -117,8 +117,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const sendPasswordReset = async (email: string) => {
+    const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN;
+    if (!authDomain) {
+      throw new Error("Firebase auth domain is not configured.");
+    }
+    // Use the Firebase authDomain to construct the continue URL.
+    // This domain is guaranteed to be whitelisted in your Firebase project.
+    const continueUrl = `https://${authDomain}/__/auth/action`;
+    
     await sendPasswordResetEmail(auth, email, {
-      url: `${window.location.origin}/change-password`,
+      url: continueUrl,
       handleCodeInApp: true,
     });
   };
