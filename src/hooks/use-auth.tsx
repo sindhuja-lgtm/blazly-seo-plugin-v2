@@ -13,12 +13,15 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   confirmPasswordReset as firebaseConfirmPasswordReset,
+  updateProfile,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { getUserProfile } from '@/lib/firebase/firestoreService';
 
 interface AuthUser {
   uid: string;
   email: string | null;
+  displayName: string | null;
   emailVerified: boolean;
 }
 
@@ -32,6 +35,7 @@ interface AuthContextType {
   resendVerificationEmail: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   confirmPasswordReset: (code: string, newPassword: string) => Promise<void>;
+  updateUserDisplayName: (name: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -48,11 +52,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const handleUser = useCallback((user: User | null) => {
+  const handleUser = useCallback(async (user: User | null) => {
     if (user) {
+        let displayName = user.displayName;
+        // Check Firestore for a display name if it's not on the auth object
+        if (!displayName) {
+          const profile = await getUserProfile(user.uid);
+          displayName = profile?.name || null;
+        }
+
         setCurrentUser({
           uid: user.uid,
           email: user.email,
+          displayName: displayName,
           emailVerified: user.emailVerified,
         });
       } else {
@@ -121,18 +133,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!authDomain) {
       throw new Error("Firebase auth domain is not configured.");
     }
-    // Use the Firebase authDomain to construct the continue URL.
-    // This domain is guaranteed to be whitelisted in your Firebase project.
-    const continueUrl = `https://${authDomain}/__/auth/action`;
     
-    await sendPasswordResetEmail(auth, email, {
-      url: continueUrl,
-      handleCodeInApp: true,
-    });
+    await sendPasswordResetEmail(auth, email);
   };
 
   const confirmPasswordReset = async (code: string, newPassword: string) => {
     await firebaseConfirmPasswordReset(auth, code, newPassword);
+  };
+
+  const updateUserDisplayName = async (name: string) => {
+    if (auth.currentUser) {
+      await updateProfile(auth.currentUser, { displayName: name });
+      // Manually trigger a state update as onAuthStateChanged might not fire for profile updates
+      handleUser(auth.currentUser);
+    }
   };
 
 
@@ -146,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resendVerificationEmail,
     sendPasswordReset,
     confirmPasswordReset,
+    updateUserDisplayName,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -14,6 +14,7 @@ import {
   orderBy,
   Timestamp,
   runTransaction,
+  setDoc,
 } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import type { Blog } from '@/types/blog';
@@ -23,6 +24,7 @@ import type { GenerateContentStrategyOutput as Strategy, Topic } from '@/ai/type
 import type { Integration } from '@/types/integration';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
 import type { Subscription } from '@/types/subscription';
+import type { UserProfile } from '@/types/user';
 
 
 const db = getFirestore(app);
@@ -34,6 +36,7 @@ const integrationsCollection = collection(db, 'integrations');
 const knowledgeBaseCollection = collection(db, 'knowledge_base_items');
 const subscriptionsCollection = collection(db, 'subscriptions');
 const dailyUsageCollection = collection(db, 'daily_usage');
+const usersCollection = collection(db, 'users');
 
 
 // Create a new blog post
@@ -340,4 +343,21 @@ export const addUserSubscription = async (subscriptionData: Omit<Subscription, '
 
 export const getIsSubscribed = async (userId: string | undefined, userEmail: string | null | undefined): Promise<boolean> => {
     return true; // Return true for everyone to remove restrictions
+};
+
+// --- User Profile Functions ---
+export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
+    if (!userId) return null;
+    const docRef = doc(db, 'users', userId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        return docSnap.data() as UserProfile;
+    }
+    return null;
+};
+
+export const updateUserProfile = async (userId: string, data: Partial<UserProfile>): Promise<void> => {
+    const docRef = doc(db, 'users', userId);
+    // Use set with merge:true to create the doc if it doesn't exist, or update it if it does.
+    await setDoc(docRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
 };
