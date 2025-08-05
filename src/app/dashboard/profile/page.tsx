@@ -23,13 +23,15 @@ import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
 
 export default function ProfilePage() {
-  const { currentUser, updateUserDisplayName } = useAuth();
+  const { currentUser, updateUserDisplayName, sendPasswordReset } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [name, setName] = useState('');
   const [licenseKey, setLicenseKey] = useState('');
   const [isEditingName, setIsEditingName] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
+
 
   const { data: profile, isLoading: isLoadingProfile } = useQuery<UserProfile | null, Error>({
     queryKey: ['userProfile', currentUser?.uid],
@@ -86,6 +88,29 @@ export default function ProfilePage() {
   const handleSaveLicense = () => {
     if (licenseKey.trim() !== (profile?.licenseKey || '')) {
       updateProfileMutation.mutate({ licenseKey: licenseKey.trim() });
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!currentUser?.email) {
+      toast({ title: 'Error', description: 'No email address found for your account.', variant: 'destructive' });
+      return;
+    }
+    setIsSendingReset(true);
+    try {
+      await sendPasswordReset(currentUser.email);
+      toast({
+        title: 'Password Reset Email Sent',
+        description: 'Please check your inbox for instructions to reset your password.',
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to send password reset email.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSendingReset(false);
     }
   };
 
@@ -151,8 +176,8 @@ export default function ProfilePage() {
               <CardDescription>{currentUser?.email}</CardDescription>
             </CardHeader>
             <CardContent className="text-center">
-                <Button variant="outline" className="w-full">
-                    <LinkIcon className="mr-2 h-4 w-4"/>
+                <Button variant="outline" className="w-full" onClick={handlePasswordReset} disabled={isSendingReset}>
+                    {isSendingReset ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <LinkIcon className="mr-2 h-4 w-4"/>}
                     Change Password
                 </Button>
             </CardContent>
@@ -209,4 +234,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
