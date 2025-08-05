@@ -16,7 +16,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { getUserProfile } from '@/lib/firebase/firestoreService';
+import { getUserProfile, updateUserProfile } from '@/lib/firebase/firestoreService';
 
 interface AuthUser {
   uid: string;
@@ -107,7 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const signup = async (email: string, pass: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-    await sendEmailVerification(userCredential.user, actionCodeSettings);
+    const user = userCredential.user;
+
+    // Set a default display name from the email and save to Firestore
+    const defaultName = email.split('@')[0];
+    await updateProfile(user, { displayName: defaultName });
+    await updateUserProfile(user.uid, { name: defaultName });
+
+    await sendEmailVerification(user, actionCodeSettings);
     return userCredential;
   };
 
@@ -115,9 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   };
 
-  const signInWithGoogle = () => {
+  const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    return signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    // Check if it's a new user
+    const profile = await getUserProfile(user.uid);
+    if (!profile) {
+      // It's a new user, save their name to Firestore
+      const displayName = user.displayName || user.email?.split('@')[0] || 'User';
+      await updateUserProfile(user.uid, { name: displayName });
+    }
+    return result;
   };
   
   const resendVerificationEmail = async () => {
