@@ -11,7 +11,7 @@ interface LogoProps {
 export const Logo = ({ width, height, className }: LogoProps) => (
   <Image
     src="https://iili.io/FSkEH1R.png"
-    alt="Tregno Logo"
+    alt="Blazly SEO Logo"
     width={width}
     height={height}
     className={className}

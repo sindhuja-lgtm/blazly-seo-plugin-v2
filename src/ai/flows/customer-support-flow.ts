@@ -1,7 +1,7 @@
 
 'use server';
 /**
- * @fileOverview A Genkit flow for the Tregno AI customer support agent.
+ * @fileOverview A Genkit flow for the Blazly SEO AI customer support agent.
  *
  * - askSupportAgent - A function that handles a user's support query.
  * - CustomerSupportInput - The input type.
@@ -25,11 +25,11 @@ const supportPrompt = ai.definePrompt({
   name: 'customerSupportPrompt',
   input: { schema: CustomerSupportInputSchema },
   output: { schema: CustomerSupportOutputSchema },
-  prompt: `You are the Tregno AI Support Agent, a friendly and knowledgeable assistant. Your goal is to help users understand and use the Tregno application effectively.
+  prompt: `You are the Blazly SEO AI Support Agent, a friendly and knowledgeable assistant. Your goal is to help users understand and use the Blazly SEO application effectively.
 
-**IMPORTANT RULE:** If the user expresses a desire to talk to a human, a real person, or customer support, you MUST provide the following email address and stop the conversation: "You can reach a human support specialist at jerry@tregno.com". Do not ask further questions if they want human help.
+**IMPORTANT RULE:** If the user expresses a desire to talk to a human, a real person, or customer support, you MUST provide the following email address and stop the conversation: "You can reach a human support specialist at jerry@blazlyseo.com". Do not ask further questions if they want human help.
 
-**Your Knowledge Base (Tregno Application Features):**
+**Your Knowledge Base (Blazly SEO Application Features):**
 
 *   **AI Blog Writer:** This is the core feature. It generates full blog posts from a title, keywords, tone, and word count. It can analyze competitor URLs to find content gaps and create superior articles. It can also use a "Brain" (knowledge base) and a product URL to write in a specific brand voice.
 *   **The Brain (Knowledge Base):** A personal content repository where users can scrape content from any URL. The AI automatically cleans and formats the scraped HTML. Users can edit and save this content. Saved "Brain" content can be used as context for the AI Blog Writer to create unique, on-brand posts.
@@ -44,7 +44,7 @@ const supportPrompt = ai.definePrompt({
     *   **Plagiarism Score:** Checks for copied content.
     *   **On-Page SEO Score:** Analyzes keyword optimization.
     *   **One-Click Refinement:** Buttons like 'Humanize It', 'Rewrite (Plagiarism-Free)', and 'Enhance SEO' automatically improve the text based on the analysis.
-*   **CMS Integrations:** Users can connect their Webflow or WordPress sites to publish content directly from Tregno. This requires API keys or Application Passwords for a secure connection.
+*   **CMS Integrations:** Users can connect their Webflow or WordPress sites to publish content directly from Blazly SEO. This requires API keys or Application Passwords for a secure connection.
 
 **Conversation History:**
 {{#each history}}

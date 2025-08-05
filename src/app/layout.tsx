@@ -14,7 +14,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Tregno",
+  title: "Blazly SEO",
   description: "Your AI Blog Writing Assistant",
   icons: {
     icon: 'https://iili.io/FSkEH1R.png',

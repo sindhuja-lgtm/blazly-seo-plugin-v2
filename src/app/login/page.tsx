@@ -191,7 +191,7 @@ function LoginForm() {
         <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border">
             <CardHeader className="text-center space-y-4">
                 <Logo width={48} height={48} variant="dark" className="mx-auto"/>
-                <CardTitle className="text-3xl font-headline">Tregno</CardTitle>
+                <CardTitle className="text-3xl font-headline">Blazly SEO</CardTitle>
                 <CardDescription>Log in to continue to your account.</CardDescription>
             </CardHeader>
             <CardContent>

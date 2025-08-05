@@ -89,7 +89,7 @@ export default function DashboardLayout({
           <Link href="/dashboard" className="flex items-center gap-2">
             <Logo width={24} height={24} variant="dark" />
             <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-              Tregno
+              Blazly SEO
             </span>
           </Link>
         </SidebarHeader>

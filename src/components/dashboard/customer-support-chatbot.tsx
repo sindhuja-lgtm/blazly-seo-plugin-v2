@@ -24,7 +24,7 @@ export function CustomerSupportChatbot() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'model',
-      content: "Hello! I'm the Tregno support assistant. How can I help you understand our features today?",
+      content: "Hello! I'm the Blazly SEO support assistant. How can I help you understand our features today?",
     },
   ]);
   const [input, setInput] = useState('');
@@ -108,7 +108,7 @@ export function CustomerSupportChatbot() {
               <CardHeader className="text-center">
                 <CardTitle className="flex items-center justify-center gap-2">
                     <Logo width={24} height={24} variant="dark"/>
-                    Tregno Support
+                    Blazly SEO Support
                 </CardTitle>
                 <CardDescription>Ask me anything about the app!</CardDescription>
               </CardHeader>
