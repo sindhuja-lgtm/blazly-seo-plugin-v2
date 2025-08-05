@@ -1,0 +1,9 @@
+# Paste your 2999 license keys here, one key per line.
+# For example:
+#
+# ABC-123-XYZ
+# DEF-456-UVW
+# GHI-789-RST
+#
+# Make sure there are no extra spaces or characters on each line.
+# Remove these example lines and this comment before running the script.
