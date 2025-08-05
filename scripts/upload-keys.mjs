@@ -1,97 +1,87 @@
-// This script is used to bulk-upload license keys to your Firestore database.
+
+// This script uploads license keys from a text file to your Firestore database.
 //
-// TO USE THIS SCRIPT:
-// 1. Make sure you have Node.js installed on your computer.
-// 2. Open a terminal or command prompt in your project's root directory.
-// 3. Run `npm install` to ensure all dependencies are installed.
-// 4. Run `npm install -g firebase-tools` to get the Firebase CLI.
-// 5. Run `firebase login` and log in to the Google account associated with your Firebase project.
-// 6. Paste your license keys (one per line) into the `keys-to-upload.txt` file in this same `scripts` directory.
-// 7. Run the script from your terminal using the command: `node scripts/upload-keys.mjs`
+// INSTRUCTIONS:
+// 1. Ensure you are logged into the Firebase CLI. If not, run: `firebase login`
+// 2. Select your project by running: `firebase use <your-project-id>`
+//    (You can find your Project ID in your Firebase project settings).
+// 3. Place your license keys (one per line) in the `keys-to-upload.txt` file in this same directory.
+// 4. Run this script from your project's root directory using Node.js:
+//    node scripts/upload-keys.mjs
+//
+// The script will then read each key and upload it to the 'licenseKeys' collection in Firestore.
 
-import { initializeApp, getApps, getApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { initializeApp } from 'firebase/app';
+import { getFirestore, collection, doc, writeBatch } from 'firebase/firestore';
 import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import path from 'path';
+import { resolve } from 'path';
 
-// --- IMPORTANT: CONFIGURE YOUR PROJECT ID ---
-// Replace this with your actual Firebase Project ID.
-// You can find this in your Firebase project settings.
-const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'your-project-id-here';
+// IMPORTANT: Your Firebase project configuration.
+// This must match the configuration in your app's environment variables.
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
 
-if (FIREBASE_PROJECT_ID === 'your-project-id-here') {
-    console.error('\x1b[31m%s\x1b[0m', 'ERROR: Please set your FIREBASE_PROJECT_ID in the scripts/upload-keys.mjs file.');
-    process.exit(1);
-}
-
-// Initialize Firebase Admin SDK
-try {
-    initializeApp({
-        projectId: FIREBASE_PROJECT_ID,
-    });
-    console.log('Firebase Admin SDK initialized successfully.');
-} catch (error) {
-    console.error('Error initializing Firebase Admin SDK. Make sure you have run "firebase login".', error);
-    process.exit(1);
-}
-
-
-const db = getFirestore();
-const licenseKeysCollection = db.collection('licenseKeys');
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const keysFilePath = path.join(__dirname, 'keys-to-upload.txt');
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
 
 async function uploadKeys() {
-    try {
-        console.log(`Reading keys from: ${keysFilePath}`);
-        const fileContent = readFileSync(keysFilePath, 'utf-8');
-        const keys = fileContent.split(/\r?\n/).map(key => key.trim()).filter(Boolean);
+  console.log('Starting license key upload...');
 
-        if (keys.length === 0) {
-            console.log('No keys found in keys-to-upload.txt. Exiting.');
-            return;
-        }
+  try {
+    // Read keys from the text file
+    const keysFilePath = resolve(process.cwd(), 'scripts', 'keys-to-upload.txt');
+    const keys = readFileSync(keysFilePath, 'utf-8').split('\n').filter(key => key.trim() !== '');
 
-        console.log(`Found ${keys.length} keys to upload.`);
-
-        const batch = db.batch();
-        let operations = 0;
-
-        for (const key of keys) {
-            const keyRef = licenseKeysCollection.doc(key);
-            batch.set(keyRef, { status: 'available' });
-            operations++;
-
-            // Firestore allows a maximum of 500 operations per batch.
-            if (operations >= 499) {
-                console.log('Committing a batch of', operations, 'keys...');
-                await batch.commit();
-                batch = db.batch(); // Start a new batch
-                operations = 0;
-            }
-        }
-
-        // Commit any remaining operations in the last batch.
-        if (operations > 0) {
-            console.log('Committing the final batch of', operations, 'keys...');
-            await batch.commit();
-        }
-
-        console.log('\x1b[32m%s\x1b[0m', `\nSuccessfully uploaded ${keys.length} license keys!`);
-        console.log('You can now see them in your Firestore "licenseKeys" collection in the Firebase Console.');
-
-    } catch (error) {
-        if (error.code === 'ENOENT') {
-            console.error('\x1b[31m%s\x1b[0m', `ERROR: The file 'keys-to-upload.txt' was not found in the 'scripts' directory.`);
-            console.error('Please create the file and paste your license keys into it.');
-        } else {
-            console.error('\x1b[31m%s\x1b[0m', 'An error occurred during the upload process:');
-            console.error(error);
-        }
+    if (keys.length === 0) {
+      console.log('No keys found in keys-to-upload.txt. Exiting.');
+      return;
     }
+
+    console.log(`Found ${keys.length} keys to upload.`);
+
+    // Firestore allows a maximum of 500 writes in a single batch.
+    const batchSize = 500;
+    for (let i = 0; i < keys.length; i += batchSize) {
+      const batch = writeBatch(db);
+      const batchKeys = keys.slice(i, i + batchSize);
+      
+      console.log(`Processing batch ${i / batchSize + 1}...`);
+
+      batchKeys.forEach(key => {
+        const trimmedKey = key.trim();
+        if (trimmedKey) {
+          const docRef = doc(db, 'licenseKeys', trimmedKey);
+          batch.set(docRef, { status: 'available' });
+        }
+      });
+
+      // Commit the batch
+      await batch.commit();
+      console.log(`Batch ${i / batchSize + 1} committed successfully.`);
+    }
+
+    console.log('\n✅ All license keys have been uploaded successfully!');
+    console.log("You can now verify them in your Firebase Console under Firestore > licenseKeys.");
+  
+  } catch (error) {
+    console.error('\n❌ An error occurred during the upload:');
+    if (error.code === 'ENOENT') {
+        console.error("Error: 'scripts/keys-to-upload.txt' not found. Please make sure the file exists and contains your keys.");
+    } else {
+        console.error(error.message);
+    }
+    console.error("\nPlease ensure your Firebase config is correct and you are authenticated with the Firebase CLI.");
+  } finally {
+    // Since this is a script, we might need to explicitly exit
+    process.exit(0);
+  }
 }
 
 uploadKeys();
