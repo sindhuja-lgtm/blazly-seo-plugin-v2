@@ -489,3 +489,17 @@ export const CustomerSupportOutputSchema = z.object({
   response: z.string().describe("The AI support agent's response."),
 });
 export type CustomerSupportOutput = z.infer<typeof CustomerSupportOutputSchema>;
+
+
+// Schemas for: validate-license-key.ts
+export const ValidateLicenseKeyInputSchema = z.object({
+    userId: z.string().describe("The ID of the user trying to claim the key."),
+    licenseKey: z.string().describe("The license key being claimed."),
+});
+export type ValidateLicenseKeyInput = z.infer<typeof ValidateLicenseKeyInputSchema>;
+
+export const ValidateLicenseKeyOutputSchema = z.object({
+    success: z.boolean().describe("Whether the key was successfully claimed."),
+    error: z.string().optional().describe("An error message if the claim failed."),
+});
+export type ValidateLicenseKeyOutput = z.infer<typeof ValidateLicenseKeyOutputSchema>;

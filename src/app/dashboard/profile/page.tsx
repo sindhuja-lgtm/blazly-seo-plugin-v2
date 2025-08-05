@@ -10,11 +10,12 @@ import {
   getUserBlogPosts,
   getIntegrations,
 } from '@/lib/firebase/firestoreService';
+import { validateAndClaimLicenseKey } from '@/ai/flows/validate-license-key';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, User, Save, Edit, Link as LinkIcon, FileText } from 'lucide-react';
+import { Loader2, User, Save, Edit, Link as LinkIcon, FileText, CheckCircle, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -77,6 +78,25 @@ export default function ProfilePage() {
     },
   });
 
+  const claimLicenseMutation = useMutation({
+    mutationFn: (key: string) => {
+        if (!currentUser) throw new Error('User not authenticated.');
+        return validateAndClaimLicenseKey({ userId: currentUser.uid, licenseKey: key });
+    },
+    onSuccess: (result) => {
+        if (result.success) {
+            toast({ title: "License Key Activated!", description: "You now have lifetime premium access." });
+            queryClient.invalidateQueries({ queryKey: ['userProfile', currentUser?.uid] });
+        } else {
+            toast({ title: "Invalid License Key", description: result.error, variant: 'destructive' });
+        }
+    },
+    onError: (error: Error) => {
+        toast({ title: "Activation Failed", description: error.message, variant: 'destructive' });
+    }
+  });
+
+
   const handleSaveName = () => {
     if (name.trim() !== (profile?.name || currentUser?.displayName)) {
       updateProfileMutation.mutate({ name: name.trim() });
@@ -86,8 +106,10 @@ export default function ProfilePage() {
   };
 
   const handleSaveLicense = () => {
-    if (licenseKey.trim() !== (profile?.licenseKey || '')) {
-      updateProfileMutation.mutate({ licenseKey: licenseKey.trim() });
+    if (licenseKey.trim()) {
+        claimLicenseMutation.mutate(licenseKey.trim());
+    } else {
+        toast({ title: 'No License Key', description: 'Please enter a key to activate.', variant: 'destructive'});
     }
   };
 
@@ -213,20 +235,31 @@ export default function ProfilePage() {
             <Card>
                 <CardHeader>
                     <CardTitle>License Key</CardTitle>
-                    <CardDescription>Enter your license key to unlock premium features.</CardDescription>
+                    <CardDescription>
+                        {profile?.isPaid 
+                            ? "Your lifetime premium license is active." 
+                            : "Enter your license key to unlock premium features."}
+                    </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center gap-2">
-                        <Input 
-                          placeholder="Enter your license key" 
-                          value={licenseKey} 
-                          onChange={(e) => setLicenseKey(e.target.value)}
-                        />
-                         <Button onClick={handleSaveLicense} disabled={updateProfileMutation.isPending}>
-                            {updateProfileMutation.isPending && updateProfileMutation.variables?.licenseKey ? <Loader2 className="animate-spin" /> : <Save />}
-                            <span className="hidden sm:inline ml-2">Save Key</span>
-                        </Button>
-                    </div>
+                    {profile?.isPaid ? (
+                        <div className="flex items-center justify-center p-4 rounded-lg bg-green-500/10 text-green-500 border border-green-500/20">
+                            <ShieldCheck className="mr-3 h-6 w-6"/>
+                            <span className="font-semibold">Premium Plan Active</span>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-2">
+                            <Input 
+                            placeholder="Enter your license key" 
+                            value={licenseKey} 
+                            onChange={(e) => setLicenseKey(e.target.value)}
+                            />
+                            <Button onClick={handleSaveLicense} disabled={claimLicenseMutation.isPending}>
+                                {claimLicenseMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />}
+                                <span className="hidden sm:inline ml-2">Activate</span>
+                            </Button>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>

@@ -30,4 +30,5 @@ import '@/ai/flows/publish-to-wordpress-flow.ts';
 import '@/ai/flows/fetch-url-content-flow.ts';
 import '@/ai/flows/format-scraped-content.ts';
 import '@/ai/flows/customer-support-flow.ts';
+import '@/ai/flows/validate-license-key.ts';
     
