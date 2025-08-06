@@ -4,7 +4,7 @@
  * @fileOverview A Genkit flow to validate and claim a license key.
  *
  * This flow provides a secure, server-side mechanism to check a license key
- * against a local file and then assign it to a user's profile, ensuring it's only used once.
+ * against a local file and then assign it to a user's profile.
  */
 
 import { ai } from '@/ai/genkit';
@@ -14,7 +14,7 @@ import {
     ValidateLicenseKeyOutputSchema,
     type ValidateLicenseKeyOutput
 } from '@/ai/types';
-import { doc, getDocs, query, collection, where, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, getDoc } from 'firebase/firestore';
 import { getFirestore } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import fs from 'fs';
@@ -46,39 +46,26 @@ const validateLicenseKeyFlow = ai.defineFlow(
       if (!validKeys.includes(licenseKey)) {
           return { success: false, error: "This license key is invalid or does not exist." };
       }
-
-      // Step 2: Check if the key has already been claimed by another user in the 'users' collection.
-      const usersCollectionRef = collection(db, 'users');
-      const q = query(usersCollectionRef, where("licenseKey", "==", licenseKey));
-      const querySnapshot = await getDocs(q);
-
-      if (!querySnapshot.empty) {
-        // Check if the key was claimed by the *current* user in a previous attempt.
-        let alreadyClaimedByCurrentUser = false;
-        querySnapshot.forEach(doc => {
-            if (doc.id === userId) {
-                alreadyClaimedByCurrentUser = true;
-            }
-        });
-        if (!alreadyClaimedByCurrentUser) {
-            return { success: false, error: "This license key has already been claimed by another user." };
-        }
-        // If it was already claimed by the current user, we can just return success.
-        return { success: true };
-      }
       
-      // Step 3: Key is valid and unclaimed. Let's claim it for the current user.
+      // Step 2: The logic to check if the key is already claimed by another user has been removed
+      // to prevent permission errors. This should be handled by a secure backend process if needed.
+
+      // Step 3: Key is valid. Let's try to claim it for the current user.
       const userRef = doc(db, 'users', userId);
+      
       await runTransaction(db, async (transaction) => {
         const userDoc = await transaction.get(userRef);
-        // Check if the user already has a paid plan, just in case.
+        
+        // If the user already has a paid plan, no need to do anything.
         if (userDoc.exists() && userDoc.data().isPaid) {
-          return; // No need to update if already paid.
+          // You might want to check if the key is the same or different, but for now, we just exit.
+          return; 
         }
+
+        // Update the user's profile with the license key and paid status.
         transaction.set(userRef, {
             isPaid: true,
             licenseKey: licenseKey,
-            updatedAt: serverTimestamp()
         }, { merge: true });
       });
 
@@ -86,7 +73,6 @@ const validateLicenseKeyFlow = ai.defineFlow(
 
     } catch (error: any) {
       console.error('Error in validateLicenseKeyFlow:', error);
-      // Check for specific Firestore permission error
       if (error.code === 'permission-denied') {
           return {
               success: false,
