@@ -48,46 +48,41 @@ const validateLicenseKeyFlow = ai.defineFlow(
           return { success: false, error: "This license key is invalid or does not exist." };
       }
 
-      // Step 2: Check if another user has already claimed this key by querying the 'users' collection.
-      const usersRef = collection(db, 'users');
-      const q = query(usersRef, where('licenseKey', '==', licenseKey));
-      const querySnapshot = await getDocs(q);
-
-      if (!querySnapshot.empty) {
-          // Check if the key is already claimed by the current user.
-          let alreadyClaimedByCurrentUser = false;
-          querySnapshot.forEach(doc => {
-              if (doc.id === userId) {
-                  alreadyClaimedByCurrentUser = true;
-              }
-          });
-
-          if (alreadyClaimedByCurrentUser) {
-              return { success: false, error: "You have already activated this license key." };
-          }
-          
-          return { success: false, error: "This license key has already been claimed by another user." };
-      }
-
-      // Step 3: Update the user's profile with the license key.
+      // Step 2: Check if the key has already been claimed in a single, atomic transaction.
+      const claimedKeyRef = doc(db, 'claimedKeys', licenseKey);
       const userRef = doc(db, 'users', userId);
-      await setDoc(userRef, {
+
+      await runTransaction(db, async (transaction) => {
+        const claimedKeyDoc = await transaction.get(claimedKeyRef);
+        
+        if (claimedKeyDoc.exists()) {
+          throw new Error("This license key has already been claimed.");
+        }
+        
+        // Key is valid and unclaimed, so claim it and update the user.
+        transaction.set(claimedKeyRef, {
+          userId: userId,
+          claimedAt: serverTimestamp(),
+        });
+        
+        transaction.set(userRef, {
           isPaid: true,
           licenseKey: licenseKey,
           updatedAt: serverTimestamp()
-      }, { merge: true });
+        }, { merge: true });
+      });
 
       return { success: true };
 
     } catch (error: any) {
       console.error('Error in validateLicenseKeyFlow:', error);
-      // This will catch Firestore permission errors if they happen.
-      if (error.code === 'permission-denied') {
-        return { success: false, error: 'Database permission denied. Please check your Firestore security rules for the users collection.'};
+      // The transaction will throw an error if the key is already claimed, which we catch here.
+      if (error.message === "This license key has already been claimed.") {
+          return { success: false, error: error.message };
       }
       return {
         success: false,
-        error: error.message || 'An unknown error occurred while validating the license key.',
+        error: "An error occurred while activating the key. It may have been claimed by another user.",
       };
     }
   }

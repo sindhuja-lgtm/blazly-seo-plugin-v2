@@ -91,5 +91,17 @@ service cloud.firestore {
       // Users cannot delete their profiles.
       allow delete: if false;
     }
+
+    // Secure the 'claimedKeys' collection
+    match /claimedKeys/{keyId} {
+        // The backend flow will have admin access to perform checks.
+        // A user can create a document here if they are authenticated.
+        // The logic in the backend flow prevents invalid or duplicate keys from being created.
+        allow create: if request.auth != null;
+        
+        // No one can read, update or delete a claimed key from the client-side.
+        // This protects the privacy of who claimed which key.
+        allow read, update, delete: if false;
+    }
   }
 }
