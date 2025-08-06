@@ -22,7 +22,7 @@ import path from 'path';
 
 const db = getFirestore(app);
 
-export async function validateAndClaimLicenseKey(input: ValidateLicenseKeyInput): Promise<ValidateLicenseKeyOutput> {
+export async function validateLicenseKey(input: ValidateLicenseKeyInput): Promise<ValidateLicenseKeyOutput> {
   return validateLicenseKeyFlow(input);
 }
 
@@ -48,41 +48,30 @@ const validateLicenseKeyFlow = ai.defineFlow(
           return { success: false, error: "This license key is invalid or does not exist." };
       }
 
-      // Step 2: Check if the key has already been claimed in a single, atomic transaction.
-      const claimedKeyRef = doc(db, 'claimedKeys', licenseKey);
-      const userRef = doc(db, 'users', userId);
+      // Step 2: Check if the key has already been claimed by any user.
+      const usersCollectionRef = collection(db, 'users');
+      const q = query(usersCollectionRef, where("licenseKey", "==", licenseKey), where("isPaid", "==", true));
+      const querySnapshot = await getDocs(q);
 
-      await runTransaction(db, async (transaction) => {
-        const claimedKeyDoc = await transaction.get(claimedKeyRef);
-        
-        if (claimedKeyDoc.exists()) {
-          throw new Error("This license key has already been claimed.");
-        }
-        
-        // Key is valid and unclaimed, so claim it and update the user.
-        transaction.set(claimedKeyRef, {
-          userId: userId,
-          claimedAt: serverTimestamp(),
-        });
-        
-        transaction.set(userRef, {
-          isPaid: true,
-          licenseKey: licenseKey,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      });
+      if (!querySnapshot.empty) {
+        return { success: false, error: "This license key has already been claimed by another user." };
+      }
+      
+      // Step 3: Key is valid and unclaimed, so update the current user's profile.
+      const userRef = doc(db, 'users', userId);
+      await setDoc(userRef, {
+        isPaid: true,
+        licenseKey: licenseKey,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
 
       return { success: true };
 
     } catch (error: any) {
       console.error('Error in validateLicenseKeyFlow:', error);
-      // The transaction will throw an error if the key is already claimed, which we catch here.
-      if (error.message === "This license key has already been claimed.") {
-          return { success: false, error: error.message };
-      }
       return {
         success: false,
-        error: "An error occurred while activating the key. It may have been claimed by another user.",
+        error: error.message || "An error occurred while activating the key. Please check your Firestore rules.",
       };
     }
   }
