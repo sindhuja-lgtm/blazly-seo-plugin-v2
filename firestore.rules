@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -94,8 +93,15 @@ service cloud.firestore {
 
     // Secure the 'licenseKeys' collection
     match /licenseKeys/{keyId} {
-        // Disallow all client-side access. Validation must happen via the secure backend flow.
-        allow read, write: if false;
+        // Allow a key to be created by anyone (e.g., via the upload script).
+        allow create: if true;
+        // Authenticated users can read a key to check its status.
+        allow read: if request.auth != null;
+        // Only allow an update if the key is being claimed (status changes from 'available' to 'claimed').
+        // This prevents a claimed key from being changed afterwards.
+        allow update: if request.auth != null && resource.data.status == 'available' && request.resource.data.status == 'claimed';
+        // Disallow deletion of keys.
+        allow delete: if false;
     }
   }
 }
