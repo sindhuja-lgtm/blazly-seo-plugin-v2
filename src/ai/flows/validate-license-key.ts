@@ -14,7 +14,7 @@ import {
     ValidateLicenseKeyOutputSchema,
     type ValidateLicenseKeyOutput
 } from '@/ai/types';
-import { doc, getDoc, runTransaction, serverTimestamp, setDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import { doc, getDocs, query, collection, where, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { getFirestore } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import fs from 'fs';
@@ -25,7 +25,6 @@ const db = getFirestore(app);
 export async function validateLicenseKey(input: ValidateLicenseKeyInput): Promise<ValidateLicenseKeyOutput> {
   return validateLicenseKeyFlow(input);
 }
-
 
 const validateLicenseKeyFlow = ai.defineFlow(
   {
@@ -48,30 +47,48 @@ const validateLicenseKeyFlow = ai.defineFlow(
           return { success: false, error: "This license key is invalid or does not exist." };
       }
 
-      // Step 2: Check if the key has already been claimed by any user.
+      // Step 2: Check if the key has already been claimed by another user.
       const usersCollectionRef = collection(db, 'users');
-      const q = query(usersCollectionRef, where("licenseKey", "==", licenseKey), where("isPaid", "==", true));
+      const q = query(usersCollectionRef, where("licenseKey", "==", licenseKey));
       const querySnapshot = await getDocs(q);
 
       if (!querySnapshot.empty) {
-        return { success: false, error: "This license key has already been claimed by another user." };
+        // Check if the key was claimed by the *current* user in a previous attempt.
+        let alreadyClaimedByCurrentUser = false;
+        querySnapshot.forEach(doc => {
+            if (doc.id === userId) {
+                alreadyClaimedByCurrentUser = true;
+            }
+        });
+        if (!alreadyClaimedByCurrentUser) {
+            return { success: false, error: "This license key has already been claimed by another user." };
+        }
       }
       
-      // Step 3: Key is valid and unclaimed, so update the current user's profile.
+      // Step 3: Key is valid and unclaimed (or already claimed by this user), so update the current user's profile.
       const userRef = doc(db, 'users', userId);
-      await setDoc(userRef, {
-        isPaid: true,
-        licenseKey: licenseKey,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
+      await runTransaction(db, async (transaction) => {
+        transaction.set(userRef, {
+            isPaid: true,
+            licenseKey: licenseKey,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+      });
 
       return { success: true };
 
     } catch (error: any) {
       console.error('Error in validateLicenseKeyFlow:', error);
+      // Check for specific Firestore permission error
+      if (error.code === 'permission-denied') {
+          return {
+              success: false,
+              error: 'Database permission denied. Please check your Firestore security rules for the users collection.'
+          };
+      }
       return {
         success: false,
-        error: error.message || "An error occurred while activating the key. Please check your Firestore rules.",
+        error: error.message || "An error occurred while activating the key. Please try again.",
       };
     }
   }

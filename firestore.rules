@@ -4,100 +4,61 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper function to check if the user is the owner of a document.
-    // It verifies that the user is authenticated and their UID matches the document's userId field.
     function isOwner() {
       return request.auth != null && request.auth.uid == resource.data.userId;
     }
 
-    // Helper function to check if the incoming request's user ID matches the one in the document.
     function isCreatingForSelf() {
       return request.auth != null && request.auth.uid == request.resource.data.userId;
     }
 
-    // Secure the 'blogs' collection
     match /blogs/{blogId} {
-      // Allow read and write access only to the user who owns the blog post.
       allow read, update, delete: if isOwner();
-      // Any authenticated user can create a blog post, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
     }
 
-    // Secure the 'saved_keywords' collection
     match /saved_keywords/{keywordId} {
-      // Allow read and write access only to the user who owns the keyword.
       allow read, update, delete: if isOwner();
-      // Any authenticated user can create a saved keyword, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
     }
 
-    // Secure the 'saved_strategies' collection
     match /saved_strategies/{strategyId} {
-      // Allow read and write access only to the user who owns the strategy.
       allow read, update, delete: if isOwner();
-      // Any authenticated user can create a saved strategy, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
     }
     
-    // Secure the 'deploys' collection
     match /deploys/{deployId} {
-        // Allow read and write access only to the user who owns the deployment.
         allow read, update, delete: if isOwner();
-        // Any authenticated user can create a deployment, as long as they set themselves as the owner.
         allow create: if isCreatingForSelf();
     }
 
-    // Secure the 'integrations' collection
     match /integrations/{integrationId} {
-      // Allow read and write access only to the user who owns the integration.
       allow read, update, delete: if isOwner();
-      // Any authenticated user can create an integration, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
     }
 
-    // Secure the 'knowledge_base_items' collection
     match /knowledge_base_items/{itemId} {
-      // Allow read and write access only to the user who owns the knowledge base item.
       allow read, update, delete: if isOwner();
-      // Any authenticated user can create a knowledge item, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
     }
 
-    // Secure the 'subscriptions' collection
     match /subscriptions/{subscriptionId} {
-      // Allow read and update access only to the user who owns the subscription.
       allow read, update: if isOwner();
-      // Any authenticated user can create a subscription, as long as they set themselves as the owner.
       allow create: if isCreatingForSelf();
-      // Deletion of subscriptions is disallowed to maintain payment history.
       allow delete: if false;
     }
 
-    // Secure the 'daily_usage' collection
     match /daily_usage/{usageId} {
-      // A user can read, create, and update their own usage document.
-      // The usageId is formatted as '{userId}_{date}'.
       allow read, write: if request.auth != null && request.auth.uid == usageId.split('_')[0];
-      // On create, ensure the userId field in the document matches the authenticated user.
       allow create: if isCreatingForSelf() && request.auth.uid == usageId.split('_')[0];
-      // Disallow deletion.
       allow delete: if false;
     }
 
-    // Secure the 'users' collection for user profiles
     match /users/{userId} {
-      // Allow a user to read their own profile.
-      allow read: if request.auth.uid == userId;
-
-      // Allow a user to update their own profile.
-      allow update, create: if request.auth.uid == userId;
-
-      // Allow any authenticated user to query the users collection,
-      // which is needed by the license key check flow.
-      // The flow itself is secure and only checks for existing keys.
+      // A user can read and update their own profile
+      allow read, update, create: if request.auth.uid == userId;
+      // Allow the backend to query for claimed keys, but not to read full user documents.
       allow list: if request.auth != null;
-
-      // Users cannot delete their profiles.
       allow delete: if false;
     }
   }

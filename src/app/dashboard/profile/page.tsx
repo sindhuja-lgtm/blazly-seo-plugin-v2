@@ -10,7 +10,7 @@ import {
   getUserBlogPosts,
   getIntegrations,
 } from '@/lib/firebase/firestoreService';
-import { validateAndClaimLicenseKey } from '@/ai/flows/validate-license-key';
+import { validateLicenseKey } from '@/ai/flows/validate-license-key';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -81,14 +81,14 @@ export default function ProfilePage() {
   const claimLicenseMutation = useMutation({
     mutationFn: (key: string) => {
         if (!currentUser) throw new Error('User not authenticated.');
-        return validateAndClaimLicenseKey({ userId: currentUser.uid, licenseKey: key });
+        return validateLicenseKey({ userId: currentUser.uid, licenseKey: key });
     },
     onSuccess: (result) => {
         if (result.success) {
             toast({ title: "License Key Activated!", description: "You now have lifetime premium access." });
             queryClient.invalidateQueries({ queryKey: ['userProfile', currentUser?.uid] });
         } else {
-            toast({ title: "Invalid License Key", description: result.error, variant: 'destructive' });
+            toast({ title: "Activation Failed", description: result.error, variant: 'destructive' });
         }
     },
     onError: (error: Error) => {
