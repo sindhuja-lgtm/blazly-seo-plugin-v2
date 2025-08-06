@@ -83,10 +83,11 @@ export default function ProfilePage() {
         if (!currentUser) throw new Error('User not authenticated.');
         return validateLicenseKey({ userId: currentUser.uid, licenseKey: key });
     },
-    onSuccess: (result) => {
+    onSuccess: async (result, key) => {
         if (result.success) {
-            toast({ title: "License Key Activated!", description: "You now have lifetime premium access." });
-            queryClient.invalidateQueries({ queryKey: ['userProfile', currentUser?.uid] });
+            toast({ title: "License key verified!", description: "Activating your premium access..." });
+            // Now, update the user's profile since the key is valid.
+            await updateProfileMutation.mutateAsync({ licenseKey: key, isPaid: true });
         } else {
             toast({ title: "Activation Failed", description: result.error, variant: 'destructive' });
         }
@@ -254,8 +255,8 @@ export default function ProfilePage() {
                             value={licenseKey} 
                             onChange={(e) => setLicenseKey(e.target.value)}
                             />
-                            <Button onClick={handleSaveLicense} disabled={claimLicenseMutation.isPending}>
-                                {claimLicenseMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />}
+                            <Button onClick={handleSaveLicense} disabled={claimLicenseMutation.isPending || updateProfileMutation.isPending}>
+                                {claimLicenseMutation.isPending || (updateProfileMutation.isPending && updateProfileMutation.variables?.licenseKey) ? <Loader2 className="animate-spin" /> : <Save />}
                                 <span className="hidden sm:inline ml-2">Activate</span>
                             </Button>
                         </div>
