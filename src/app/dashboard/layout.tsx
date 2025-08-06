@@ -186,19 +186,6 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-             <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/profile')}
-                tooltip="Profile"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/profile">
-                  <User />
-                  <span className="group-data-[collapsible=icon]:hidden">Profile</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
@@ -215,6 +202,19 @@ export default function DashboardLayout({
                 <Link href="/dashboard/upgrade">
                   <Zap className="h-4 w-4" />
                   <span className="group-data-[collapsible=icon]:hidden">Upgrade</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+             <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith('/dashboard/profile')}
+                tooltip="Profile"
+                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
+              >
+                <Link href="/dashboard/profile">
+                  <User />
+                  <span className="group-data-[collapsible=icon]:hidden">Profile</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
