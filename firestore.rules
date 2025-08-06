@@ -92,14 +92,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Secure the 'licenseKeys' collection
-    match /licenseKeys/{keyId} {
-        // Deny all direct client access. Validation must happen via the secure backend flow.
-        allow read: if false;
-        // Allow writes only from our backend (Genkit flow), which uses an admin context.
-        // We can't perfectly check for admin context here, but we can ensure an authenticated user is triggering the flow
-        // and that a key cannot be re-claimed.
-        allow write: if request.auth != null;
+    // Secure the 'claimedKeys' collection
+    match /claimedKeys/{keyId} {
+        // Only allow a document to be created. It can never be read or updated by a client.
+        // This prevents users from seeing who has claimed which key.
+        // The backend flow will have admin access to perform checks.
+        allow read, update, delete: if false;
+        allow create: if request.auth != null;
     }
   }
 }

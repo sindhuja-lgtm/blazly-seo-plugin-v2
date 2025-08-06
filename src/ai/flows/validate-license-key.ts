@@ -30,7 +30,7 @@ const validateAndClaimLicenseKeyWithFileCheck = async (userId: string, key: stri
     let validKeys: string[] = [];
     try {
         const fileContent = fs.readFileSync(keysFilePath, 'utf-8');
-        validKeys = fileContent.split('\n').map(k => k.trim()).filter(Boolean);
+        validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(Boolean);
     } catch (error) {
         console.error("Could not read license key file:", error);
         return { success: false, error: "Internal Server Error: Could not read license key file." };
@@ -40,29 +40,29 @@ const validateAndClaimLicenseKeyWithFileCheck = async (userId: string, key: stri
         return { success: false, error: "This license key is invalid or does not exist." };
     }
 
-    // Step 2: Proceed with Firestore transaction if key is in the file.
-    const licenseKeyRef = doc(db, 'licenseKeys', key);
+    // Step 2: Use a transaction to check if the key has been claimed and then claim it.
+    const claimedKeyRef = doc(db, 'claimedKeys', key);
     const userRef = doc(db, 'users', userId);
 
     try {
         await runTransaction(db, async (transaction) => {
-            const licenseDoc = await transaction.get(licenseKeyRef);
+            const claimedDoc = await transaction.get(claimedKeyRef);
 
-            // If the key is already in Firestore and claimed, it's a failure.
-            if (licenseDoc.exists() && licenseDoc.data().status === 'claimed') {
-                if (licenseDoc.data().claimedBy === userId) {
+            // If the key is already in the 'claimedKeys' collection, it's already used.
+            if (claimedDoc.exists()) {
+                const claimedData = claimedDoc.data();
+                if (claimedData.claimedBy === userId) {
                     throw new Error("You have already claimed this license key.");
                 } else {
                     throw new Error("This license key has already been claimed by another user.");
                 }
             }
-
+            
             // If the key is valid (from file) and not claimed, claim it now.
-            transaction.set(licenseKeyRef, {
-                status: 'claimed',
+            transaction.set(claimedKeyRef, {
                 claimedBy: userId,
                 claimedAt: serverTimestamp(),
-            }, { merge: true });
+            });
 
             // Update the user's profile to grant paid access
             transaction.set(userRef, {
