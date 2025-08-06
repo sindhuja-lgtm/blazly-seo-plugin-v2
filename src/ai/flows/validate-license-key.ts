@@ -4,8 +4,7 @@
  * @fileOverview A Genkit flow to validate and claim a license key.
  *
  * This flow provides a secure, server-side mechanism to check a license key
- * against a local file and then the Firestore database, assigning it to a user
- * in an atomic transaction.
+ * against a local file and then assign it to a user's profile.
  */
 
 import { ai } from '@/ai/genkit';
@@ -15,7 +14,7 @@ import {
     ValidateLicenseKeyOutputSchema,
     type ValidateLicenseKeyOutput
 } from '@/ai/types';
-import { runTransaction, doc, serverTimestamp, setDoc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, runTransaction, serverTimestamp, setDoc, query, collection, where, getDocs } from 'firebase/firestore';
 import { getFirestore } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import fs from 'fs';
@@ -25,56 +24,49 @@ const db = getFirestore(app);
 
 // This function now lives directly in the server-side flow
 const validateAndClaimLicenseKeyWithFileCheck = async (userId: string, key: string): Promise<ValidateLicenseKeyOutput> => {
-    // Step 1: Verify the key exists in the master list file.
-    const keysFilePath = path.join(process.cwd(), 'scripts', 'keys-to-upload.txt');
-    let validKeys: string[] = [];
     try {
+        // Step 1: Verify the key exists in the master list file.
+        const keysFilePath = path.join(process.cwd(), 'scripts', 'keys-to-upload.txt');
         const fileContent = fs.readFileSync(keysFilePath, 'utf-8');
-        validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(k => !k.startsWith('#') && k.length > 0);
-    } catch (error) {
-        console.error("Could not read license key file:", error);
-        return { success: false, error: "Internal Server Error: Could not process license keys." };
-    }
+        const validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(k => !k.startsWith('#') && k.length > 0);
 
-    if (!validKeys.includes(key)) {
-        return { success: false, error: "This license key is invalid or does not exist." };
-    }
+        if (!validKeys.includes(key)) {
+            return { success: false, error: "This license key is invalid or does not exist." };
+        }
 
-    // Step 2: Use a transaction to check if the key has been claimed and then claim it.
-    const claimedKeyRef = doc(db, 'claimedKeys', key);
-    const userRef = doc(db, 'users', userId);
+        // Step 2: Check if another user has already claimed this key.
+        const usersRef = collection(db, 'users');
+        const q = query(usersRef, where('licenseKey', '==', key));
+        const querySnapshot = await getDocs(q);
 
-    try {
-        await runTransaction(db, async (transaction) => {
-            const claimedDoc = await transaction.get(claimedKeyRef);
-
-            // If the key is already in the 'claimedKeys' collection, it's already used.
-            if (claimedDoc.exists()) {
-                const claimedData = claimedDoc.data();
-                if (claimedData.claimedBy === userId) {
-                    throw new Error("You have already claimed this license key.");
-                } else {
-                    throw new Error("This license key has already been claimed by another user.");
+        if (!querySnapshot.empty) {
+            // Check if it's the current user who has already claimed it.
+            let alreadyClaimedByUser = false;
+            querySnapshot.forEach(doc => {
+                if (doc.id === userId) {
+                    alreadyClaimedByUser = true;
                 }
-            }
-            
-            // If the key is valid (from file) and not claimed, claim it now.
-            transaction.set(claimedKeyRef, {
-                claimedBy: userId,
-                claimedAt: serverTimestamp(),
             });
+            if (alreadyClaimedByUser) {
+                 return { success: false, error: "You have already activated this license key." };
+            }
+            return { success: false, error: "This license key has already been claimed by another user." };
+        }
 
-            // Update the user's profile to grant paid access
-            transaction.set(userRef, {
-                isPaid: true,
-                licenseKey: key,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
-        });
+
+        // Step 3: Update the user's profile with the license key
+        const userRef = doc(db, 'users', userId);
+        await setDoc(userRef, {
+            isPaid: true,
+            licenseKey: key,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+
         return { success: true };
+
     } catch (error: any) {
-        console.error("License claim transaction failed: ", error);
-        return { success: false, error: error.message };
+        console.error("License claim process failed: ", error);
+        return { success: false, error: error.message || "An unknown error occurred during license validation." };
     }
 };
 
@@ -94,7 +86,6 @@ const validateLicenseKeyFlow = ai.defineFlow(
         throw new Error("User ID and License Key are required.");
       }
       
-      // Call the function that now contains the file-checking logic
       const result = await validateAndClaimLicenseKeyWithFileCheck(userId, licenseKey);
       
       return result;
