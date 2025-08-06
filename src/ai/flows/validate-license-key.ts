@@ -30,10 +30,10 @@ const validateAndClaimLicenseKeyWithFileCheck = async (userId: string, key: stri
     let validKeys: string[] = [];
     try {
         const fileContent = fs.readFileSync(keysFilePath, 'utf-8');
-        validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(Boolean);
+        validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(k => !k.startsWith('#') && k.length > 0);
     } catch (error) {
         console.error("Could not read license key file:", error);
-        return { success: false, error: "Internal Server Error: Could not read license key file." };
+        return { success: false, error: "Internal Server Error: Could not process license keys." };
     }
 
     if (!validKeys.includes(key)) {
