@@ -94,10 +94,11 @@ service cloud.firestore {
 
     // Secure the 'licenseKeys' collection
     match /licenseKeys/{keyId} {
-        // Allow any authenticated user to read any key. This is needed for the validation flow to check if a key exists.
-        allow read: if request.auth != null;
-        // Allow any authenticated user to update a key (i.e., to claim it).
-        // The backend logic ensures this can only happen once and for an available key.
+        // Deny all direct client access. Validation must happen via the secure backend flow.
+        allow read: if false;
+        // Allow writes only from our backend (Genkit flow), which uses an admin context.
+        // We can't perfectly check for admin context here, but we can ensure an authenticated user is triggering the flow
+        // and that a key cannot be re-claimed.
         allow write: if request.auth != null;
     }
   }

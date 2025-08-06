@@ -26,7 +26,6 @@ import type { KnowledgeBaseItem } from '@/types/knowledge';
 import type { Subscription } from '@/types/subscription';
 import type { UserProfile } from '@/types/user';
 
-
 const db = getFirestore(app);
 const blogsCollection = collection(db, 'blogs');
 const savedKeywordsCollection = collection(db, 'saved_keywords');
@@ -38,46 +37,6 @@ const subscriptionsCollection = collection(db, 'subscriptions');
 const dailyUsageCollection = collection(db, 'daily_usage');
 const usersCollection = collection(db, 'users');
 const licenseKeysCollection = collection(db, 'licenseKeys');
-
-// License Key Validation
-export const validateAndClaimLicenseKeyInFirestore = async (userId: string, key: string) => {
-    const licenseKeyRef = doc(db, 'licenseKeys', key);
-    const userRef = doc(db, 'users', userId);
-
-    try {
-        await runTransaction(db, async (transaction) => {
-            const licenseDoc = await transaction.get(licenseKeyRef);
-
-            if (!licenseDoc.exists()) {
-                throw new Error("License key does not exist.");
-            }
-
-            const licenseData = licenseDoc.data();
-            if (licenseData.status !== 'available') {
-                throw new Error("This license key has already been claimed.");
-            }
-
-            // Claim the key
-            transaction.update(licenseKeyRef, {
-                status: 'claimed',
-                claimedBy: userId,
-                claimedAt: serverTimestamp(),
-            });
-
-            // Update user profile
-            transaction.set(userRef, {
-                isPaid: true,
-                licenseKey: key,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
-        });
-        return { success: true };
-    } catch (error: any) {
-        console.error("License claim transaction failed: ", error);
-        return { success: false, error: error.message };
-    }
-};
-
 
 // Create a new blog post
 export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
