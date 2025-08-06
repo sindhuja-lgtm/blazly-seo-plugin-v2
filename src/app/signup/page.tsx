@@ -12,13 +12,19 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
-import React, { useEffect } from 'react';
+import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { Logo } from '@/components/icons/logo';
+import { cn } from '@/lib/utils';
 
 const signupSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
-  password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  password: z.string()
+    .min(8, { message: 'Password must be at least 8 characters.' })
+    .regex(/[A-Z]/, { message: 'Password must contain at least one uppercase letter.' })
+    .regex(/[a-z]/, { message: 'Password must contain at least one lowercase letter.' })
+    .regex(/[0-9]/, { message: 'Password must contain at least one number.' })
+    .regex(/[^A-Za-z0-9]/, { message: 'Password must contain at least one special character.' }),
 });
 
 type SignupFormValues = z.infer<typeof signupSchema>;
@@ -32,6 +38,12 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     </svg>
 );
 
+const PasswordRequirement = ({ text, met }: { text: string; met: boolean }) => (
+    <div className={cn("flex items-center text-sm", met ? "text-green-500" : "text-muted-foreground")}>
+        {met ? <CheckCircle2 className="h-4 w-4 mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+        {text}
+    </div>
+);
 
 export default function SignupPage() {
   const router = useRouter();
@@ -40,19 +52,30 @@ export default function SignupPage() {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
 
-  useEffect(() => {
-    if (!authLoading && currentUser) {
-      router.replace('/dashboard');
-    }
-  }, [currentUser, authLoading, router]);
-
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
       email: '',
       password: '',
     },
+    mode: 'onTouched',
   });
+  
+  const passwordValue = form.watch('password');
+
+  const passwordChecks = {
+    length: passwordValue?.length >= 8,
+    uppercase: /[A-Z]/.test(passwordValue),
+    lowercase: /[a-z]/.test(passwordValue),
+    number: /[0-9]/.test(passwordValue),
+    special: /[^A-Za-z0-9]/.test(passwordValue),
+  };
+
+  useEffect(() => {
+    if (!authLoading && currentUser) {
+      router.replace('/dashboard');
+    }
+  }, [currentUser, authLoading, router]);
 
   async function onSubmit(values: SignupFormValues) {
     setIsSubmitting(true);
@@ -133,6 +156,18 @@ export default function SignupPage() {
                         </FormItem>
                     )}
                     />
+
+                    {passwordValue && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 p-3 bg-muted rounded-md">
+                            <PasswordRequirement text="At least 8 characters" met={passwordChecks.length} />
+                            <PasswordRequirement text="One uppercase letter" met={passwordChecks.uppercase} />
+                            <PasswordRequirement text="One lowercase letter" met={passwordChecks.lowercase} />
+                            <PasswordRequirement text="One number" met={passwordChecks.number} />
+                            <PasswordRequirement text="One special character" met={passwordChecks.special} />
+                        </div>
+                    )}
+
+
                     <Button type="submit" className="w-full cta-button" disabled={isSubmitting || isGoogleLoading}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Sign Up with Email
