@@ -41,6 +41,18 @@ export default function RootLayout({
             </AuthProvider>
           </ReactQueryProvider>
         </ThemeProvider>
+        <Script
+            src="https://www.googletagmanager.com/gtag/js?id=G-EH4K8R89KR"
+            strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-EH4K8R89KR');
+          `}
+        </Script>
         <Script id="microsoft-clarity" strategy="afterInteractive">
           {`
             (function(c,l,a,r,i,t,y){
