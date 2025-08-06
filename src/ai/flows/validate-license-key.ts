@@ -47,7 +47,7 @@ const validateLicenseKeyFlow = ai.defineFlow(
           return { success: false, error: "This license key is invalid or does not exist." };
       }
 
-      // Step 2: Check if the key has already been claimed by another user.
+      // Step 2: Check if the key has already been claimed by another user in the 'users' collection.
       const usersCollectionRef = collection(db, 'users');
       const q = query(usersCollectionRef, where("licenseKey", "==", licenseKey));
       const querySnapshot = await getDocs(q);
@@ -63,11 +63,18 @@ const validateLicenseKeyFlow = ai.defineFlow(
         if (!alreadyClaimedByCurrentUser) {
             return { success: false, error: "This license key has already been claimed by another user." };
         }
+        // If it was already claimed by the current user, we can just return success.
+        return { success: true };
       }
       
-      // Step 3: Key is valid and unclaimed (or already claimed by this user), so update the current user's profile.
+      // Step 3: Key is valid and unclaimed. Let's claim it for the current user.
       const userRef = doc(db, 'users', userId);
       await runTransaction(db, async (transaction) => {
+        const userDoc = await transaction.get(userRef);
+        // Check if the user already has a paid plan, just in case.
+        if (userDoc.exists() && userDoc.data().isPaid) {
+          return; // No need to update if already paid.
+        }
         transaction.set(userRef, {
             isPaid: true,
             licenseKey: licenseKey,
