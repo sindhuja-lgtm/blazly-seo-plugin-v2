@@ -80,7 +80,7 @@ export default function IntegrationsPage() {
 
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
-        fn: () => {
+        queryFn: () => {
             if (!currentUser?.uid) return Promise.resolve([]);
             return getIntegrations(currentUser.uid);
         },
