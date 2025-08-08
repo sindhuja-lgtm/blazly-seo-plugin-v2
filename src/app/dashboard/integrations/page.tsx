@@ -3,14 +3,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit, Lock } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration, getIsSubscribed } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
 import { verifyWordPressCredentials } from '@/ai/flows/verify-wordpress-credentials';
-import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput } from '@/ai/types';
+import { verifyWixCredentials } from '@/ai/flows/verify-wix-credentials';
+import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput, VerifyWixCredentialsOutput } from '@/ai/types';
 import {
     Dialog,
     DialogContent,
@@ -48,6 +49,11 @@ const integrationPlatforms = [
     name: 'WordPress',
     logo: '/wordpress-logo.svg',
     description: 'Connect your WordPress site to publish blogs directly as new posts.',
+  },
+  {
+    name: 'Wix',
+    logo: '/wix-logo.svg',
+    description: 'Connect your Wix site to publish blogs directly to your Wix Blog.',
   }
 ];
 
@@ -67,10 +73,14 @@ export default function IntegrationsPage() {
     const [wpSiteUrl, setWpSiteUrl] = useState('');
     const [wpUsername, setWpUsername] = useState('');
     const [wpAppPassword, setWpAppPassword] = useState('');
+    
+    // Wix credentials
+    const [wixApiKey, setWixApiKey] = useState('');
+    const [wixSiteId, setWixSiteId] = useState('');
 
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
-        queryFn: () => {
+        fn: () => {
             if (!currentUser?.uid) return Promise.resolve([]);
             return getIntegrations(currentUser.uid);
         },
@@ -83,6 +93,8 @@ export default function IntegrationsPage() {
         setWpSiteUrl('');
         setWpUsername('');
         setWpAppPassword('');
+        setWixApiKey('');
+        setWixSiteId('');
         setSelectedPlatform(null);
         setEditingIntegration(null);
     };
@@ -133,6 +145,10 @@ export default function IntegrationsPage() {
         mutationFn: (creds: { siteUrl: string; username: string; applicationPassword: string }): Promise<VerifyWordPressCredentialsOutput> => verifyWordPressCredentials(creds),
     });
 
+    const wixVerificationMutation = useMutation({
+        mutationFn: (creds: { apiKey: string; siteId: string }): Promise<VerifyWixCredentialsOutput> => verifyWixCredentials(creds),
+    });
+
     const handleConnectClick = (platformName: string) => {
         setSelectedPlatform(platformName);
         setIsDialogOpen(true);
@@ -148,6 +164,9 @@ export default function IntegrationsPage() {
             setWpSiteUrl(integration.credentials.siteUrl || '');
             setWpUsername(integration.credentials.username || '');
             setWpAppPassword(integration.credentials.applicationPassword || '');
+        } else if (integration.provider === 'Wix') {
+            setWixApiKey(integration.credentials.apiKey || '');
+            setWixSiteId(integration.credentials.siteId || '');
         }
         setIsDialogOpen(true);
     };
@@ -155,7 +174,28 @@ export default function IntegrationsPage() {
     const handleSaveConnection = async () => {
         if (!currentUser || !selectedPlatform) return;
 
-        if (selectedPlatform === 'Webflow') {
+        if (selectedPlatform === 'Wix') {
+            if (!wixApiKey.trim() || !wixSiteId.trim()) {
+                toast({ title: 'Missing Information', description: 'Please provide both a Wix API Key and a Site ID.', variant: 'destructive' });
+                return;
+            }
+            try {
+                const verificationResult = await wixVerificationMutation.mutateAsync({ apiKey: wixApiKey, siteId: wixSiteId });
+                if (!verificationResult.success) {
+                    toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
+                    return;
+                }
+                toast({ title: "Verification Successful!", description: "Saving your Wix connection..." });
+                const credentials = { apiKey: wixApiKey, siteId: wixSiteId };
+                if (editingIntegration) {
+                    updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
+                } else {
+                    addIntegrationMutation.mutate({ userId: currentUser.uid, provider: 'Wix', credentials });
+                }
+            } catch (error: any) {
+                toast({ title: 'An Error Occurred', description: error.message || 'Something went wrong during verification.', variant: 'destructive' });
+            }
+        } else if (selectedPlatform === 'Webflow') {
             if (!apiKey.trim() || !siteId.trim()) {
                 toast({ title: 'Missing Information', description: 'Please provide both an API Key and a Site ID.', variant: 'destructive' });
                 return;
@@ -213,7 +253,7 @@ export default function IntegrationsPage() {
         }
     };
 
-    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending;
+    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending || wixVerificationMutation.isPending;
     
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -341,6 +381,18 @@ export default function IntegrationsPage() {
                         <div className="space-y-2">
                             <Label htmlFor="wp-password">Application Password</Label>
                             <Input id="wp-password" type="password" placeholder="Enter your application password" value={wpAppPassword} onChange={e => setWpAppPassword(e.target.value)} />
+                        </div>
+                    </>
+                )}
+                {selectedPlatform === 'Wix' && (
+                    <>
+                        <div className="space-y-2">
+                            <Label htmlFor="wix-api-key">API Key</Label>
+                            <Input id="wix-api-key" placeholder="Enter your Wix API Key" value={wixApiKey} onChange={(e) => setWixApiKey(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="wix-site-id">Site ID</Label>
+                            <Input id="wix-site-id" placeholder="Enter your Wix Site ID" value={wixSiteId} onChange={(e) => setWixSiteId(e.target.value)} />
                         </div>
                     </>
                 )}

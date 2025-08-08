@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { getBlogPost, updateBlogPost, deleteBlogPost, getIntegrations } from '@/lib/firebase/firestoreService';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
+import { publishToWix } from '@/ai/flows/publish-to-wix-flow';
 import { getWebflowCollectionFields } from '@/ai/tools/get-webflow-collection-fields-tool';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
@@ -69,6 +70,9 @@ export default function EditBlogPage() {
   // WordPress state
   const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
   const [wpPostStatus, setWpPostStatus] = useState<'draft' | 'publish'>('draft');
+
+  // Wix state
+  const [isWixPublishDialogOpen, setIsWixPublishDialogOpen] = useState(false);
 
 
   const { data: blog, isLoading, error } = useQuery<Blog | null, Error>({
@@ -209,6 +213,40 @@ export default function EditBlogPage() {
     },
   });
 
+  const wixPublishMutation = useMutation({
+    mutationFn: () => {
+        if (!currentUser || !blog) throw new Error("User or blog data not available.");
+        const wixIntegration = integrations?.find(i => i.provider === 'Wix');
+        if (!wixIntegration?.credentials.apiKey || !wixIntegration?.credentials.siteId) {
+            throw new Error("Wix integration not configured properly.");
+        }
+        return publishToWix({
+            apiKey: wixIntegration.credentials.apiKey,
+            siteId: wixIntegration.credentials.siteId,
+            title: blog.title,
+            content: blog.content,
+            excerpt: blog.metaDescription,
+        });
+    },
+    onSuccess: (result) => {
+        if (result.success) {
+            toast({ title: 'Published to Wix!', description: 'Your blog has been sent to Wix as a draft.' });
+            updateBlogPost(blogId, { status: 'Draft' });
+            queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
+            setIsWixPublishDialogOpen(false);
+        } else {
+            toast({
+                title: 'Publish Failed',
+                description: result.error || 'An unknown error occurred during publishing to Wix.',
+                variant: 'destructive',
+            });
+        }
+    },
+    onError: (error: Error) => {
+        toast({ title: 'Publish Failed', description: error.message, variant: 'destructive' });
+    },
+  });
+
   const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => {
     if (!dataToUpdate.title?.trim()) {
       toast({ title: 'Title Required', description: 'Blog title cannot be empty.', variant: 'destructive' });
@@ -231,6 +269,10 @@ export default function EditBlogPage() {
 
   const handlePublishToWordPress = () => {
     wpPublishMutation.mutate();
+  };
+
+  const handlePublishToWix = () => {
+    wixPublishMutation.mutate();
   };
 
   const handleDownloadWord = () => {
@@ -363,6 +405,10 @@ export default function EditBlogPage() {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blogs
         </Button>
         <div className="flex flex-wrap gap-2">
+           <Button variant="default" onClick={() => setIsWixPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'Wix')}>
+            <Share className="mr-2 h-4 w-4" />
+            Publish to Wix
+          </Button>
            <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'Webflow')}>
             <Share className="mr-2 h-4 w-4" />
             Publish to Webflow
@@ -517,6 +563,27 @@ export default function EditBlogPage() {
                 <Button onClick={handlePublishToWordPress} disabled={wpPublishMutation.isPending}>
                     {wpPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Publish Now
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+       {/* Wix Dialog */}
+      <Dialog open={isWixPublishDialogOpen} onOpenChange={setIsWixPublishDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Publish to Wix</DialogTitle>
+                <DialogDescription>
+                    Your blog will be published as a draft on your Wix site.
+                </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="mt-4">
+                <DialogClose asChild>
+                    <Button type="button" variant="secondary">Cancel</Button>
+                </DialogClose>
+                <Button onClick={handlePublishToWix} disabled={wixPublishMutation.isPending}>
+                    {wixPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Confirm & Publish
                 </Button>
             </DialogFooter>
         </DialogContent>

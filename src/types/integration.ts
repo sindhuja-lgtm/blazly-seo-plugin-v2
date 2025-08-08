@@ -1,13 +1,13 @@
 
-export type IntegrationProvider = 'Webflow' | 'WordPress';
+export type IntegrationProvider = 'Webflow' | 'WordPress' | 'Wix';
 
 export interface Integration {
     id: string;
     userId: string;
     provider: IntegrationProvider;
     credentials: {
-        apiKey?: string; // For Webflow
-        siteId?: string; // For Webflow
+        apiKey?: string; // For Webflow & Wix
+        siteId?: string; // For Webflow & Wix
         username?: string; // For WordPress
         applicationPassword?: string; // For WordPress
         siteUrl?: string; // For WordPress
