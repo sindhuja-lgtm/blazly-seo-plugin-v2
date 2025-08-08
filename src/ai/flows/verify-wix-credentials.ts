@@ -25,14 +25,14 @@ const verifyWixCredentialsFlow = ai.defineFlow(
     },
     async (input): Promise<VerifyWixCredentialsOutput> => {
         try {
-            const { apiKey, siteId } = input;
+            const { apiKey } = input;
 
-            if (!apiKey || !siteId) {
-                throw new Error('Wix API Key and Site ID are required.');
+            if (!apiKey) {
+                throw new Error('Wix API Key is required.');
             }
 
-            // A lightweight endpoint to check if credentials are valid by fetching site details.
-            const validationUrl = `https://www.wixapis.com/v1/sites/${siteId}`;
+            // A lightweight endpoint to check if credentials are valid by fetching collections.
+            const validationUrl = `https://www.wixapis.com/cms/v2/collections`;
             
             const response = await fetch(validationUrl, {
                 method: 'GET',
@@ -49,10 +49,8 @@ const verifyWixCredentialsFlow = ai.defineFlow(
             const errorData = await response.json();
             let errorMessage = errorData.message || `API returned status ${response.status}`;
 
-            if (response.status === 401) {
-                errorMessage = 'Authentication failed. The provided Wix API Key is invalid or does not have permissions for this site.';
-            } else if (response.status === 404) {
-                 errorMessage = 'The provided Site ID could not be found. Please check your Wix Site ID.';
+            if (response.status === 401 || response.status === 403) {
+                errorMessage = 'Authentication failed. The provided Wix API Key is invalid or does not have permissions to read CMS collections.';
             }
 
             return { success: false, error: errorMessage };

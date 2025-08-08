@@ -473,7 +473,6 @@ export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSc
 // Wix: Verify Credentials
 export const VerifyWixCredentialsInputSchema = z.object({
   apiKey: z.string().describe('The Wix API key to verify.'),
-  siteId: z.string().describe('The Wix Site ID to verify.'),
 });
 export type VerifyWixCredentialsInput = z.infer<typeof VerifyWixCredentialsInputSchema>;
 
@@ -486,7 +485,7 @@ export type VerifyWixCredentialsOutput = z.infer<typeof VerifyWixCredentialsOutp
 // Wix: Publisher Tool
 export const WixPublisherInputSchema = z.object({
   apiKey: z.string().describe('The API key for the Wix account.'),
-  siteId: z.string().describe('The ID of the Wix site.'),
+  collectionId: z.string().describe('The ID of the Wix CMS Collection to publish to.'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The full HTML content of the blog post.'),
   excerpt: z.string().optional().describe('A short summary of the post.'),

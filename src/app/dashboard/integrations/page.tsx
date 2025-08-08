@@ -53,7 +53,7 @@ const integrationPlatforms = [
   {
     name: 'Wix',
     logo: '/wix-logo.svg',
-    description: 'Connect your Wix site to publish blogs directly to your Wix Blog.',
+    description: 'Connect your Wix site to publish blogs directly to your Wix CMS.',
   }
 ];
 
@@ -76,7 +76,7 @@ export default function IntegrationsPage() {
     
     // Wix credentials
     const [wixApiKey, setWixApiKey] = useState('');
-    const [wixSiteId, setWixSiteId] = useState('');
+    const [wixCollectionId, setWixCollectionId] = useState('');
 
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
@@ -94,7 +94,7 @@ export default function IntegrationsPage() {
         setWpUsername('');
         setWpAppPassword('');
         setWixApiKey('');
-        setWixSiteId('');
+        setWixCollectionId('');
         setSelectedPlatform(null);
         setEditingIntegration(null);
     };
@@ -146,7 +146,7 @@ export default function IntegrationsPage() {
     });
 
     const wixVerificationMutation = useMutation({
-        mutationFn: (creds: { apiKey: string; siteId: string }): Promise<VerifyWixCredentialsOutput> => verifyWixCredentials(creds),
+        mutationFn: (apiKey: string): Promise<VerifyWixCredentialsOutput> => verifyWixCredentials({ apiKey }),
     });
 
     const handleConnectClick = (platformName: string) => {
@@ -166,7 +166,7 @@ export default function IntegrationsPage() {
             setWpAppPassword(integration.credentials.applicationPassword || '');
         } else if (integration.provider === 'Wix') {
             setWixApiKey(integration.credentials.apiKey || '');
-            setWixSiteId(integration.credentials.siteId || '');
+            setWixCollectionId(integration.credentials.collectionId || '');
         }
         setIsDialogOpen(true);
     };
@@ -175,18 +175,18 @@ export default function IntegrationsPage() {
         if (!currentUser || !selectedPlatform) return;
 
         if (selectedPlatform === 'Wix') {
-            if (!wixApiKey.trim() || !wixSiteId.trim()) {
-                toast({ title: 'Missing Information', description: 'Please provide both a Wix API Key and a Site ID.', variant: 'destructive' });
+            if (!wixApiKey.trim() || !wixCollectionId.trim()) {
+                toast({ title: 'Missing Information', description: 'Please provide both a Wix API Key and a Collection ID.', variant: 'destructive' });
                 return;
             }
             try {
-                const verificationResult = await wixVerificationMutation.mutateAsync({ apiKey: wixApiKey, siteId: wixSiteId });
+                const verificationResult = await wixVerificationMutation.mutateAsync(wixApiKey);
                 if (!verificationResult.success) {
                     toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
                     return;
                 }
                 toast({ title: "Verification Successful!", description: "Saving your Wix connection..." });
-                const credentials = { apiKey: wixApiKey, siteId: wixSiteId };
+                const credentials = { apiKey: wixApiKey, collectionId: wixCollectionId };
                 if (editingIntegration) {
                     updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
                 } else {
@@ -391,8 +391,8 @@ export default function IntegrationsPage() {
                             <Input id="wix-api-key" placeholder="Enter your Wix API Key" value={wixApiKey} onChange={(e) => setWixApiKey(e.target.value)} />
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="wix-site-id">Site ID</Label>
-                            <Input id="wix-site-id" placeholder="Enter your Wix Site ID" value={wixSiteId} onChange={(e) => setWixSiteId(e.target.value)} />
+                            <Label htmlFor="wix-collection-id">Collection ID</Label>
+                            <Input id="wix-collection-id" placeholder="Enter your Wix Collection ID" value={wixCollectionId} onChange={(e) => setWixCollectionId(e.target.value)} />
                         </div>
                     </>
                 )}
