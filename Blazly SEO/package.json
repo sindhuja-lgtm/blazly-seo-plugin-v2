@@ -1,0 +1,12 @@
+{
+  "name": "Blazly SEO",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "build": "npm install && tsc -p tsconfig.json && webflow extension bundle",
+    "dev": "npm install && concurrently -r \"webflow extension serve\" \"tsc -p tsconfig.json --watch --preserveWatchOutput\"",
+    "lint": "eslint . --ext .ts"
+  },
+  "devDependencies": {}
+}
