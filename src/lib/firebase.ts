@@ -7,12 +7,12 @@ import { getAuth } from "firebase/auth";
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyBjqFs_kJbpYqo4H2ozS6wgmKgeBvjFonY",
-  authDomain: "blazlyseo2.firebaseapp.com",
-  projectId: "blazlyseo2",
-  storageBucket: "blazlyseo2.appspot.com",
-  messagingSenderId: "319465916619",
-  appId: "1:319465916619:web:9e332eaf3eecf32a71b34e"
+  apiKey: "AIzaSyDvsDujUzKn-0GHqPdML-LKFmq0xABLZwE",
+  authDomain: "tregno.firebaseapp.com",
+  projectId: "tregno",
+  storageBucket: "tregno.appspot.com",
+  messagingSenderId: "383072803557",
+  appId: "1:383072803557:web:7e337136699a772cc6920c"
 };
 
 
