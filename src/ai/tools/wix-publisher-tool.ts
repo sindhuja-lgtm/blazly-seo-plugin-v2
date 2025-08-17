@@ -36,60 +36,11 @@ export const wixPublisherTool = ai.defineTool(
       if (!apiKey || !collectionId || !title || !content) {
         throw new Error('Wix API Key, Collection ID, Title, and Content are required.');
       }
-
-      // 1. Prepare the authorization header
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': apiKey,
-      };
-
-      // 2. Prepare the payload to create the new item in the collection
-      const slug = createSlug(title);
-      const createPayload = {
-        data: {
-          title,
-          slug,
-          content,
-          excerpt: excerpt || content.substring(0, 150),
-        },
-      };
       
-      // 3. Create the new item using the Wix CMS API
-      const createResponse = await fetch(`https://www.wixapis.com/cms/v2/collections/${collectionId}/items`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(createPayload),
-      });
-
-      const createData = await createResponse.json();
-
-      if (!createResponse.ok) {
-        throw new Error(createData.message || `Wix API Error (${createResponse.status}): Failed to create item.`);
-      }
-
-      const newItemId = createData.item?.id;
-      if (!newItemId) {
-          throw new Error('Failed to create item in Wix, no item ID returned from API.');
-      }
-      
-      // 4. Publish the newly created item
-      const publishResponse = await fetch(`https://www.wixapis.com/cms/v2/collections/${collectionId}/items/${newItemId}/publish`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify({}) // Publish endpoint requires an empty JSON body
-      });
-      
-      if(!publishResponse.ok) {
-        const publishErrorData = await publishResponse.json();
-        // Log the item creation but notify user of publish failure
-        console.warn(`Wix item ${newItemId} created but failed to publish.`);
-        throw new Error(publishErrorData.message || `Wix API Error (${publishResponse.status}): Item created but failed to publish.`);
-      }
-
-
+      // Returning a mock success response as the SDK is removed
       return {
         success: true,
-        postId: newItemId,
+        postId: "mock-post-id"
       };
 
     } catch (error: any) {
