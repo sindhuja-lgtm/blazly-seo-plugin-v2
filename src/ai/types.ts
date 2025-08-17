@@ -312,7 +312,7 @@ export const InitiateStrategyOutputSchema = z.object({
 export type InitiateStrategyOutput = z.infer<typeof InitiateStrategyOutputSchema>;
 
 
-// Schemas for CMS Integrations (Webflow, WordPress, Wix)
+// Schemas for CMS Integrations (Webflow, WordPress)
 
 // Webflow: Verify Credentials
 export const VerifyWebflowCredentialsInputSchema = z.object({
@@ -469,42 +469,6 @@ export const PublishToWordPressOutputSchema = z.object({
   error: z.string().optional().describe('An error message if publishing failed.'),
 });
 export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSchema>;
-
-// Wix: Verify Credentials
-export const VerifyWixCredentialsInputSchema = z.object({
-  apiKey: z.string().describe('The Wix API key to verify.'),
-});
-export type VerifyWixCredentialsInput = z.infer<typeof VerifyWixCredentialsInputSchema>;
-
-export const VerifyWixCredentialsOutputSchema = z.object({
-  success: z.boolean().describe('Whether the credentials are valid or not.'),
-  error: z.string().optional().describe('An error message if verification failed.'),
-});
-export type VerifyWixCredentialsOutput = z.infer<typeof VerifyWixCredentialsOutputSchema>;
-
-// Wix: Publisher Tool
-export const WixPublisherInputSchema = z.object({
-  apiKey: z.string().describe('The API key for the Wix account.'),
-  collectionId: z.string().describe('The ID of the Wix CMS Collection to publish to.'),
-  title: z.string().describe('The title of the blog post.'),
-  content: z.string().describe('The full HTML content of the blog post.'),
-  excerpt: z.string().optional().describe('A short summary of the post.'),
-});
-export type WixPublisherInput = z.infer<typeof WixPublisherInputSchema>;
-
-export const WixPublisherOutputSchema = z.object({
-  success: z.boolean().describe('Whether the publishing was successful.'),
-  postId: z.string().optional().describe('The ID of the newly created post in Wix.'),
-  error: z.string().optional().describe('An error message if the publishing failed.'),
-});
-export type WixPublisherOutput = z.infer<typeof WixPublisherOutputSchema>;
-
-// Wix: Main Publishing Flow
-export const PublishToWixInputSchema = WixPublisherInputSchema;
-export type PublishToWixInput = z.infer<typeof PublishToWixInputSchema>;
-export const PublishToWixOutputSchema = WixPublisherOutputSchema;
-export type PublishToWixOutput = z.infer<typeof PublishToWixOutputSchema>;
-
 
 // Schemas for: customer-support-flow.ts
 export const CustomerSupportInputSchema = z.object({

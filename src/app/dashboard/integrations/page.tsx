@@ -10,8 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, type Integration, getIsSubscribed } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
 import { verifyWordPressCredentials } from '@/ai/flows/verify-wordpress-credentials';
-import { verifyWixCredentials } from '@/ai/flows/verify-wix-credentials';
-import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput, VerifyWixCredentialsOutput } from '@/ai/types';
+import type { VerifyWebflowCredentialsOutput, VerifyWordPressCredentialsOutput } from '@/ai/types';
 import {
     Dialog,
     DialogContent,
@@ -50,11 +49,6 @@ const integrationPlatforms = [
     logo: '/wordpress-logo.svg',
     description: 'Connect your WordPress site to publish blogs directly as new posts.',
   },
-  {
-    name: 'Wix',
-    logo: '/wix-logo.svg',
-    description: 'Connect your Wix site to publish blogs directly to your Wix CMS.',
-  }
 ];
 
 export default function IntegrationsPage() {
@@ -73,10 +67,6 @@ export default function IntegrationsPage() {
     const [wpSiteUrl, setWpSiteUrl] = useState('');
     const [wpUsername, setWpUsername] = useState('');
     const [wpAppPassword, setWpAppPassword] = useState('');
-    
-    // Wix credentials
-    const [wixApiKey, setWixApiKey] = useState('');
-    const [wixCollectionId, setWixCollectionId] = useState('');
 
     const { data: integrations, isLoading, error } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
@@ -93,8 +83,6 @@ export default function IntegrationsPage() {
         setWpSiteUrl('');
         setWpUsername('');
         setWpAppPassword('');
-        setWixApiKey('');
-        setWixCollectionId('');
         setSelectedPlatform(null);
         setEditingIntegration(null);
     };
@@ -145,10 +133,6 @@ export default function IntegrationsPage() {
         mutationFn: (creds: { siteUrl: string; username: string; applicationPassword: string }): Promise<VerifyWordPressCredentialsOutput> => verifyWordPressCredentials(creds),
     });
 
-    const wixVerificationMutation = useMutation({
-        mutationFn: (apiKey: string): Promise<VerifyWixCredentialsOutput> => verifyWixCredentials({ apiKey }),
-    });
-
     const handleConnectClick = (platformName: string) => {
         setSelectedPlatform(platformName);
         setIsDialogOpen(true);
@@ -164,9 +148,6 @@ export default function IntegrationsPage() {
             setWpSiteUrl(integration.credentials.siteUrl || '');
             setWpUsername(integration.credentials.username || '');
             setWpAppPassword(integration.credentials.applicationPassword || '');
-        } else if (integration.provider === 'Wix') {
-            setWixApiKey(integration.credentials.apiKey || '');
-            setWixCollectionId(integration.credentials.collectionId || '');
         }
         setIsDialogOpen(true);
     };
@@ -174,28 +155,7 @@ export default function IntegrationsPage() {
     const handleSaveConnection = async () => {
         if (!currentUser || !selectedPlatform) return;
 
-        if (selectedPlatform === 'Wix') {
-            if (!wixApiKey.trim() || !wixCollectionId.trim()) {
-                toast({ title: 'Missing Information', description: 'Please provide both a Wix API Key and a Collection ID.', variant: 'destructive' });
-                return;
-            }
-            try {
-                const verificationResult = await wixVerificationMutation.mutateAsync(wixApiKey);
-                if (!verificationResult.success) {
-                    toast({ title: 'Verification Failed', description: verificationResult.error || 'The credentials could not be verified.', variant: 'destructive' });
-                    return;
-                }
-                toast({ title: "Verification Successful!", description: "Saving your Wix connection..." });
-                const credentials = { apiKey: wixApiKey, collectionId: wixCollectionId };
-                if (editingIntegration) {
-                    updateIntegrationMutation.mutate({ integrationId: editingIntegration.id, credentials });
-                } else {
-                    addIntegrationMutation.mutate({ userId: currentUser.uid, provider: 'Wix', credentials });
-                }
-            } catch (error: any) {
-                toast({ title: 'An Error Occurred', description: error.message || 'Something went wrong during verification.', variant: 'destructive' });
-            }
-        } else if (selectedPlatform === 'Webflow') {
+        if (selectedPlatform === 'Webflow') {
             if (!apiKey.trim() || !siteId.trim()) {
                 toast({ title: 'Missing Information', description: 'Please provide both an API Key and a Site ID.', variant: 'destructive' });
                 return;
@@ -253,7 +213,7 @@ export default function IntegrationsPage() {
         }
     };
 
-    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending || wixVerificationMutation.isPending;
+    const isMutationPending = addIntegrationMutation.isPending || updateIntegrationMutation.isPending || webflowVerificationMutation.isPending || wordpressVerificationMutation.isPending;
     
     const renderSkeleton = () => (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -381,18 +341,6 @@ export default function IntegrationsPage() {
                         <div className="space-y-2">
                             <Label htmlFor="wp-password">Application Password</Label>
                             <Input id="wp-password" type="password" placeholder="Enter your application password" value={wpAppPassword} onChange={e => setWpAppPassword(e.target.value)} />
-                        </div>
-                    </>
-                )}
-                {selectedPlatform === 'Wix' && (
-                    <>
-                        <div className="space-y-2">
-                            <Label htmlFor="wix-api-key">API Key</Label>
-                            <Input id="wix-api-key" placeholder="Enter your Wix API Key" value={wixApiKey} onChange={(e) => setWixApiKey(e.target.value)} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="wix-collection-id">Collection ID</Label>
-                            <Input id="wix-collection-id" placeholder="Enter your Wix Collection ID" value={wixCollectionId} onChange={(e) => setWixCollectionId(e.target.value)} />
                         </div>
                     </>
                 )}
