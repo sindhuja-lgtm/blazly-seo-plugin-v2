@@ -5,7 +5,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircle2, Award, Rocket, Star } from 'lucide-react';
+import { CheckCircle2, Award, Rocket, Star, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import type { UserProfile } from '@/types/user';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 const monthlyPlans = [
@@ -330,6 +331,18 @@ function PricingContent() {
     
     return (
         <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
+            {profile?.isPaid && (
+                <Alert className="mb-8 max-w-4xl mx-auto border-green-500/50 bg-green-500/10 text-green-200">
+                    <ShieldCheck className="h-5 w-5 text-green-400" />
+                    <AlertTitle className="font-bold text-lg text-green-300">
+                        You have a Lifetime {profile.planId === 'pro' ? 'Pro' : 'Standard'} Plan!
+                    </AlertTitle>
+                    <AlertDescription>
+                        Thank you for your support. All features of your plan are permanently unlocked.
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <div className="text-center mb-8">
                 <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
                 Find the Perfect Plan
