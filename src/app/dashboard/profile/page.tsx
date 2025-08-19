@@ -84,12 +84,16 @@ export default function ProfilePage() {
         return validateLicenseKey({ userId: currentUser.uid, licenseKey: key });
     },
     onSuccess: async (result, key) => {
-        if (result.success) {
-            toast({ title: "License key verified!", description: "Activating your premium access..." });
+        if (result.success && result.planId) {
+            toast({ title: "License key verified!", description: `Activating your ${result.planId} plan...` });
             // Now, update the user's profile since the key is valid.
-            await updateProfileMutation.mutateAsync({ licenseKey: key, isPaid: true });
+            await updateProfileMutation.mutateAsync({ 
+                licenseKey: key, 
+                isPaid: true,
+                planId: result.planId,
+            });
         } else {
-            toast({ title: "Activation Failed", description: result.error, variant: 'destructive' });
+            toast({ title: "Activation Failed", description: result.error || 'Invalid license key.', variant: 'destructive' });
         }
     },
     onError: (error: Error) => {
@@ -246,7 +250,7 @@ export default function ProfilePage() {
                     {profile?.isPaid ? (
                         <div className="flex items-center justify-center p-4 rounded-lg bg-green-500/10 text-green-500 border border-green-500/20">
                             <ShieldCheck className="mr-3 h-6 w-6"/>
-                            <span className="font-semibold">Premium Plan Active</span>
+                            <span className="font-semibold">{profile.planId === 'pro' ? 'Pro' : 'Standard'} Plan Active</span>
                         </div>
                     ) : (
                         <div className="flex items-center gap-2">

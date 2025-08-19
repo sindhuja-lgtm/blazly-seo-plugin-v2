@@ -1,10 +1,10 @@
 
 'use server';
 /**
- * @fileOverview A Genkit flow to validate a license key.
+ * @fileOverview A Genkit flow to validate a license key and determine its plan type.
  *
  * This flow provides a secure, server-side mechanism to check a license key
- * against a local file.
+ * against a local file and identify it as a 'pro' or 'standard' plan.
  */
 
 import { ai } from '@/ai/genkit';
@@ -39,8 +39,10 @@ const validateLicenseKeyFlow = ai.defineFlow(
       const validKeys = fileContent.split(/\r?\n/).map(k => k.trim()).filter(k => k.length > 0);
       
       if (validKeys.includes(licenseKey)) {
-          // If key is found in the file, return success.
-          return { success: true };
+          // Step 2: Determine the plan type based on the key content.
+          const planId = licenseKey.includes('PRO') ? 'pro' : 'standard';
+          
+          return { success: true, planId };
       } else {
           // If key is not found, return an error.
           return { success: false, error: "Invalid license key." };

@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle2, Award, Rocket, Star } from 'lucide-react';
@@ -13,10 +14,11 @@ import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@pa
 import type { PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { addUserSubscription } from '@/lib/firebase/firestoreService';
+import { addUserSubscription, getUserProfile } from '@/lib/firebase/firestoreService';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
+import type { UserProfile } from '@/types/user';
 
 
 const monthlyPlans = [
@@ -37,6 +39,7 @@ const monthlyPlans = [
   },
   {
     name: 'Standard',
+    planId: 'standard',
     price: '$49',
     description: 'For content creators and marketers scaling their output.',
     features: [
@@ -58,6 +61,7 @@ const monthlyPlans = [
   },
   {
     name: 'Pro',
+    planId: 'pro',
     price: '$99',
     description: 'The ultimate hack to grow faster and save plenty of time',
     features: [
@@ -100,6 +104,7 @@ const annualPlans = [
     },
     {
         name: 'Standard',
+        planId: 'standard',
         price: '$40',
         description: 'Billed annually. Save 20%!',
         features: [
@@ -121,6 +126,7 @@ const annualPlans = [
     },
     {
         name: 'Pro',
+        planId: 'pro',
         price: '$90',
         description: 'The ultimate hack to grow faster and save plenty of time',
         features: [
@@ -160,7 +166,7 @@ const Feature = ({ children, included = true }: { children: React.ReactNode, inc
 );
 
 interface PayPalSubscriptionButtonProps {
-    planId: string;
+    paypalPlanId: string;
     planName: string;
     ctaText: string;
     isPrimary?: boolean;
@@ -169,7 +175,7 @@ interface PayPalSubscriptionButtonProps {
     useCustomButton?: boolean;
 }
   
-const PayPalSubscriptionButton = ({ planId, planName, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
+const PayPalSubscriptionButton = ({ paypalPlanId, planName, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
     const { currentUser } = useAuth();
     const { toast } = useToast();
     const router = useRouter();
@@ -204,7 +210,7 @@ const PayPalSubscriptionButton = ({ planId, planName, ctaText, isPrimary = false
         <div className="w-full">
             <PayPalButtons
                 style={{ layout: 'vertical', label: 'subscribe', ...style }}
-                createSubscription={(data, actions) => actions.subscription.create({ plan_id: planId })}
+                createSubscription={(data, actions) => actions.subscription.create({ plan_id: paypalPlanId })}
                 onApprove={async (data, actions) => {
                     if (!currentUser) {
                         toast({ title: 'Error', description: 'You must be logged in to subscribe.', variant: 'destructive' });
@@ -215,94 +221,113 @@ const PayPalSubscriptionButton = ({ planId, planName, ctaText, isPrimary = false
                     await addSubscriptionMutation.mutateAsync({
                         userId: currentUser.uid,
                         paypalSubscriptionId: data.subscriptionID,
-                        planId: planId,
+                        planId: paypalPlanId,
                         planName: planName,
                         status: 'active',
                     });
                 }}
-                key={planId}
+                key={paypalPlanId}
             />
         </div>
     );
 };
 
 
-const PricingCard = ({ plan }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; style?: PayPalButtonsComponentProps['style'] }}) => (
-    <Card
-        className={cn(
-        'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
-        plan.isPrimary && 'border-primary border-2 ring-4 ring-primary/20'
-        )}
-    >
-        <CardHeader className="p-8">
-            {plan.name === 'Free' && (
-                <div className="flex justify-center">
-                    <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-full mb-4">
-                        <Rocket className="h-4 w-4" />
-                        Get Started
-                    </div>
-                </div>
+const PricingCard = ({ plan, userPlanId }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; planId?: string; style?: PayPalButtonsComponentProps['style'] }, userPlanId?: string | null }) => {
+    const isCurrentPlan = plan.isCurrent || (plan.planId && plan.planId === userPlanId);
+
+    return (
+        <Card
+            className={cn(
+            'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
+            plan.isPrimary && 'border-primary border-2 ring-4 ring-primary/20'
             )}
-            {plan.name === 'Standard' && (
-                <div className="flex justify-center">
-                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                        <Award className="h-4 w-4" />
-                        Best Value
+        >
+            <CardHeader className="p-8">
+                {plan.name === 'Free' && (
+                    <div className="flex justify-center">
+                        <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-full mb-4">
+                            <Rocket className="h-4 w-4" />
+                            Get Started
+                        </div>
                     </div>
-                </div>
-            )}
-            {plan.isPrimary && plan.name === 'Pro' && (
-                <div className="flex justify-center">
-                    <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                        <Star className="h-4 w-4" />
-                        Most Popular
+                )}
+                {plan.name === 'Standard' && (
+                    <div className="flex justify-center">
+                        <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
+                            <Award className="h-4 w-4" />
+                            Best Value
+                        </div>
                     </div>
+                )}
+                {plan.isPrimary && plan.name === 'Pro' && (
+                    <div className="flex justify-center">
+                        <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
+                            <Star className="h-4 w-4" />
+                            Most Popular
+                        </div>
+                    </div>
+                )}
+                
+                <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
+                <div className="text-center mt-2">
+                    <span className="text-5xl font-extrabold">{plan.price}</span>
+                    <span className="text-lg text-muted-foreground">/month</span>
                 </div>
-            )}
-            
-            <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
-            <div className="text-center mt-2">
-                <span className="text-5xl font-extrabold">{plan.price}</span>
-                <span className="text-lg text-muted-foreground">/month</span>
-            </div>
-            <CardDescription className="text-center mt-4 h-12">{plan.description}</CardDescription>
-        </CardHeader>
-        <CardContent className="p-8 pt-0 flex-grow">
-            <ul className="space-y-4">
-                {plan.features.map((feature, index) => {
-                const isGuaranteed = feature.toLowerCase().includes('guaranteed');
-                return (
-                    <Feature key={index} included={!feature.toLowerCase().startsWith('no ')}>
-                        {isGuaranteed ? (
-                        <span className="flex items-center gap-2">
-                            {feature}
-                            <Badge variant="default" className="bg-gradient-electric-sapphire text-white"><Award className="h-3 w-3 mr-1"/>PRO</Badge>
-                        </span>
-                        ) : (
-                        feature
-                        )}
-                    </Feature>
-                );
-                })}
-            </ul>
-        </CardContent>
-        <CardFooter className="p-8 pt-0 w-full justify-center">
-             <PayPalSubscriptionButton 
-                planId={plan.paypalPlanId || ''} 
-                planName={plan.name}
-                ctaText={plan.cta} 
-                isPrimary={plan.isPrimary}
-                disabled={plan.isCurrent}
-                style={plan.style}
-             />
-        </CardFooter>
-    </Card>
-);
+                <CardDescription className="text-center mt-4 h-12">{plan.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="p-8 pt-0 flex-grow">
+                <ul className="space-y-4">
+                    {plan.features.map((feature, index) => {
+                    const isGuaranteed = feature.toLowerCase().includes('guaranteed');
+                    return (
+                        <Feature key={index} included={!feature.toLowerCase().startsWith('no ')}>
+                            {isGuaranteed ? (
+                            <span className="flex items-center gap-2">
+                                {feature}
+                                <Badge variant="default" className="bg-gradient-electric-sapphire text-white"><Award className="h-3 w-3 mr-1"/>PRO</Badge>
+                            </span>
+                            ) : (
+                            feature
+                            )}
+                        </Feature>
+                    );
+                    })}
+                </ul>
+            </CardContent>
+            <CardFooter className="p-8 pt-0 w-full justify-center">
+                <PayPalSubscriptionButton 
+                    paypalPlanId={plan.paypalPlanId || ''} 
+                    planName={plan.name}
+                    ctaText={plan.cta} 
+                    isPrimary={plan.isPrimary}
+                    disabled={isCurrentPlan}
+                    style={plan.style}
+                />
+            </CardFooter>
+        </Card>
+    );
+};
 
 function PricingContent() {
+    const { currentUser } = useAuth();
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
     const [{ isPending }] = usePayPalScriptReducer();
 
+    const { data: profile, isLoading } = useQuery<UserProfile | null, Error>({
+        queryKey: ['userProfile', currentUser?.uid],
+        queryFn: () => getUserProfile(currentUser!.uid),
+        enabled: !!currentUser,
+    });
+
+    if (isLoading) {
+        return (
+            <div className="flex justify-center items-center h-64">
+                <Loader2 className="w-12 h-12 animate-spin text-primary" />
+            </div>
+        );
+    }
+    
     return (
         <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
             <div className="text-center mb-8">
@@ -335,13 +360,13 @@ function PricingContent() {
             ) : billingCycle === 'monthly' ? (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
                     {monthlyPlans.map((plan) => (
-                         <PricingCard key={plan.name} plan={plan} />
+                         <PricingCard key={plan.name} plan={plan} userPlanId={profile?.planId}/>
                     ))}
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
                     {annualPlans.map((plan) => (
-                        <PricingCard key={plan.name} plan={plan} />
+                        <PricingCard key={plan.name} plan={plan} userPlanId={profile?.planId} />
                     ))}
                 </div>
             )}

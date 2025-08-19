@@ -500,6 +500,7 @@ export type ValidateLicenseKeyInput = z.infer<typeof ValidateLicenseKeyInputSche
 
 export const ValidateLicenseKeyOutputSchema = z.object({
     success: z.boolean().describe("Whether the key was successfully claimed."),
+    planId: z.enum(['pro', 'standard']).optional().describe("The plan associated with the key."),
     error: z.string().optional().describe("An error message if the claim failed."),
 });
 export type ValidateLicenseKeyOutput = z.infer<typeof ValidateLicenseKeyOutputSchema>;
