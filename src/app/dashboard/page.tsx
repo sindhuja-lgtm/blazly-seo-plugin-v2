@@ -58,7 +58,7 @@ const blogGeneratorSchema = z.object({
       return !isNaN(num) && num <= 4000;
     },
     {
-      message: "High word counts can slow page load times and hurt SEO. Please enter 4000 or less.",
+      message: "Word count should be lesser than 4000",
     }
   ),
   productUrl: z.string().url().optional().or(z.literal('')),
@@ -974,7 +974,7 @@ export default function AIBlogWriterPage() {
                 <p className="text-sm text-center text-muted-foreground mb-4">{seoResult.scoreJustification}</p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What&apos;s Done Well</h4>
+                    <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What's Done Well</h4>
                     <ScrollArea className="h-32 pr-4">
                       <ul className="list-disc pl-5 space-y-1 text-sm">
                         {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
