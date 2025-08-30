@@ -82,7 +82,8 @@ const readFileAsText = (file: File): Promise<string> => {
 
 const convertHtmlToText = (html: string): string => {
     if (typeof document === 'undefined') {
-        return '';
+        // Fallback for server-side rendering
+        return html.replace(/<[^>]*>?/gm, '');
     }
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
@@ -849,17 +850,7 @@ export default function AIBlogWriterPage() {
             Rewrite (Plagiarism-Free)
             </Button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button 
-            variant="outline" 
-            className="w-full justify-center bg-card border-border hover:bg-muted"
-            onClick={() => analyzeContentMutation.mutate(generatedContent!.blogPost)}
-            disabled={analyzeContentMutation.isPending || !generatedContent?.blogPost}
-          >
-            {analyzeContentMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Percent className="mr-2" />} 
-            Check AI Score
-          </Button>
-       
+        <div className="grid grid-cols-1">
           <Button 
             variant="outline" 
             className="w-full justify-center bg-card border-border hover:bg-muted"
