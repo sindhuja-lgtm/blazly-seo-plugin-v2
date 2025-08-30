@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addBlogPost } from '@/lib/firebase/firestoreService';
+import { addBlogPost, getMonthlyBlogCount } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -112,6 +112,12 @@ export default function AIBlogWriterPage() {
   const [humanizationLevel, setHumanizationLevel] = useState(1);
   const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
   const [currentGenerationPhrase, setCurrentGenerationPhrase] = useState(generationPhrases[0]);
+
+  const { data: blogCount, isLoading: isLoadingBlogCount } = useQuery({
+    queryKey: ['monthlyBlogCount', currentUser?.uid],
+    queryFn: () => getMonthlyBlogCount(currentUser!.uid),
+    enabled: !!currentUser,
+  });
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
