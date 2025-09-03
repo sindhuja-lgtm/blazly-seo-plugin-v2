@@ -93,9 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [currentUser, handleUser]);
   
   const actionCodeSettings = {
-    // URL to redirect back to. The domain (www.example.com) must be authorized
-    // in the Firebase console.
-    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/dashboard`,
+    // URL to redirect back to. The domain must be authorized in the Firebase console.
+    url: 'https://tregno-4d3a0.web.app/dashboard',
     // This must be true.
     handleCodeInApp: true,
   };
@@ -146,12 +145,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const sendPasswordReset = async (email: string) => {
-    const authDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN;
-    if (!authDomain) {
-      throw new Error("Firebase auth domain is not configured.");
-    }
-    
-    await sendPasswordResetEmail(auth, email);
+    await sendPasswordResetEmail(auth, email, {
+      ...actionCodeSettings,
+      url: `${'https://tregno-4d3a0.web.app'}/change-password`,
+    });
   };
 
   const confirmPasswordReset = async (code: string, newPassword: string) => {
