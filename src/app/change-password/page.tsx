@@ -34,6 +34,7 @@ function ChangePasswordComponent() {
   const [oobCode, setOobCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
     const code = searchParams.get('oobCode');
@@ -59,21 +60,18 @@ function ChangePasswordComponent() {
     
     setIsSubmitting(true);
     try {
+      // The user's email is not directly available here after page reload.
+      // We need to verify the code first to get it, or have passed it in the continueUrl.
+      // For now, we assume the user might need to log in manually after reset.
       await confirmPasswordReset(oobCode, values.newPassword);
       toast({
         title: 'Password Updated!',
-        description: 'Your password has been successfully changed. Logging you in...',
+        description: 'Your password has been successfully changed. Please log in with your new password.',
       });
-      // Log the user in with their new password
-      const userEmail = searchParams.get('email'); // Firebase often includes email in continueUrl
-      if(userEmail){
-          await login(userEmail, values.newPassword);
-          router.push('/dashboard');
-      } else {
-        router.push('/login');
-      }
+      router.push('/login');
+
     } catch (err: any) {
-      setError('Failed to reset password. The link may have expired.');
+      setError('Failed to reset password. The link may have expired or is invalid.');
       toast({
         title: 'Error',
         description: err.message || 'Failed to update password. Please try again.',

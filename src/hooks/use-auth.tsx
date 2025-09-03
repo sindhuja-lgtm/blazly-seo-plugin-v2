@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const actionCodeSettings = {
     // URL to redirect back to. The domain must be authorized in the Firebase console.
-    url: 'https://tregno-4d3a0.web.app/dashboard',
+    url: 'https://blazly-seo.web.app/dashboard',
     // This must be true.
     handleCodeInApp: true,
   };
@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sendPasswordReset = async (email: string) => {
     await sendPasswordResetEmail(auth, email, {
       ...actionCodeSettings,
-      url: `${'https://tregno-4d3a0.web.app'}/change-password`,
+      url: `${'https://blazly-seo.web.app'}/change-password`,
     });
   };
 
