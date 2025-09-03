@@ -144,7 +144,8 @@ export default function DeployPage() {
         const allTopics = [deploy.pillarTopic, ...deploy.clusterTopics];
         if (!generatedBlogs) {
             // Blogs are still loading, show pending status
-            setTopicsWithStatus(allTopics.map(topic => ({ ...topic, status: 'Pending' })));
+            const pendingTopics = allTopics.map(topic => ({ ...topic, status: 'Pending' as const }));
+            setTopicsWithStatus(pendingTopics);
             return;
         }
 
@@ -154,7 +155,8 @@ export default function DeployPage() {
             const existingBlog = blogMapByTitle.get(topic.title);
             if (existingBlog) {
                 return { 
-                    ...topic, 
+                    ...topic,
+                    publishDate: topic.publishDate, // Ensure the original date is kept
                     status: existingBlog.status === 'Published' ? 'Published' : (existingBlog.status === 'Draft' ? 'Draft' : 'Generated'),
                     blogId: existingBlog.id, 
                     aiScore: existingBlog.aiScore,
