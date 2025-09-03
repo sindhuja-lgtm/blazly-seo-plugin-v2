@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { Logo } from '@/components/icons/logo';
 import {
   Dialog,
@@ -148,10 +148,9 @@ function LoginForm() {
             .then(() => {
                 toast({
                     title: 'Email Verified!',
-                    description: 'Your account is active. You are now being logged in.',
+                    description: 'Your account is active. You can now log in.',
                 });
-                // The onAuthStateChanged listener in useAuth will handle the redirect to the dashboard
-                // after the user's state is updated to 'verified'.
+                // No need to redirect, user is already on the login page
             })
             .catch((error) => {
                 toast({
@@ -298,4 +297,15 @@ function LoginForm() {
   );
 }
 
-export default LoginForm;
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+        <div className="flex h-screen w-screen items-center justify-center bg-background">
+            <Loader2 className="h-16 w-16 animate-spin text-primary" />
+        </div>
+    }>
+      <LoginForm />
+    </Suspense>
+  );
+}
