@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actionCodeSettings = {
     // URL to redirect back to. The domain (www.example.com) must be authorized
     // in the Firebase console.
-    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/login`,
+    url: `${typeof window !== 'undefined' ? window.location.origin : ''}/dashboard`,
     // This must be true.
     handleCodeInApp: true,
   };
