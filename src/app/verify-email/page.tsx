@@ -16,6 +16,10 @@ export default function VerifyEmailPage() {
     const { toast } = useToast();
 
     useEffect(() => {
+        if (window.location.hash === '#authverification') {
+            router.replace('/dashboard');
+            return;
+        }
         if (!loading && (!currentUser || currentUser.emailVerified)) {
             router.replace('/dashboard');
         }
