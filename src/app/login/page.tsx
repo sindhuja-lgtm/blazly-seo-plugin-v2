@@ -3,7 +3,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,8 @@ import {
   DialogFooter,
   DialogClose,
 } from '@/components/ui/dialog';
+import { applyActionCode } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -122,6 +124,7 @@ function ForgotPasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
 function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login, signInWithGoogle, currentUser, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -134,6 +137,31 @@ function LoginForm() {
       router.replace('/dashboard');
     }
   }, [currentUser, authLoading, router]);
+  
+  // This new effect handles the email verification redirect
+  useEffect(() => {
+    const mode = searchParams.get('mode');
+    const oobCode = searchParams.get('oobCode');
+
+    if (mode === 'verifyEmail' && oobCode) {
+        applyActionCode(auth, oobCode)
+            .then(() => {
+                toast({
+                    title: 'Email Verified!',
+                    description: 'Your account is active. You are now being logged in.',
+                });
+                // The onAuthStateChanged listener in useAuth will handle the redirect to the dashboard
+                // after the user's state is updated to 'verified'.
+            })
+            .catch((error) => {
+                toast({
+                    title: 'Verification Failed',
+                    description: error.message || 'The link may be expired or invalid.',
+                    variant: 'destructive',
+                });
+            });
+    }
+  }, [searchParams, toast, router]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
