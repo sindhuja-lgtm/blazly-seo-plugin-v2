@@ -1,4 +1,4 @@
-git branch -M main# Firebase Studio
+branch -M main# Firebase Studio
 
 This is a NextJS starter in Firebase Studio.
 
