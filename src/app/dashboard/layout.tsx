@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppHeader } from '@/components/layout/app-header';
@@ -15,10 +14,11 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarInset,
+  SidebarRail,
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PenTool, LayoutList, LogOut, Search, Bookmark, Zap, Network, FolderClock, BookText, Share2, Rocket, BrainCircuit, User } from 'lucide-react';
+import { Loader2, PenTool, LayoutList, LogOut, Search, FolderClock, Share2, Rocket, BrainCircuit, User, Zap, ScanText, LayoutGrid, History } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +33,12 @@ import {
 import { CustomerSupportChatbot } from '@/components/dashboard/customer-support-chatbot';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/icons/logo';
+import { useQuery } from '@tanstack/react-query';
+import { getUserProfile } from '@/lib/firebase/firestoreService';
+import type { UserProfile } from '@/types/user';
+import { FcmHandler } from '@/components/fcm-handler';
+import { DynamicLayoutHandler } from '@/components/layout/dynamic-layout-handler';
+
 
 export default function DashboardLayout({
   children,
@@ -41,28 +47,32 @@ export default function DashboardLayout({
 }) {
   const { currentUser, loading, logout } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
   const { toast } = useToast();
+  const [isMounted, setIsMounted] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (loading) return; // Don't do anything while loading
+    setIsMounted(true);
+  }, []);
+
+  const { data: profile } = useQuery<UserProfile | null>({
+    queryKey: ['userProfile', currentUser?.uid],
+    queryFn: () => getUserProfile(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+
+  useEffect(() => {
+    if (!isMounted || loading) return; 
 
     if (!currentUser) {
       router.replace('/login');
-      return;
     }
-
-    if (!currentUser.emailVerified) {
-      router.replace('/verify-email');
-      return;
-    }
-
-  }, [currentUser, loading, router]);
+  }, [isMounted, currentUser, loading, router]);
 
 
-  if (loading || !currentUser || !currentUser.emailVerified) {
+  if (loading || !currentUser || profile === undefined) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background">
+      <div className="flex h-screen w-screen items-center justify-center bg-background bg-gradient-obsidian-depth-dark">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
@@ -81,10 +91,44 @@ export default function DashboardLayout({
       });
     }
   };
+  
+  const renderTrialBanner = () => {
+    if (!profile || profile.isPaid) {
+        return null;
+    }
+
+    const trialEndDate = profile.trialEndDate;
+    if (!trialEndDate || profile.trialStatus !== 'free_trial') {
+        return null;
+    }
+
+    const now = new Date();
+    const endDate = new Date(trialEndDate);
+    const diffTime = endDate.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffTime > 0) {
+        const bannerClasses = diffDays >= 3 ? 'bg-green-600 text-white' : (diffDays === 2 ? 'bg-yellow-500 text-black' : 'bg-red-600 text-white');
+        return (
+             <div className={cn('sticky top-0 z-50 flex h-10 items-center justify-center px-4 text-center text-sm font-medium', bannerClasses)}>
+                <p>You have {diffDays} day{diffDays > 1 ? 's' : ''} left in your trial.</p>
+            </div>
+        )
+    } else {
+        return (
+             <div className="sticky top-0 z-50 flex h-10 items-center justify-center bg-red-600 px-4 text-center text-sm font-medium text-white">
+                Trial expired –&nbsp;<Link href="/dashboard/upgrade" className="font-bold underline hover:opacity-80">Upgrade now</Link>
+            </div>
+        )
+    }
+  };
+
+  const hasLifetimeDeal = !!profile?.lifetimeTier;
 
   return (
     <SidebarProvider>
-      <Sidebar side="left" collapsible="icon" className="border-r bg-sidebar text-sidebar-foreground">
+      <Sidebar side="left" collapsible="icon" className="border-r">
+        <SidebarRail />
         <SidebarHeader className="p-4">
           <Link href="/dashboard" className="flex items-center gap-2">
             <Logo width={24} height={24} variant="dark" />
@@ -96,158 +140,80 @@ export default function DashboardLayout({
         <SidebarContent>
           <SidebarMenu>
             <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname === '/dashboard'}
-                tooltip="AI Blog Writer"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard">
-                  <PenTool />
-                  <span className="group-data-[collapsible=icon]:hidden">AI Blog Writer</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard'} tooltip="AI Blog Writer">
+                <Link href="/dashboard"><PenTool /><span>AI Blog Writer</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/blogs')} tooltip="My Blogs">
+                <Link href="/dashboard/blogs"><LayoutList /><span>My Blogs</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/workspaces')} tooltip="Workspaces">
+                <Link href="/dashboard/workspaces"><LayoutGrid /><span>Workspaces</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/ai-humanizer')} tooltip="AI Humanizer">
+                <Link href="/dashboard/ai-humanizer"><ScanText /><span>AI Humanizer</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
              <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/brain')}
-                tooltip="Brain"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/brain">
-                  <BrainCircuit />
-                  <span className="group-data-[collapsible=icon]:hidden">Brain</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/brain')} tooltip="Brain">
+                <Link href="/dashboard/brain"><BrainCircuit /><span>Brain</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/blogs')}
-                tooltip="My Blogs"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/blogs">
-                  <LayoutList />
-                  <span className="group-data-[collapsible=icon]:hidden">My Blogs</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/discover-keywords') || pathname.startsWith('/dashboard/saved-keywords')}
-                tooltip="Discover Keywords"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/discover-keywords">
-                  <Search />
-                  <span className="group-data-[collapsible=icon]:hidden">Discover Keywords</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/strategy-builder')}
-                tooltip="Strategy Builder"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/strategy-builder">
-                  <Network />
-                  <span className="group-data-[collapsible=icon]:hidden">Strategy Builder</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/discover-keywords')} tooltip="Discover Keywords">
+                <Link href="/dashboard/discover-keywords"><Search /><span>Discover Keywords</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
              <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/saved-strategies') || pathname.startsWith('/dashboard/deploy')}
-                tooltip="Saved Strategies"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/saved-strategies">
-                  <FolderClock />
-                  <span className="group-data-[collapsible=icon]:hidden">Saved Strategies</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname === '/dashboard/strategy-builder'} tooltip="Strategy Builder">
+                <Link href="/dashboard/strategy-builder"><FolderClock /><span>Strategy Builder</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/integrations')}
-                tooltip="Integrations"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/integrations">
-                  <Share2 />
-                  <span className="group-data-[collapsible=icon]:hidden">Integrations</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/saved-strategies')} tooltip="Saved Strategies">
+                <Link href="/dashboard/saved-strategies"><History /><span>Saved Strategies</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/bulk-generator')} tooltip="Bulk Generator">
+                <Link href="/dashboard/bulk-generator"><Rocket /><span>Bulk Generator</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/integrations')} tooltip="Integrations">
+                <Link href="/dashboard/integrations"><Share2 /><span>Integrations</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
           <SidebarMenu>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/upgrade')}
-                tooltip="Upgrade"
-                className={cn('cta-button transition-all duration-300 ease-in-out group-data-[collapsible=icon]:!p-2 group-data-[collapsible=icon]:w-auto', {
-                  'bg-sidebar-primary text-sidebar-primary-foreground': pathname.startsWith('/dashboard/upgrade')
-                })}
-              >
-                <Link href="/dashboard/upgrade">
-                  <Zap className="h-4 w-4" />
-                  <span className="group-data-[collapsible=icon]:hidden">Upgrade</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            {!hasLifetimeDeal && (
+              <SidebarMenuItem className="mb-2">
+                <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/upgrade')} tooltip="Upgrade" className="upgrade-button">
+                  <Link href="/dashboard/upgrade"><Zap className="h-4 w-4" /><span>Upgrade</span></Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
              <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/profile')}
-                tooltip="Profile"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/profile">
-                  <User />
-                  <span className="group-data-[collapsible=icon]:hidden">Profile</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem className="mb-2">
-              <SidebarMenuButton
-                asChild
-                isActive={pathname.startsWith('/dashboard/docs')}
-                tooltip="Docs"
-                className="transition-colors duration-150 ease-in-out focus:bg-sidebar-primary focus:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground hover:bg-sidebar-accent"
-              >
-                <Link href="/dashboard/docs">
-                  <BookText />
-                  <span className="group-data-[collapsible=icon]:hidden">Docs</span>
-                </Link>
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/profile')} tooltip="Profile">
+                <Link href="/dashboard/profile"><User /><span>Profile</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <SidebarMenuButton
-                    tooltip="Logout"
-                    className="w-full transition-colors duration-150 ease-in-out focus:bg-sidebar-accent hover:bg-sidebar-accent"
-                  >
-                    <LogOut />
-                    <span className="group-data-[collapsible=icon]:hidden">Logout</span>
-                  </SidebarMenuButton>
+                  <SidebarMenuButton tooltip="Logout"><LogOut /><span>Logout</span></SidebarMenuButton>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>Are you sure you want to logout?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      You will be returned to the login page.
-                    </AlertDialogDescription>
+                    <AlertDialogDescription>You will be returned to the login page.</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -261,9 +227,12 @@ export default function DashboardLayout({
       </Sidebar>
       <SidebarInset>
         <div className="flex min-h-screen flex-col">
+          {isMounted && renderTrialBanner()}
           <AppHeader />
           <main className="flex-1 bg-background">{children}</main>
+          <Suspense fallback={null}><DynamicLayoutHandler /></Suspense>
           <CustomerSupportChatbot />
+          <FcmHandler />
         </div>
       </SidebarInset>
     </SidebarProvider>

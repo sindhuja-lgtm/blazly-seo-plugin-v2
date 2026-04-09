@@ -4,11 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getUserBlogPosts, deleteBlogPost } from '@/lib/firebase/firestoreService';
+import { getUserBlogPosts, deleteBlogPost, getUserWorkspaces, updateBlogPost } from '@/lib/firebase/firestoreService';
 import type { Blog } from '@/types/blog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Loader2, PlusCircle, FileText, Trash2, User as UserIcon, CalendarDays, FileUp, Mic } from 'lucide-react';
+import { Loader2, PlusCircle, FileText, Trash2, User as UserIcon, CalendarDays, FileUp, Mic, Share2, LayoutGrid } from 'lucide-react';
 import { format } from 'date-fns';
 import {
   AlertDialog,
@@ -21,125 +21,64 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 
-// Helper function to generate a text snippet from HTML
 const generateTextSnippet = (htmlContent: string, maxLength: number = 100): string => {
-  if (typeof document === 'undefined') {
-    return ''; 
-  }
+  if (typeof document === 'undefined') return ''; 
   const tempElement = document.createElement('div');
   tempElement.innerHTML = htmlContent;
   const text = tempElement.textContent || tempElement.innerText || '';
-  if (text.length <= maxLength) {
-    return text;
-  }
-  return text.substring(0, maxLength).trim() + '...';
+  return text.length <= maxLength ? text : text.substring(0, maxLength).trim() + '...';
 };
-
 
 export default function BlogsPage() {
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [isDownloadingWordId, setIsDownloadingWordId] = useState<string | null>(null);
+  const [isWorkspaceDialogOpen, setIsWorkspaceDialogOpen] = useState(false);
+  const [selectedBlogId, setSelectedBlogId] = useState<string | null>(null);
+  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
 
-  const { data: blogs, isLoading, error } = useQuery<Blog[], Error>({
+  const { data: blogs, isLoading, error } = useQuery({
     queryKey: ['userBlogs', currentUser?.uid],
-    queryFn: () => {
-      if (!currentUser?.uid) {
-        return Promise.resolve([]);
-      }
-      return getUserBlogPosts(currentUser.uid);
-    },
+    queryFn: () => currentUser?.uid ? getUserBlogPosts(currentUser.uid) : Promise.resolve([]),
+    enabled: !!currentUser?.uid,
+  });
+
+  const { data: workspaces } = useQuery({
+    queryKey: ['workspaces', currentUser?.uid],
+    queryFn: () => currentUser?.uid ? getUserWorkspaces(currentUser.uid) : Promise.resolve([]),
     enabled: !!currentUser?.uid,
   });
 
   const deleteMutation = useMutation({
     mutationFn: (blogId: string) => deleteBlogPost(blogId),
-    onSuccess: (_, blogId) => {
-      toast({ title: 'Blog Deleted', description: 'The blog post has been removed.' });
+    onSuccess: () => {
+      toast({ title: 'Blog Deleted' });
       queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-    },
-    onError: (error: Error) => {
-      toast({ title: 'Delete Failed', description: error.message, variant: 'destructive' });
     }
   });
 
-  const handleDeleteBlog = (blogId: string) => {
-    deleteMutation.mutate(blogId);
-  };
+  const moveToWorkspaceMutation = useMutation({
+    mutationFn: ({ blogId, workspaceId }: { blogId: string; workspaceId: string }) => 
+      updateBlogPost(blogId, { workspaceId, status: 'In Review' }),
+    onSuccess: () => {
+      toast({ title: 'Sent to Workspace', description: 'The blog is now in Review on your workspace board.' });
+      queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+      setIsWorkspaceDialogOpen(false);
+    }
+  });
 
   const handleDownloadWord = (blog: Blog) => {
-    if (!blog) return;
     setIsDownloadingWordId(blog.id);
-    toast({ title: 'Preparing Download', description: `Generating Word document for "${blog.title}"...` });
-
     const blogHtmlContent = blog.content;
     const blogTitle = blog.title.replace(/[^a-zA-Z0-9]/g, '_') || 'blog_post';
-
-    const staticHtml = `
-      <html xmlns:v="urn:schemas-microsoft-com:vml"
-      xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
-      xmlns="http://www.w3.org/TR/REC-html40">
-      <head>
-      <meta http-equiv=Content-Type content="text/html; charset=utf-8">
-      <meta name=ProgId content=Word.Document>
-      <meta name=Generator content="Microsoft Word 15">
-      <meta name=Originator content="Microsoft Word 15">
-      <title>${blog.title}</title>
-      <!--[if gte mso 9]><xml>
-       <o:DocumentProperties>
-        <o:Title>${blog.title}</o:Title>
-       </o:DocumentProperties>
-       <w:WordDocument>
-        <w:View>Print</w:View>
-        <w:Zoom>90</w:Zoom>
-        <w:DoNotOptimizeForBrowser/>
-       </w:WordDocument>
-      </xml><![endif]-->
-      <style>
-      <!--
-       /* Font Definitions */
-       @font-face
-        {font-family:Calibri;
-        panose-1:2 15 5 2 2 2 4 3 2 4;}
-       /* Style Definitions */
-       p.MsoNormal, li.MsoNormal, div.MsoNormal
-        {margin:0in;
-        margin-bottom:.0001pt;
-        font-size:11.0pt;
-        font-family:"Calibri",sans-serif;}
-      h1
-        {margin-top:12.0pt;margin-right:0in;margin-bottom:3.0pt;margin-left:0in;page-break-after:avoid;font-size:16.0pt;font-family:"Calibri Light",sans-serif;color:#2F5496;font-weight:bold;}
-      h2
-        {margin-top:2.0pt;margin-right:0in;margin-bottom:0in;margin-left:0in;page-break-after:avoid;font-size:13.0pt;font-family:"Calibri Light",sans-serif;color:#2F5496;font-weight:bold;}
-      h3
-        {margin-top:2.0pt;margin-right:0in;margin-bottom:0in;margin-left:0in;page-break-after:avoid;font-size:12.0pt;font-family:"Calibri Light",sans-serif;color:#1F3763;font-weight:bold;}
-      p
-        {font-size:11.0pt;font-family:"Calibri",sans-serif;}
-      strong { font-weight: bold; }
-      em { font-style: italic; }
-      u { text-decoration: underline; }
-      s { text-decoration: line-through; }
-      ul { margin-top: 0; margin-bottom: 1em; padding-left: 40px; list-style-type: disc;}
-      ol { margin-top: 0; margin-bottom: 1em; padding-left: 40px; list-style-type: decimal;}
-      li { margin-bottom: 0.25em;}
-      -->
-      </style>
-      </head>
-      <body>
-          <h1>${blog.title}</h1>
-          ${blogHtmlContent}
-      </body>
-      </html>`;
-
-    const blob = new Blob(['\ufeff', staticHtml], {
-      type: 'application/msword;charset=utf-8'
-    });
-    
+    const staticHtml = `<html><body><h1>${blog.title}</h1>${blogHtmlContent}</body></html>`;
+    const blob = new Blob(['\ufeff', staticHtml], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -148,132 +87,88 @@ export default function BlogsPage() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-
     setIsDownloadingWordId(null);
-    toast({ title: 'Download Started', description: `${blogTitle}.doc should be downloading.` });
   };
 
-  if (isLoading) {
-    return (
-      <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8 flex justify-center items-center min-h-[calc(100vh-8rem)]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
-        <Card className="bg-destructive/10 border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive">Error Fetching Blogs</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-destructive-foreground">{error.message}</p>
-            <Button onClick={() => window.location.reload()} className="mt-4">Try Again</Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  if (isLoading) return <div className="flex justify-center items-center min-h-[400px]"><Loader2 className="h-12 w-12 animate-spin text-primary" /></div>;
 
   return (
     <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">My Blogs</h1>
-        <Button asChild>
-          <Link href="/dashboard">
-            <PlusCircle className="mr-2 h-5 w-5" /> Create New Blog
-          </Link>
-        </Button>
+        <Button asChild><Link href="/dashboard"><PlusCircle className="mr-2 h-5 w-5" /> Create New Blog</Link></Button>
       </div>
 
       {blogs && blogs.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {blogs.map((blog) => (
-            <Card key={blog.id} className="shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col">
+            <Card key={blog.id} className="shadow-lg hover:shadow-xl transition-shadow flex flex-col">
               <CardHeader>
-                <CardTitle className="truncate text-xl">{blog.title}</CardTitle>
-                <div className="space-y-1 mt-1">
-                  {blog.writerName && (
-                    <CardDescription className="text-xs flex items-center">
-                      <UserIcon className="mr-1.5 h-3.5 w-3.5" />
-                      By: {blog.writerName}
-                    </CardDescription>
-                  )}
-                  {blog.createdAt && (
-                     <CardDescription className="text-xs flex items-center">
-                      <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-                      Created: {format(blog.createdAt, 'PPP')}
-                    </CardDescription>
-                  )}
-                   {blog.tone && (
-                     <CardDescription className="text-xs flex items-center">
-                      <Mic className="mr-1.5 h-3.5 w-3.5" />
-                      Tone: {blog.tone}
-                    </CardDescription>
-                  )}
+                <div className="flex justify-between items-start">
+                  <CardTitle className="truncate text-xl flex-1">{blog.title}</CardTitle>
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
+                  <div className="flex items-center"><CalendarDays className="mr-1.5 h-3.5 w-3.5" />{format(blog.createdAt, 'PPP')}</div>
+                  <div className="flex items-center font-medium"><UserIcon className="mr-1 h-3 w-3"/>{blog.writerName || 'Author'}</div>
                 </div>
               </CardHeader>
               <CardContent className="flex-grow">
-                <p className="text-sm text-muted-foreground break-words h-16 overflow-hidden">
-                  {generateTextSnippet(blog.content)}
-                </p>
+                <p className="text-sm text-muted-foreground break-words h-16 overflow-hidden">{generateTextSnippet(blog.content)}</p>
               </CardContent>
-              <CardFooter className="flex flex-col sm:flex-row gap-2 items-stretch">
-                <Button asChild variant="outline" className="w-full sm:flex-1">
-                  <Link href={`/dashboard/blogs/${blog.id}`}>
-                    <FileText className="mr-2 h-4 w-4" /> Edit
-                  </Link>
-                </Button>
-                <Button 
-                    variant="outline" 
-                    className="w-full sm:flex-1" 
-                    onClick={() => handleDownloadWord(blog)}
-                    disabled={isDownloadingWordId === blog.id || (deleteMutation.isPending && deleteMutation.variables === blog.id)}
-                >
-                    {isDownloadingWordId === blog.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                    Word
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" className="w-full sm:flex-1" disabled={(deleteMutation.isPending && deleteMutation.variables === blog.id) || isDownloadingWordId === blog.id}>
-                      {(deleteMutation.isPending && deleteMutation.variables === blog.id) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-                      Delete
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete the blog post titled &quot;{blog.title}&quot;.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => handleDeleteBlog(blog.id)} disabled={deleteMutation.isPending && deleteMutation.variables === blog.id}>
-                        {deleteMutation.isPending && deleteMutation.variables === blog.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        Continue
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+              <CardFooter className="flex flex-col gap-2">
+                <div className="flex gap-2 w-full">
+                  <Button asChild variant="outline" className="flex-1"><Link href={`/dashboard/blogs/${blog.id}`}><FileText className="mr-2 h-4 w-4" /> Edit</Link></Button>
+                  <Button variant="outline" className="flex-1" onClick={() => handleDownloadWord(blog)} disabled={isDownloadingWordId === blog.id}><FileUp className="mr-2 h-4 w-4" /> Word</Button>
+                </div>
+                <div className="flex gap-2 w-full">
+                  <Button variant="default" className="flex-1" onClick={() => { setSelectedBlogId(blog.id); setIsWorkspaceDialogOpen(true); }}><LayoutGrid className="mr-2 h-4 w-4" /> Send to Workspace</Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild><Button variant="destructive" size="icon"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader><AlertDialogTitle>Delete blog?</AlertDialogTitle><AlertDialogDescription>This action cannot be undone.</AlertDialogDescription></AlertDialogHeader>
+                      <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteMutation.mutate(blog.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </CardFooter>
             </Card>
           ))}
         </div>
       ) : (
-        <div className="text-center py-12">
+        <div className="text-center py-12 border-2 border-dashed rounded-xl">
           <FileText className="mx-auto h-16 w-16 text-muted-foreground mb-4" />
           <h2 className="text-xl font-semibold mb-2">No Blogs Yet</h2>
-          <p className="text-muted-foreground mb-4">You haven&apos;t created any blogs. Start by generating one!</p>
-          <Button asChild>
-            <Link href="/dashboard">
-              <PlusCircle className="mr-2 h-5 w-5" /> Create New Blog
-            </Link>
-          </Button>
+          <Button asChild><Link href="/dashboard"><PlusCircle className="mr-2 h-5 w-5" /> Create New Blog</Link></Button>
         </div>
       )}
+
+      <Dialog open={isWorkspaceDialogOpen} onOpenChange={setIsWorkspaceDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send to Workspace</DialogTitle>
+            <DialogDescription>Select a workspace to add this blog to its production board.</DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Label>Select Workspace</Label>
+            <Select onValueChange={setSelectedWorkspaceId}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="Choose a workspace..." /></SelectTrigger>
+              <SelectContent>
+                {workspaces?.map(ws => <SelectItem key={ws.id} value={ws.id}>{ws.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
+            <Button 
+              onClick={() => selectedBlogId && selectedWorkspaceId && moveToWorkspaceMutation.mutate({ blogId: selectedBlogId, workspaceId: selectedWorkspaceId })} 
+              disabled={!selectedWorkspaceId || moveToWorkspaceMutation.isPending}
+            >
+              {moveToWorkspaceMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Send to Workspace
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -2,23 +2,28 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import { getStorage } from "firebase/storage";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: "AIzaSyDvsDujUzKn-0GHqPdML-LKFmq0xABLZwE",
+  authDomain: "tregno.firebaseapp.com",
+  projectId: "tregno",
+  storageBucket: "tregno.appspot.com",
+  messagingSenderId: "383072803557",
+  appId: "1:383072803557:web:7e337136699a772cc6920c"
 };
 
 
 // Initialize Firebase for client-side and server-side
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
+const storage = getStorage(app);
 
-export { app, auth };
+// NOTE: getMessaging() is only available in client-side (browser) environments.
+// It is initialized in FcmHandler.tsx to avoid server-side errors.
+
+export { app, auth, storage };

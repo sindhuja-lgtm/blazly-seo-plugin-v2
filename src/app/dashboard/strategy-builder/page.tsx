@@ -29,6 +29,7 @@ import Link from 'next/link';
 
 const strategySchema = z.object({
   keyword: z.string().min(2, 'Keyword must be at least 2 characters long.'),
+  language: z.string().min(1, 'Language is required.').default('English'),
 });
 
 type StrategyForm = z.infer<typeof strategySchema>;
@@ -119,14 +120,16 @@ const TopicCard = ({ topic, isPillar = false }: { topic: TopicType, isPillar?: b
                 </CardDescription>
             </CardHeader>
             <CardContent className="flex-grow space-y-3">
-                <div>
-                  <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
-                  <div className="flex flex-wrap gap-1">
-                    {topic.secondaryKeywords.map((sk, i) => (
-                        <Badge variant="secondary" key={i}>{sk}</Badge>
-                    ))}
+                {topic.secondaryKeywords && topic.secondaryKeywords.length > 0 && (
+                  <div>
+                    <h4 className="text-xs uppercase font-bold text-muted-foreground mb-2">Secondary Keywords</h4>
+                    <div className="flex flex-wrap gap-1">
+                      {topic.secondaryKeywords?.map((sk, i) => (
+                          <Badge variant="secondary" key={i}>{sk}</Badge>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
                  <div className="grid grid-cols-2 gap-4 pt-2">
                     <div className="flex items-center gap-2 text-sm">
                         <FileText className="h-4 w-4 text-muted-foreground" />
@@ -157,6 +160,7 @@ export default function StrategyBuilderPage() {
     resolver: zodResolver(strategySchema),
     defaultValues: {
       keyword: '',
+      language: 'English',
     },
   });
 
@@ -165,7 +169,6 @@ export default function StrategyBuilderPage() {
     onSuccess: () => {
         toast({ title: "Strategy Saved!", description: "Your content strategy has been saved." });
         queryClient.invalidateQueries({ queryKey: ['savedStrategies', currentUser?.uid] });
-        queryClient.invalidateQueries({ queryKey: ['monthlyStrategyCount', currentUser?.uid] });
     },
     onError: (error) => {
         toast({ title: 'Error saving strategy', description: error.message, variant: 'destructive' });
@@ -173,7 +176,7 @@ export default function StrategyBuilderPage() {
   });
 
   const strategyMutation = useMutation({
-    mutationFn: (keyword: string) => generateContentStrategy({ keyword }),
+    mutationFn: (data: StrategyForm) => generateContentStrategy({ keyword: data.keyword, language: data.language }),
     onSuccess: (data) => {
       setStrategyResult(data);
       if (!data) {
@@ -205,7 +208,7 @@ export default function StrategyBuilderPage() {
     setEnhancedStrategyResult(null);
     setIsStrategySaved(false);
     setIsEnhancedStrategySaved(false);
-    strategyMutation.mutate(data.keyword);
+    strategyMutation.mutate(data);
   };
 
   const handleEnhanceStrategy = () => {
@@ -231,6 +234,7 @@ export default function StrategyBuilderPage() {
             rankingProbability: enhancedStrategyResult.newRankingProbability,
             strategySummary: enhancedStrategyResult.newStrategySummary,
             competition: strategyResult.competition,
+            language: strategyResult.language || 'en',
         };
         strategyToSave = {
             ...combinedStrategyData,
@@ -271,14 +275,14 @@ export default function StrategyBuilderPage() {
             </CardHeader>
             <CardContent>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-2">
-                    <div className="flex items-end gap-2">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="keyword"
                             render={({ field }) => (
-                            <FormItem className="flex-grow">
-                                <FormLabel className="sr-only">Keyword</FormLabel>
+                            <FormItem>
+                                <FormLabel>Target Keyword</FormLabel>
                                 <FormControl>
                                 <Input
                                     placeholder="e.g., 'email marketing' or 'indoor plants'"
@@ -290,15 +294,32 @@ export default function StrategyBuilderPage() {
                             </FormItem>
                             )}
                         />
-                        <Button type="submit" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
-                            {strategyMutation.isPending ? (
-                            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                            ) : (
-                            <Lightbulb className="mr-2 h-5 w-5" />
+                        <FormField
+                            control={form.control}
+                            name="language"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Language</FormLabel>
+                                <FormControl>
+                                <Input
+                                    placeholder="e.g., English, French, Spanish"
+                                    {...field}
+                                    className="text-base"
+                                />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
                             )}
-                            Build Strategy
-                        </Button>
+                        />
                     </div>
+                    <Button type="submit" className="w-full sm:w-auto" disabled={strategyMutation.isPending || enhanceStrategyMutation.isPending}>
+                        {strategyMutation.isPending ? (
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        ) : (
+                        <Lightbulb className="mr-2 h-5 w-5" />
+                        )}
+                        Build Strategy
+                    </Button>
                 </form>
             </Form>
             </CardContent>

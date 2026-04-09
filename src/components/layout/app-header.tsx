@@ -63,19 +63,6 @@ export function AppHeader() {
             </TooltipContent>
           </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button asChild variant="ghost" size="icon">
-                <Link href="/dashboard/docs">
-                  <BookText className="h-5 w-5" />
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>Documentation</p>
-            </TooltipContent>
-          </Tooltip>
-
           <AlertDialog>
             <Tooltip>
               <TooltipTrigger asChild>

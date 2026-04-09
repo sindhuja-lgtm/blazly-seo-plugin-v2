@@ -6,11 +6,16 @@ export interface Integration {
     userId: string;
     provider: IntegrationProvider;
     credentials: {
-        apiKey?: string; // For Webflow
-        siteId?: string; // For Webflow
-        username?: string; // For WordPress
-        applicationPassword?: string; // For WordPress
-        siteUrl?: string; // For WordPress
+        // Common
+        apiKey?: string; 
+        
+        // Webflow
+        siteId?: string; 
+
+        // WordPress
+        username?: string; 
+        applicationPassword?: string; 
+        siteUrl?: string;
     };
     createdAt: Date;
 }

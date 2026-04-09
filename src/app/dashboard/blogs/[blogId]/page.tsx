@@ -1,11 +1,10 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { getBlogPost, updateBlogPost, deleteBlogPost, getIntegrations } from '@/lib/firebase/firestoreService';
+import { getBlogPost, updateBlogPost, deleteBlogPost, getIntegrations, getUserWorkspaces } from '@/lib/firebase/firestoreService';
 import { publishToWebflow } from '@/ai/flows/publish-to-webflow-flow';
 import { publishToWordPress } from '@/ai/flows/publish-to-wordpress-flow';
 import { getWebflowCollectionFields } from '@/ai/tools/get-webflow-collection-fields-tool';
@@ -13,7 +12,7 @@ import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
 import type { WebflowField } from '@/ai/types';
 import { SavedBlogPostEditor } from '@/components/dashboard/saved-blog-editor';
-import { Loader2, ArrowLeft, Trash2, FileUp, Share, Info } from 'lucide-react';
+import { Loader2, ArrowLeft, Trash2, FileUp, Share, Info, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -45,6 +44,10 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { createSlug } from '@/lib/utils';
+import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function EditBlogPage() {
   const params = useParams();
@@ -57,6 +60,7 @@ export default function EditBlogPage() {
   
   // Webflow state
   const [isWebflowPublishDialogOpen, setIsWebflowPublishDialogOpen] = useState(false);
+  const [selectedWebflowIntegrationId, setSelectedWebflowIntegrationId] = useState<string>('');
   const [collectionId, setCollectionId] = useState('');
   const [webflowFields, setWebflowFields] = useState<WebflowField[]>([]);
   const [isFetchingFields, setIsFetchingFields] = useState(false);
@@ -68,6 +72,7 @@ export default function EditBlogPage() {
 
   // WordPress state
   const [isWpPublishDialogOpen, setIsWpPublishDialogOpen] = useState(false);
+  const [selectedWpIntegrationId, setSelectedWpIntegrationId] = useState<string>('');
   const [wpPostStatus, setWpPostStatus] = useState<'draft' | 'publish'>('draft');
 
   const { data: blog, isLoading, error } = useQuery<Blog | null, Error>({
@@ -82,14 +87,38 @@ export default function EditBlogPage() {
     enabled: !!currentUser,
   });
 
-  const webflowIntegration = useMemo(() => integrations?.find(i => i.provider === 'Webflow'), [integrations]);
+  const { data: workspaces } = useQuery({
+    queryKey: ['workspaces', currentUser?.uid],
+    queryFn: () => currentUser?.uid ? getUserWorkspaces(currentUser.uid) : Promise.resolve([]),
+    enabled: !!currentUser?.uid,
+  });
+
+  const webflowIntegrations = useMemo(() => integrations?.filter(i => i.provider === 'Webflow') || [], [integrations]);
+  const wordpressIntegrations = useMemo(() => integrations?.filter(i => i.provider === 'WordPress') || [], [integrations]);
+  const selectedWebflowIntegration = useMemo(() => webflowIntegrations.find(i => i.id === selectedWebflowIntegrationId), [webflowIntegrations, selectedWebflowIntegrationId]);
+
+  const canEdit = useMemo(() => {
+    if (!currentUser || !blog) return false;
+    if (blog.userId === currentUser.uid) return true;
+    if (blog.workspaceId && workspaces) {
+        return workspaces.some(ws => ws.id === blog.workspaceId);
+    }
+    return false;
+  }, [currentUser, blog, workspaces]);
+
+  const contentHasImages = useMemo(() => {
+    if (blog?.content) {
+      return /<img[^>]*>/.test(blog.content);
+    }
+    return false;
+  }, [blog?.content]);
 
   // Fetch Webflow fields when collectionId changes
   useEffect(() => {
-    if (collectionId.trim() && webflowIntegration?.credentials.apiKey) {
+    if (collectionId.trim() && selectedWebflowIntegration?.credentials.apiKey) {
       setIsFetchingFields(true);
       getWebflowCollectionFields({
-        apiKey: webflowIntegration.credentials.apiKey,
+        apiKey: selectedWebflowIntegration.credentials.apiKey,
         collectionId: collectionId.trim()
       })
       .then(result => {
@@ -104,11 +133,11 @@ export default function EditBlogPage() {
     } else {
       setWebflowFields([]);
     }
-  }, [collectionId, webflowIntegration, toast]);
+  }, [collectionId, selectedWebflowIntegration, toast]);
 
   const updateMutation = useMutation({
     mutationFn: (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => 
-      updateBlogPost(blogId, dataToUpdate),
+      updateBlogPost(blogId, { ...dataToUpdate, writerName: blog?.writerName || currentUser?.displayName || 'Unknown' }),
     onSuccess: () => {
       toast({ title: 'Blog Updated', description: 'Your changes have been saved.' });
       queryClient.invalidateQueries({ queryKey: ['blogPost', blogId] });
@@ -130,19 +159,17 @@ export default function EditBlogPage() {
       toast({ title: 'Delete Failed', description: error.message, variant: 'destructive' });
     }
   });
-  
+
   const webflowPublishMutation = useMutation({
     mutationFn: () => {
-      if (!blog || !webflowIntegration?.credentials.apiKey) throw new Error("Blog data or Webflow API key not available.");
+      if (!blog || !selectedWebflowIntegration?.credentials.apiKey) throw new Error("Blog data or Webflow API key not available.");
       if (!fieldMappings.content) throw new Error("Main Content field mapping is required.");
 
-      const slug = blog.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
-
       return publishToWebflow({
-        apiKey: webflowIntegration.credentials.apiKey,
+        apiKey: selectedWebflowIntegration.credentials.apiKey,
         collectionId,
         title: blog.title,
-        slug: slug,
+        slug: createSlug(blog.title),
         content: blog.content,
         fieldMappings: fieldMappings,
         blogMetaTitle: blog.metaTitle,
@@ -172,16 +199,16 @@ export default function EditBlogPage() {
     mutationFn: () => {
       if (!currentUser || !blog) throw new Error("User or blog data not available.");
       
-      const wpIntegration = integrations?.find(i => i.provider === 'WordPress');
-      if (!wpIntegration || !wpIntegration.credentials.siteUrl || !wpIntegration.credentials.username || !wpIntegration.credentials.applicationPassword) {
-        throw new Error("WordPress integration not configured properly.");
+      const selectedWpIntegration = wordpressIntegrations.find(i => i.id === selectedWpIntegrationId);
+      if (!selectedWpIntegration || !selectedWpIntegration.credentials.siteUrl || !selectedWpIntegration.credentials.username || !selectedWpIntegration.credentials.applicationPassword) {
+        throw new Error("Selected WordPress integration not configured properly.");
       }
 
       return publishToWordPress({
         credentials: {
-            siteUrl: wpIntegration.credentials.siteUrl,
-            username: wpIntegration.credentials.username,
-            applicationPassword: wpIntegration.credentials.applicationPassword
+            siteUrl: selectedWpIntegration.credentials.siteUrl,
+            username: selectedWpIntegration.credentials.username,
+            applicationPassword: selectedWpIntegration.credentials.applicationPassword
         },
         title: blog.title,
         content: blog.content,
@@ -208,7 +235,7 @@ export default function EditBlogPage() {
     },
   });
 
-  const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'aiScore' | 'humanizationCount' | 'metaTitle' | 'metaDescription'>>) => {
+  const handleUpdateBlog = (dataToUpdate: Partial<Pick<Blog, 'title' | 'content' | 'metaTitle' | 'metaDescription'>>) => {
     if (!dataToUpdate.title?.trim()) {
       toast({ title: 'Title Required', description: 'Blog title cannot be empty.', variant: 'destructive' });
       return;
@@ -317,7 +344,7 @@ export default function EditBlogPage() {
     setIsDownloadingWord(false);
     toast({ title: 'Download Started', description: `${blogTitle}.doc should be downloading.` });
   };
-
+  
 
   if (isLoading) {
     return (
@@ -345,7 +372,7 @@ export default function EditBlogPage() {
     );
   }
 
-  if (currentUser && blog.userId !== currentUser.uid) {
+  if (!canEdit) {
      return (
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8 text-center">
         <p className="text-destructive">You are not authorized to edit this blog post.</p>
@@ -362,11 +389,11 @@ export default function EditBlogPage() {
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blogs
         </Button>
         <div className="flex flex-wrap gap-2">
-           <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'Webflow')}>
+           <Button variant="default" onClick={() => setIsWebflowPublishDialogOpen(true)} disabled={webflowIntegrations.length === 0}>
             <Share className="mr-2 h-4 w-4" />
             Publish to Webflow
           </Button>
-          <Button variant="default" onClick={() => setIsWpPublishDialogOpen(true)} disabled={!integrations?.some(i => i.provider === 'WordPress')}>
+          <Button variant="default" onClick={() => setIsWpPublishDialogOpen(true)} disabled={wordpressIntegrations.length === 0}>
             <Share className="mr-2 h-4 w-4" />
             Publish to WordPress
           </Button>
@@ -399,6 +426,15 @@ export default function EditBlogPage() {
           </AlertDialog>
         </div>
       </div>
+      {contentHasImages && (
+        <Alert variant="destructive" className="mb-4">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Image Content Detected</AlertTitle>
+            <AlertDescription>
+                Please download images manually and proceed, we do not recommend publishing blogs with illustratioms directly because of Google's policy
+            </AlertDescription>
+        </Alert>
+      )}
       <SavedBlogPostEditor blog={blog} onSave={handleUpdateBlog} isSaving={updateMutation.isPending} />
 
       {/* Webflow Dialog */}
@@ -407,10 +443,23 @@ export default function EditBlogPage() {
           <DialogHeader>
             <DialogTitle>Publish to Webflow</DialogTitle>
             <DialogDescription>
-              Map your blog content to your Webflow Collection fields.
+              Select your Webflow site and map the content fields.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
+             <div className="space-y-2">
+              <Label htmlFor="webflow-site-select">Webflow Site</Label>
+              <Select onValueChange={setSelectedWebflowIntegrationId}>
+                  <SelectTrigger><SelectValue placeholder="Select a Webflow site..." /></SelectTrigger>
+                  <SelectContent>
+                      {webflowIntegrations.map(integ => (
+                          <SelectItem key={integ.id} value={integ.id}>
+                              {integ.credentials.siteId || `Integration ${integ.id.substring(0,6)}`}
+                          </SelectItem>
+                      ))}
+                  </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="collection-id">Collection ID</Label>
               <Input
@@ -418,6 +467,7 @@ export default function EditBlogPage() {
                 placeholder="Enter your Webflow Collection ID"
                 value={collectionId}
                 onChange={(e) => setCollectionId(e.target.value)}
+                disabled={!selectedWebflowIntegrationId}
               />
             </div>
             {isFetchingFields && <Loader2 className="animate-spin" />}
@@ -474,7 +524,7 @@ export default function EditBlogPage() {
             </DialogClose>
             <Button
               onClick={handlePublishToWebflow}
-              disabled={webflowPublishMutation.isPending || isFetchingFields || !fieldMappings.content}
+              disabled={webflowPublishMutation.isPending || isFetchingFields || !fieldMappings.content || !selectedWebflowIntegrationId}
             >
               {webflowPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Publish Now
@@ -489,10 +539,23 @@ export default function EditBlogPage() {
             <DialogHeader>
                 <DialogTitle>Publish to WordPress</DialogTitle>
                 <DialogDescription>
-                    Choose the status for your post on WordPress.
+                    Select your WordPress site and choose the post status.
                 </DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="wp-site-select">WordPress Site</Label>
+                    <Select onValueChange={setSelectedWpIntegrationId}>
+                        <SelectTrigger id="wp-site-select"><SelectValue placeholder="Select a WordPress site..." /></SelectTrigger>
+                        <SelectContent>
+                            {wordpressIntegrations.map(integ => (
+                                <SelectItem key={integ.id} value={integ.id}>
+                                    {integ.credentials.siteUrl || `Integration ${integ.id.substring(0,6)}`}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
                 <div className="space-y-2">
                     <Label htmlFor="wp-status">Post Status</Label>
                     <Select
@@ -513,14 +576,14 @@ export default function EditBlogPage() {
                 <DialogClose asChild>
                     <Button type="button" variant="secondary">Cancel</Button>
                 </DialogClose>
-                <Button onClick={handlePublishToWordPress} disabled={wpPublishMutation.isPending}>
+                <Button onClick={handlePublishToWordPress} disabled={wpPublishMutation.isPending || !selectedWpIntegrationId}>
                     {wpPublishMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Publish Now
                 </Button>
             </DialogFooter>
         </DialogContent>
       </Dialog>
-
+      
     </div>
   );
 }

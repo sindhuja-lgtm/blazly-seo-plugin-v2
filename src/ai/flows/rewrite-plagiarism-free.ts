@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -53,39 +52,45 @@ const coreRewritePrompt = ai.definePrompt({
       secondaryKeyword: z.string(),
       tone: z.string(),
       targetWordCount: z.number(),
+      language: z.string().optional().default('English'),
     }),
   },
   output: {schema: z.object({ rewrittenPlainText: z.string() })},
   prompt: `You are an expert editor tasked with rewriting the following text to make it original and plagiarism-free.
 Your goal is to significantly alter the wording and sentence structure while preserving the original meaning, factual information, keywords, tone, and approximate word count.
 
+## STRICT LANGUAGE MANDATE (CRITICAL)
+- **THE FINAL OUTPUT MUST BE ENTIRELY AND EXCLUSIVELY IN {{language}}.** 
+- **ABSOLUTELY NO ENGLISH**: Do not use English if the target language is not English.
+- Every single sentence, word, and character must be strictly in {{language}}.
+- **NO BILINGUAL OUTPUT**: Never mix languages.
+
+**FORMATTING RULES (CRITICAL)**: 
+- **ABSOLUTELY NO ASTERISKS**: Never use asterisks (* or **) for emphasis.
+
 Original Topic Context: "{{blogTitle}}"
 Primary Keyword to maintain: "{{primaryKeyword}}"
 Secondary Keyword to maintain: "{{secondaryKeyword}}"
 Desired Tone: {{tone}}
-Strict Target Word Count: At least {{targetWordCount}} words. The final output must be at least this long, and can be up to 100 words longer. Do not write less than the target.
+Target Language: {{language}}
+Strict Target Word Count: At least {{targetWordCount}} words in {{language}}.
 
 Original Text:
 {{{plainTextContent}}}
 
-Rewrite this text comprehensively, applying the following techniques to ensure originality:
+Rewrite this text comprehensively in {{language}}, applying the following techniques to ensure originality:
 
 1.  **Deep Paraphrasing**: Do not just replace a few words. Rephrase entire ideas and concepts in new ways.
-2.  **Sentence Structure Variation**: Radically change sentence structures. Combine short sentences, break up long ones, change active to passive voice (and vice-versa) where appropriate, and alter clause order.
-3.  **Vocabulary Diversification**: Use a wide range of synonyms and alternative phrasing. Avoid using the same key non-common words as the original text if suitable alternatives exist.
-4.  **Reorganization of Information (Subtle)**: If possible without changing the core message, slightly alter the order in which points or arguments are presented within paragraphs.
+2.  **Sentence Structure Variation**: Radically change sentence structures in {{language}}.
+3.  **Vocabulary Diversification**: Use a wide range of synonyms in {{language}}.
+4.  **Reorganization of Information (Subtle)**: Alter the order of arguments if appropriate.
 5.  **Maintain All Constraints**:
-    *   The fundamental message, factual accuracy, and core intent of the original text MUST be preserved.
-    *   The primary keyword "{{primaryKeyword}}" and secondary keyword "{{secondaryKeyword}}" must be naturally and seamlessly integrated into the rewritten text.
-    *   The "{{tone}}" tone must be consistently maintained.
-    *   The final output must be at least {{targetWordCount}} words long and can be up to 100 words longer. Do not write less than the target.
-    *   All specific examples, data points, or unique terminology from the original text that are essential to its meaning should be retained, but presented within new sentence structures.
-6.  **Apply SEO Best Practices**:
-  - **Keyword Integration**: Ensure the primary keyword is in the first paragraph and some subheadings. Use semantic/LSI keywords naturally.
-  - **Readability**: Use short paragraphs, lists where appropriate, and clear headings (H2, H3). Use bolding to emphasize key points.
-  - **E-E-A-T**: Write with a tone that conveys expertise and trustworthiness.
+    *   The fundamental message MUST be preserved in {{language}}.
+    *   Keywords must be naturally integrated.
+    *   Target word count MUST be met strictly using {{language}} text.
+6.  **Apply SEO Best Practices**: Use headings and lists in {{language}}.
 
-Provide ONLY the rewritten, plagiarism-free plain text. Do not include preambles, apologies, or meta-commentary.
+Provide ONLY the rewritten, plagiarism-free plain text in {{language}}. Do not include preambles, apologies, or meta-commentary.
 Rewritten Plagiarism-Free Text:`,
   config: {
     temperature: 0.75, 
@@ -106,15 +111,16 @@ const textToHtmlPrompt = ai.definePrompt({
   prompt: `Convert the following rewritten plain text into well-structured HTML.
 
 Guidelines:
+- **ABSOLUTELY NO ASTERISKS**: NEVER use asterisks for bold or italics. Use <strong> and <em> tags instead.
 - **Do NOT include the main blog title ("{{blogTitle}}") or an <h1> tag.**
 - **The content MUST begin with a paragraph tag (<p>). Do not start with a heading.**
-- Use <h2>, <h3>, and <h4> for headings as appropriate, based on the structure implied by the plain text.
-- Use <p> for paragraphs. Ensure distinct paragraphs in the plain text (separated by newlines) become distinct <p> tags.
-- Use <ul> with <li> for bullet points (lines typically starting with '*' or '-').
+- Use <h2>, <h3>, and <h4> for headings as appropriate.
+- Use <p> for paragraphs.
+- Use <ul> with <li> for bullet points.
 - Use <ol> with <li> for numbered lists.
 - Use <strong> for bold text.
 - Use <em> for italic text.
-- Ensure the output is ONLY the HTML content itself. Do not include \`<html>\`, \`<head>\`, or \`<body>\` tags.
+- Ensure the output is ONLY the HTML content itself.
 
 Plain Text:
 {{{rewrittenPlainText}}}
@@ -145,10 +151,11 @@ const rewritePlagiarismFreeFlow = ai.defineFlow(
     const coreRewriteResult = await coreRewritePrompt({
       plainTextContent,
       blogTitle: input.blogTitle,
-      primaryKeyword: input.primaryKeyword,
-      secondaryKeyword: input.secondaryKeyword,
+      primaryKeyword: input.primaryKeyword || '',
+      secondaryKeyword: input.secondaryKeyword || '',
       tone: input.tone,
       targetWordCount: input.targetWordCount,
+      language: input.language || 'English',
     });
     const rewrittenPlainText = coreRewriteResult.output?.rewrittenPlainText;
 
@@ -167,5 +174,3 @@ const rewritePlagiarismFreeFlow = ai.defineFlow(
     return { rewrittenHtmlContent: finalHtmlOutput };
   }
 );
-
-    

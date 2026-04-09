@@ -10,8 +10,8 @@ export default {
   theme: {
     extend: {
       backgroundImage: {
-        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(120,119,198,0.3), transparent), linear-gradient(180deg, #0A0A1A 0%, #121212 100%)',
-        'gradient-electric-sapphire': 'linear-gradient(135deg, #7F56D9 0%, #3ABEF9 100%)',
+        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(180, 180, 220, 0.1), transparent), linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.8) 100%)',
+        'gradient-electric-sapphire': 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%)',
       },
       fontFamily: {
         sans: ['var(--font-nunito)'],

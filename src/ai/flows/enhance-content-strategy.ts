@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent that enhances an existing content strategy to boost ranking potential.
@@ -13,46 +14,67 @@ import {
     EnhanceContentStrategyInputSchema, 
     type EnhanceContentStrategyInput,
     EnhancedContentStrategyOutputSchema,
-    type EnhancedContentStrategyOutput
+    type EnhancedContentStrategyOutput,
 } from '@/ai/types';
 
 export async function enhanceContentStrategy(input: EnhanceContentStrategyInput): Promise<EnhancedContentStrategyOutput> {
   return enhanceContentStrategyFlow(input);
 }
 
+// Define a schema for the prompt's input
+const EnhancePromptInputSchema = z.object({
+  pillarKeyword: z.string(),
+  pillarTitle: z.string(),
+  clusterTopicTitles: z.array(z.string()),
+  rankingProbability: z.number(),
+  strategySummary: z.string(),
+  lastPublishDate: z.string(),
+});
+
+// Define a schema for the prompt's output (what the AI will generate)
+const EnhancePromptOutputSchema = z.object({
+    newClusterTopics: z.array(z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    })).min(5).describe("A list of NEW, highly-specific, in-depth cluster topics to add to the strategy. This list must be comprehensive."),
+    newRankingProbability: z.number().min(90).max(100).describe("The new, higher estimated probability (90-100%) of ranking on the first page of Google after implementing all the enhancements."),
+    newStrategySummary: z.string().describe("A brief justification for the new, higher ranking probability, explaining how the new topics and SEO ideas will drastically improve the chances of success."),
+});
+
+
 const enhanceStrategyPrompt = ai.definePrompt({
   name: 'enhanceContentStrategyPrompt',
-  input: { schema: EnhanceContentStrategyInputSchema },
-  output: { schema: EnhancedContentStrategyOutputSchema },
+  input: { schema: EnhancePromptInputSchema },
+  output: { schema: EnhancePromptOutputSchema },
   prompt: `You are a world-class SEO Content Strategist, a true 10x expert. A junior strategist has created an initial content plan, but the client needs a high-confidence plan guaranteed to rank. Your task is to take the initial strategy and elevate it to a 90%+ probability of success.
 
-**Initial Content Strategy for Keyword: "{{currentStrategy.pillarTopic.primaryKeyword}}"**
--   **Pillar Topic:** "{{currentStrategy.pillarTopic.title}}"
+**Initial Content Strategy for Keyword: "{{pillarKeyword}}"**
+-   **Pillar Topic:** "{{pillarTitle}}"
 -   **Initial Cluster Topics:**
-    {{#each currentStrategy.clusterTopics}}
-    - "{{this.title}}"
-    {{/each}}
--   **Initial Ranking Probability:** {{currentStrategy.rankingProbability}}%
--   **Initial Justification:** "{{currentStrategy.strategySummary}}"
+{{#each clusterTopicTitles}}
+    - "{{this}}"
+{{/each}}
+-   **Initial Ranking Probability:** {{rankingProbability}}%
+-   **Initial Justification:** "{{strategySummary}}"
+-   **Last Publish Date (for scheduling new content after):** {{lastPublishDate}}
 
 **Execution Plan:**
 
-1.  **Analyze the Gap:** Review the initial strategy. The goal is to get from {{currentStrategy.rankingProbability}}% to over 90%. This requires overwhelming value and authority. Your plan must be exhaustive.
+1.  **Analyze the Gap:** Review the initial strategy. The goal is to get from {{rankingProbability}}% to over 90%. This requires overwhelming value and authority. Your plan must be exhaustive.
 
-2.  **Generate NEW In-Depth Cluster Topics:**
-    *   You MUST generate at least 5-10 **NEW**, highly specific, and in-depth cluster topics. Do not repeat or slightly rephrase the original topics.
-    *   These new topics should cover every conceivable angle of the main keyword: address expert-level questions, tackle niche sub-topics, provide step-by-step tutorials, and create comparison articles. Think about what would make this content hub the undisputed best resource on the internet for this topic.
+2.  **Generate NEW Cluster Topics:** You must generate an array of 5 to 10 NEW topic objects. Each object must have a title, summary, primaryKeyword, secondaryKeywords, an integer wordCount, and a publishDate. Schedule the new posts every 3-5 days after the provided 'lastPublishDate'.
 
 3.  **Set the New Ranking Probability & Justify It:**
-    *   Set the 'newRankingProbability' to a value between 90 and 100.
-    *   Write a 'newStrategySummary' that confidently explains why this enhanced, comprehensive plan will dominate the search results.
-
-4.  **Final Output:** Return ALL the requested information as a single JSON object matching the defined output schema. You must populate 'originalPillarTopic' and 'originalClusterTopics' with the data from the input.
-`,
-  config: {
-    temperature: 0.8,
-  },
+    *   Set the 'newRankingProbability' to an integer between 90 and 100.
+    *   Set the 'newStrategySummary' to a confident explanation for why this enhanced plan will dominate search results.
+    
+Return only the JSON object containing 'newClusterTopics', 'newRankingProbability', and 'newStrategySummary'.`,
 });
+
 
 const enhanceContentStrategyFlow = ai.defineFlow(
   {
@@ -60,21 +82,60 @@ const enhanceContentStrategyFlow = ai.defineFlow(
     inputSchema: EnhanceContentStrategyInputSchema,
     outputSchema: EnhancedContentStrategyOutputSchema,
   },
-  async (input) => {
+  async (input): Promise<EnhancedContentStrategyOutput> => {
     if (!input.currentStrategy) {
       throw new Error('A current strategy is required to enhance.');
     }
     
     try {
-      const { output } = await enhanceStrategyPrompt(input);
-      if (output) {
-        return output;
-      } else {
-        throw new Error('Content strategy enhancement failed to return valid output.');
-      }
-    } catch (error) {
+        const { pillarTopic, clusterTopics, rankingProbability, strategySummary } = input.currentStrategy;
+
+        const allDates = [
+            new Date(pillarTopic.publishDate),
+            ...clusterTopics.map(t => new Date(t.publishDate))
+        ];
+        const lastPublishDate = new Date(Math.max.apply(null, allDates.map(d => d.getTime())));
+        const lastPublishDateString = lastPublishDate.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+
+        const promptInput = {
+            pillarKeyword: pillarTopic.primaryKeyword,
+            pillarTitle: pillarTopic.title,
+            clusterTopicTitles: clusterTopics.map(topic => topic.title),
+            rankingProbability: rankingProbability,
+            strategySummary: strategySummary,
+            lastPublishDate: lastPublishDateString,
+        };
+        
+        const { output } = await enhanceStrategyPrompt(promptInput, { config: { temperature: 0.8 } });
+
+        if (!output) {
+            throw new Error('Content strategy enhancement failed to return valid output.');
+        }
+
+        const finalOutput: EnhancedContentStrategyOutput = {
+            originalPillarTopic: pillarTopic,
+            originalClusterTopics: clusterTopics,
+            newClusterTopics: output.newClusterTopics,
+            newRankingProbability: output.newRankingProbability,
+            newStrategySummary: output.newStrategySummary,
+        };
+
+        // Final validation with the full schema
+        const validationResult = EnhancedContentStrategyOutputSchema.safeParse(finalOutput);
+        if (!validationResult.success) {
+            console.error("AI Enhancement Response Validation Error:", validationResult.error.errors);
+            throw new Error(`The AI returned enhanced data in an unexpected format. Details: ${validationResult.error.errors.map(e => e.message).join(', ')}`);
+        }
+
+        return validationResult.data;
+
+    } catch (error: any) {
       console.error('Error during content strategy enhancement flow:', error);
-      throw new Error('Failed to enhance content strategy due to an internal error.');
+      throw new Error(`Failed to enhance content strategy due to an internal error. Raw error: ${error.message}`);
     }
   }
 );

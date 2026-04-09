@@ -1,19 +1,20 @@
-
 export type Blog = {
   id: string;
   userId: string;
+  writerName?: string;
   title: string;
   content: string;
   metaTitle?: string;
   metaDescription?: string;
   primaryKeyword?: string;
   secondaryKeywords?: string[];
-  aiScore?: number;
-  seoScore?: number;
+  language?: string;
+  aiScore?: number | null;
+  seoScore?: number | null;
   humanizationCount?: number;
   createdAt: Date;
   updatedAt: Date;
-  writerName?: string;
   tone?: string;
-  status: 'Published' | 'Draft' | 'Generated' | 'Not Published';
+  status: 'Published' | 'Draft' | 'Generated' | 'Not Published' | 'Declined' | 'In Review' | 'Approved';
+  workspaceId?: string;
 };

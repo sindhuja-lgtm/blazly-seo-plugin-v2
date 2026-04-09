@@ -10,43 +10,42 @@ import {
   getUserBlogPosts,
   getIntegrations,
 } from '@/lib/firebase/firestoreService';
-import { validateLicenseKey } from '@/ai/flows/validate-license-key';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, User, Save, Edit, Link as LinkIcon, FileText, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Loader2, User, Save, Edit, Link as LinkIcon, FileText, CheckCircle, ShieldCheck, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import type { UserProfile } from '@/types/user';
 import type { Blog } from '@/types/blog';
 import type { Integration } from '@/types/integration';
+import Link from 'next/link';
+import { format } from 'date-fns';
+import { PRO_USERS } from '@/lib/constants';
 
 export default function ProfilePage() {
-  const { currentUser, updateUserDisplayName, sendPasswordReset } = useAuth();
+  const { currentUser, updateUserDisplayName } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [name, setName] = useState('');
-  const [licenseKey, setLicenseKey] = useState('');
-  const [isEditingName, setIsEditingName] = useState(false);
-  const [isSendingReset, setIsSendingReset] = useState(false);
-
+  const [editingName, setEditingName] = useState(false);
 
   const { data: profile, isLoading: isLoadingProfile } = useQuery<UserProfile | null, Error>({
     queryKey: ['userProfile', currentUser?.uid],
     queryFn: () => getUserProfile(currentUser!.uid),
     enabled: !!currentUser,
-    onSuccess: (data) => {
-      if (data) {
-        setName(data.name || currentUser?.displayName || '');
-        setLicenseKey(data.licenseKey || '');
-      } else {
-        setName(currentUser?.displayName || '');
-      }
-    },
   });
+
+  useEffect(() => {
+    if (profile) {
+      setName(profile.name || currentUser?.displayName || '');
+    } else if (currentUser) {
+      setName(currentUser.displayName || '');
+    }
+  }, [profile, currentUser]);
 
   const { data: blogs, isLoading: isLoadingBlogs } = useQuery<Blog[], Error>({
     queryKey: ['userBlogs', currentUser?.uid],
@@ -69,7 +68,7 @@ export default function ProfilePage() {
       queryClient.invalidateQueries({ queryKey: ['userProfile', currentUser?.uid] });
       if (variables.name) {
         updateUserDisplayName(variables.name);
-        setIsEditingName(false);
+        setEditingName(false);
       }
       toast({ title: 'Profile Updated', description: 'Your changes have been saved.' });
     },
@@ -78,71 +77,16 @@ export default function ProfilePage() {
     },
   });
 
-  const claimLicenseMutation = useMutation({
-    mutationFn: (key: string) => {
-        if (!currentUser) throw new Error('User not authenticated.');
-        return validateLicenseKey({ userId: currentUser.uid, licenseKey: key });
-    },
-    onSuccess: async (result, key) => {
-        if (result.success && result.planId) {
-            toast({ title: "License key verified!", description: `Activating your ${result.planId} plan...` });
-            // Now, update the user's profile since the key is valid.
-            await updateProfileMutation.mutateAsync({ 
-                licenseKey: key, 
-                isPaid: true,
-                planId: result.planId,
-            });
-        } else {
-            toast({ title: "Activation Failed", description: result.error || 'Invalid license key.', variant: 'destructive' });
-        }
-    },
-    onError: (error: Error) => {
-        toast({ title: "Activation Failed", description: error.message, variant: 'destructive' });
-    }
-  });
-
-
   const handleSaveName = () => {
     if (name.trim() !== (profile?.name || currentUser?.displayName)) {
       updateProfileMutation.mutate({ name: name.trim() });
     } else {
-      setIsEditingName(false);
-    }
-  };
-
-  const handleSaveLicense = () => {
-    if (licenseKey.trim()) {
-        claimLicenseMutation.mutate(licenseKey.trim());
-    } else {
-        toast({ title: 'No License Key', description: 'Please enter a key to activate.', variant: 'destructive'});
-    }
-  };
-
-  const handlePasswordReset = async () => {
-    if (!currentUser?.email) {
-      toast({ title: 'Error', description: 'No email address found for your account.', variant: 'destructive' });
-      return;
-    }
-    setIsSendingReset(true);
-    try {
-      await sendPasswordReset(currentUser.email);
-      toast({
-        title: 'Password Reset Email Sent',
-        description: 'Please check your inbox for instructions to reset your password.',
-      });
-    } catch (error: any) {
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to send password reset email.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsSendingReset(false);
+      setEditingName(false);
     }
   };
 
   const isLoading = isLoadingProfile || isLoadingBlogs || isLoadingIntegrations;
-
+  
   if (isLoading) {
     return (
       <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
@@ -172,6 +116,31 @@ export default function ProfilePage() {
     );
   }
 
+  const isProUserByEmail = PRO_USERS.includes(currentUser?.email?.toLowerCase() || '');
+  const isProTrial = profile?.trialStatus === 'free_trial' || profile?.trialStatus === 'pro';
+  const isStandardTrial = profile?.trialStatus === 'standard';
+  const isTrialActive = isProTrial || isStandardTrial;
+  
+  const getPlanBadge = () => {
+    if (profile?.lifetimeTier) {
+      const tierName = profile.lifetimeTier.replace('lifetimeTier', 'AppSumo Tier ');
+      return <Badge className="bg-gradient-electric-sapphire text-white shadow-lg">{tierName}</Badge>;
+    }
+
+    const isPro = profile?.planId === 'pro' || isProUserByEmail || isProTrial;
+    
+    if (isPro) {
+      return <Badge className="bg-gradient-electric-sapphire text-white shadow-lg">
+        {isProTrial ? 'Free Trial (Pro Access)' : 'Pro Plan'}
+      </Badge>;
+    }
+
+    if (profile?.planId === 'standard' || isStandardTrial) {
+        return <Badge variant="secondary">{isStandardTrial ? 'Free Trial (Standard Access)' : 'Standard Plan'}</Badge>;
+    }
+
+    return <Badge variant="outline">Free Plan</Badge>;
+  }
 
   return (
     <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
@@ -184,17 +153,17 @@ export default function ProfilePage() {
                 <User className="w-24 h-24 text-muted-foreground p-4 bg-muted rounded-full"/>
               </div>
               
-              {!isEditingName ? (
+              {!editingName ? (
                 <div className="flex items-center gap-2 mt-4">
                   <CardTitle className="text-2xl">{name || 'New User'}</CardTitle>
-                  <Button variant="ghost" size="icon" onClick={() => setIsEditingName(true)}>
+                  <Button variant="ghost" size="icon" onClick={() => setEditingName(true)}>
                     <Edit className="h-4 w-4" />
                   </Button>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 mt-4">
                   <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" />
-                  <Button size="icon" onClick={handleSaveName} disabled={updateProfileMutation.isPending}>
+                  <Button size="icon" onClick={handleSaveName} disabled={updateProfileMutation.isPending && !!updateProfileMutation.variables?.name}>
                     {updateProfileMutation.isPending && updateProfileMutation.variables?.name ? <Loader2 className="animate-spin" /> : <Save />}
                   </Button>
                 </div>
@@ -203,15 +172,17 @@ export default function ProfilePage() {
               <CardDescription>{currentUser?.email}</CardDescription>
             </CardHeader>
             <CardContent className="text-center">
-                <Button variant="outline" className="w-full" onClick={handlePasswordReset} disabled={isSendingReset}>
-                    {isSendingReset ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <LinkIcon className="mr-2 h-4 w-4"/>}
-                    Change Password
-                </Button>
+              <Button asChild variant="outline" className="w-full">
+                  <Link href="/change-password">
+                      <LinkIcon className="mr-2 h-4 w-4"/>
+                      Change Password
+                  </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
 
-        {/* Stats and License */}
+        {/* Stats and Settings */}
         <div className="md:col-span-2 space-y-8">
             <Card>
                 <CardHeader>
@@ -239,33 +210,39 @@ export default function ProfilePage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>License Key</CardTitle>
+                    <CardTitle>License & Plan</CardTitle>
                     <CardDescription>
-                        {profile?.isPaid 
-                            ? "Your lifetime premium license is active." 
-                            : "Enter your license key to unlock premium features."}
+                        View your current subscription plan.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    {profile?.isPaid ? (
-                        <div className="flex items-center justify-center p-4 rounded-lg bg-green-500/10 text-green-500 border border-green-500/20">
-                            <ShieldCheck className="mr-3 h-6 w-6"/>
-                            <span className="font-semibold">{profile.planId === 'pro' ? 'Pro' : 'Standard'} Plan Active</span>
-                        </div>
-                    ) : (
+                <CardContent className="space-y-4">
+                     <div className="flex flex-col items-center justify-center p-6 rounded-lg bg-muted border gap-4 text-center">
                         <div className="flex items-center gap-2">
-                            <Input 
-                            placeholder="Enter your license key" 
-                            value={licenseKey} 
-                            onChange={(e) => setLicenseKey(e.target.value)}
-                            />
-                            <Button onClick={handleSaveLicense} disabled={claimLicenseMutation.isPending || updateProfileMutation.isPending}>
-                                {claimLicenseMutation.isPending || (updateProfileMutation.isPending && updateProfileMutation.variables?.licenseKey) ? <Loader2 className="animate-spin" /> : <Save />}
-                                <span className="hidden sm:inline ml-2">Activate</span>
-                            </Button>
+                            <span className="font-semibold text-lg">Current Plan:</span>
+                            {getPlanBadge()}
                         </div>
-                    )}
+                        
+                        {isTrialActive && profile?.trialEndDate && (
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
+                                <Clock className="h-4 w-4" />
+                                <span>Your trial access expires on {format(profile.trialEndDate, 'PPP')}</span>
+                            </div>
+                        )}
+
+                        {profile?.trialStatus === 'trial_expired' && !profile.isPaid && !isProUserByEmail && (
+                             <div className="text-sm text-destructive font-medium">
+                                Your free trial has expired. Upgrade to continue using Pro features.
+                             </div>
+                        )}
+                     </div>
                 </CardContent>
+                {!profile?.isPaid && !isProUserByEmail && !profile?.lifetimeTier && (
+                    <CardFooter className="justify-center">
+                        <Button asChild className="cta-button">
+                            <Link href="/dashboard/upgrade">Upgrade Your Plan</Link>
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
         </div>
       </div>

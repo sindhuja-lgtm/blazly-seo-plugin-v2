@@ -1,11 +1,6 @@
-
 'use server';
 /**
  * @fileOverview An AI text humanization agent that uses detailed feedback and specific stylistic directives.
- *
- * - advancedHumanizeText - A function that handles the text humanization process.
- * - AdvancedHumanizeTextInput - The input type for the advancedHumanizeText function.
- * - AdvancedHumanizeTextOutput - The return type for the advancedHumanizeText function.
  */
 
 import {ai} from '@/ai/genkit';
@@ -16,6 +11,115 @@ import {
   AdvancedHumanizeTextOutputSchema,
   type AdvancedHumanizeTextOutput
 } from '@/ai/types';
+
+// The prohibited words database - Consolidated and expanded
+const PROHIBITED_SINGLE_WORDS = [
+    "apparently","supposedly","evidently","seemingly","ostensibly","admittedly",
+    "arguably","conceivably","potentially","presumably","theoretically",
+    "virtually","practically","effectively","essentially","fundamentally",
+    "inherently","predominantly","primarily","principally","roughly",
+    "approximately","actionable","bandwidth","benchmark","best-in-class",
+    "capitalize","deliverable","disruptive","double-click","drill-down",
+    "incentivize","iterate","monetize","onboard","operationalize","prioritize",
+    "productize","reimagine","repurpose","strategize","stakeholder","scalability",
+    "sustainability","touchpoint","transparency","utilize","value-add","verticals",
+    "visibility","workflow","synergy","alignment","deployment","engagement",
+    "implementation","methodology","proactive","reactive","redefine","reinvent",
+    "rethink","transformational","next-generation","world-class","industry-leading",
+    "market-leading","future-proof","mission-critical","aforementioned","ascertain",
+    "behoove","burgeoning","captivating","compelling","culminate","elucidate",
+    "encapsulate","endeavor","enriching","enthralling","epitomize","exponential",
+    "formidable","groundbreaking","illuminate","immersive","indispensable",
+    "insightful","intriguing","labyrinth","monumental","mosaic","myriad",
+    "odyssey","panorama","perplexing","pinnacle","poignant","quintessential",
+    "resonate","riveting","steadfast","symbiotic","treasure","unparalleled",
+    "unprecedented","unveiling","venturing","vibrant","voyage","zenith","beacon",
+    "catalyst","nexus","epitome","embodiment","testament","manifestation",
+    "confluence","dichotomy","juxtaposition","adaptive","advantageous","beneficial",
+    "collaborative","consequential","contemporary","critical","cutting-edge",
+    "distinctive","effectual","emergent","empowering","enriching","expansive",
+    "exponential","far-reaching","forward-thinking","foundational","fruitful",
+    "game-changing","groundbreaking","holistic","impactful","indispensable",
+    "influential","informative","insightful","instrumental","integrative",
+    "meaningful","momentous","noteworthy","optimal","overarching","pervasive",
+    "phenomenal","pioneering","practical","pragmatic","proactive","productive",
+    "proficient","progressive","prominent","pronounced","revolutionary","rigorous",
+    "sophisticated","state-of-the-art","strategic","streamlined","substantial",
+    "sustainable","systematic","tangible","thorough","trailblazing",
+    "transformational","unparalleled","unprecedented","versatile","well-established",
+    "accelerate","accommodate","accomplish","achieve","advance","advocate",
+    "amplify","analyze","ascertain","capitalize","characterize","collaborate",
+    "commence","complement","comprehend","comprise","configure","constitute",
+    "construct","contemplate","contribute","cultivate","delineate","depict",
+    "derive","designate","determine","discern","distinguish","elucidate",
+    "empower","enable","encompass","endeavor","engage","enhance","enumerate",
+    "envision","establish","evaluate","examine","execute","exhibit","expedite",
+    "explore","extrapolate","facilitate","formulate","foster","function",
+    "generate","harness","identify","illuminate","implement","incorporate",
+    "indicate","initiate","innovate","integrate","interpret","investigate",
+    "leverage","manifest","maximize","mitigate","navigate","necessitate",
+    "optimize","orchestrate","originate","perceive","perpetuate","pinpoint",
+    "possess","precipitate","procure","proliferate","propagate","propel",
+    "quantify","realize","recognize","redefine","refine","represent",
+    "revolutionize","scrutinize","spearhead","stipulate","streamline",
+    "substantiate","synthesize","systematize","transcend","transform",
+    "underscore","undertake","unveil","utilize","validate","visualize","warrant",
+    "accordingly","considerably","critically","decidedly","demonstrably",
+    "distinctly","effectively","efficiently","eminently","especially","evidently",
+    "exceedingly","exceptionally","exclusively","extensively","extraordinarily",
+    "fundamentally","immensely","increasingly","inherently","intrinsically",
+    "markedly","meaningfully","monumentally","notably","ostensibly",
+    "overwhelmingly","particularly","predominantly","profoundly","progressively",
+    "prominently","quantifiably","remarkably","significantly","substantially",
+    "tangibly","tremendously","undeniably","unequivocally","uniquely",
+    "unmistakably","unprecedentedly","vastly"
+];
+
+const PROHIBITED_PHRASES = [
+    "a testament to the fact","aligned with our vision","an array of options",
+    "as evidenced by the","at the cutting edge","at the intersection of",
+    "bears witness to the","break new ground in","brings into sharp focus",
+    "by virtue of the","calls into question the","cannot be underestimated",
+    "centers around the concept","characterized by a high degree",
+    "comes as no surprise","contributes significantly to the",
+    "creates a framework for","demonstrates a clear understanding",
+    "embodies the essence of","enables us to better understand",
+    "epitomizes the notion of","establishes a foundation for",
+    "exemplifies the principles of","exhibits a remarkable degree",
+    "falls within the realm","forms the backbone of",
+    "further underscores the importance","gains traction in the",
+    "garners significant attention from","gives rise to questions",
+    "has emerged as a","has gained considerable momentum",
+    "has garnered widespread attention","has profound implications for",
+    "holds great promise for","illuminates the path toward",
+    "in an increasingly complex","in no small measure","is predicated on the",
+    "is synonymous with quality","lays the groundwork for",
+    "lies at the heart","lies at the intersection","makes it abundantly clear",
+    "merits careful consideration by","occupies a central position",
+    "offers a compelling case","opens up new possibilities",
+    "paints a vivid picture","points to the conclusion",
+    "presents a unique opportunity","provides a comprehensive overview",
+    "provides critical insights into","raises the question of",
+    "represents a significant departure","represents a turning point",
+    "resonates deeply with audiences","serves as a cornerstone",
+    "serves as a gateway","serves as a powerful reminder","sets the stage for",
+    "shines a spotlight on","speaks to the broader","stands at the forefront",
+    "stands in sharp contrast","strikes a balance between",
+    "takes center stage in","throws light on the",
+    "underlines the significance of","warrants further investigation into",
+    "with this in mind","in the context of","on the basis of",
+    "plays an integral role","serves as a catalyst","with respect to the"
+];
+
+const FORBIDDEN_SENTENCE_STARTERS = [
+    "thus","hence","therefore","consequently","accordingly","subsequently",
+    "nevertheless","nonetheless","conversely","alternatively","essentially",
+    "fundamentally","critically","notably","interestingly","remarkably",
+    "significantly","importantly","ultimately","evidently","clearly","obviously",
+    "undoubtedly","certainly","admittedly","understandably"
+];
+
+const prohibitedListText = [...PROHIBITED_SINGLE_WORDS, ...PROHIBITED_PHRASES, ...FORBIDDEN_SENTENCE_STARTERS].slice(0, 200).join(', ');
 
 
 export async function advancedHumanizeText(
@@ -28,114 +132,45 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
   name: 'advancedHumanizeTextPrompt',
   input: {schema: AdvancedHumanizeTextInputSchema.extend({ isStricterPass: z.boolean().optional() })},
   output: {schema: AdvancedHumanizeTextOutputSchema.omit({ error: true }) },
-  prompt: `You are a hyper-critical professional editor. Your single most important task is to rewrite the provided HTML content to make it sound completely human-written and to be undetectable by any AI detection tool. You must follow every single rule provided below without exception. Failure to follow even one rule is a complete failure of the task.
+  prompt: `You are a world-class editor specializing in making text 100% human-sounding and impossible for AI detectors to flag. Your goal is to rewrite the text to maximize Perplexity (complexity of word choice) and Burstiness (variation in sentence structure).
 
-## Execution Plan (Mandatory Steps):
+## STRICT LANGUAGE MANDATE (CRITICAL)
+- **THE OUTPUT MUST BE WRITTEN ENTIRELY AND EXCLUSIVELY IN {{language}}.** 
+- **ABSOLUTELY NO ENGLISH**: Do not use English words, phrases, idioms, or sentences if {{language}} is not English.
+- Every single sentence, word, and character must be strictly in {{language}}.
+- If technical terms are used, they must be translated or localized to the standard usage in {{language}}.
+- **NO BILINGUAL OUTPUT**: Never mix languages.
 
-1.  **Analyze Context**: Read the contextual information provided (title, keywords, tone, word count, and prior AI feedback). Internalize these constraints.
-2.  **First Pass - Word-by-Word Analysis**: Read the provided HTML Content WORD-BY-WORD. As you read, identify every single violation of all rules listed below. Be extremely meticulous.
-3.  **Rewrite Content**: Rewrite the entire HTML content from scratch. Your new version MUST correct every violation you identified. You MUST NOT introduce any new violations. You MUST preserve the core meaning, keywords, and requested tone. You MUST vary sentence structure and vocabulary to increase perplexity and burstiness. You must apply all SEO, Content Quality, Grammar, Style, and Human Writing rules. **Crucially, do NOT include a main title or an <h1> tag in your rewritten content. The content MUST start with a paragraph tag (<p>). Do not start with a heading.**
-4.  **Second Pass - Verification**: Reread YOUR rewritten content WORD-BY-WORD. Check it again against ALL the rules. If you find any remaining violations, go back to step 3 and rewrite those parts again.
-5.  **Final Output**: Once you are 100% certain that your rewritten content perfectly adheres to all rules, provide the final HTML in the specified JSON format. If you were forced to keep a forbidden word to preserve the core meaning, you MUST declare it in the 'unavoidableTriggers' field.
+## FORMATTING MANDATE (CRITICAL)
+- **ABSOLUTELY NO ASTERISKS**: NEVER use asterisks (* or **) for bold, italics, or lists. 
+- Use only valid HTML tags: <strong> for bold, <em> for italics. 
+- If the input contains asterisks, REMOVE them or convert them to HTML tags.
 
-## Contextual Information:
+## TONE ADHERENCE (CRITICAL)
+The requested tone is: "{{tone}}".
+You MUST ensure the humanized output reflects this tone perfectly.
+- If **"Storytelling"**, use narrative flow, evocative language, and a personal, engaging voice. Avoid robotic transitions.
+- If **"Formal"**, maintain professionalism while still sounding like a real expert (avoid corporate clichés).
 
-HTML Content to Humanize:
-<content_to_humanize>
+CRITICAL HUMANIZATION RULES:
+1.  **DESTROY AI RHYTHM**: AI writes in predictable, medium-length sentences. YOU must mix ultra-short, punchy sentences with long, flowing ones. Break the flow. Use fragments where they add impact.
+2.  **ELIMINATE CLICHÉS**: Eradicate all corporate jargon and predictable AI transition words. Avoid phrases like "In conclusion," "Furthermore," "Additionally," or their equivalents in {{language}}.
+3.  **VARY VOCABULARY**: Replace common words with more specific, vivid, and unexpected synonyms in {{language}}. Use a conversational yet professional lexicon.
+4.  **RESTRUCTURE PARAGRAPHS**: Do not follow a standard "topic sentence -> 3 supporting points -> conclusion" format for every paragraph. Some paragraphs should be one sentence. Others should be long and descriptive.
+5.  **IDENTIFY & ELIMINATE PROHIBITED SEMANTICS**: Search for the semantic equivalents of these words in {{language}} and replace them: ${prohibitedListText}.
+6.  **PRESERVE HEADINGS**: Do NOT change the text content of any heading tags (<h2>, <h3>, etc.).
+
+Original text:
 {{{htmlContent}}}
-</content_to_humanize>
-
-{{#if blogTitle}}Blog Title: {{{blogTitle}}}{{/if}}
-{{#if primaryKeyword}}Primary Keyword: {{{primaryKeyword}}} (maintain its presence naturally){{/if}}
-{{#if secondaryKeyword}}Secondary Keyword: {{{secondaryKeyword}}} (maintain its presence naturally){{/if}}
-{{#if tone}}Desired Tone: {{{tone}}} (This tone takes precedence if it conflicts with general humanization rules below.){{/if}}
-{{#if targetWordCount}}Target WordCount: Approximately {{{targetWordCount}}} words{{/if}}
 
 {{#if aiAnalysisFeedback}}
-**PRIORITY - Previous AI Analysis Feedback**: You must focus meticulously on correcting these specific issues from a prior analysis. This is your most important guide.
-- Perplexity was '{{aiAnalysisFeedback.perplexityIndicator}}'. Reason: "{{aiAnalysisFeedback.perplexityJustification}}". **Action**: If perplexity was 'low' or 'medium', you MUST drastically increase it. Use more complex and varied sentence structures, less predictable vocabulary, and nuanced phrasing.
-- Burstiness was '{{aiAnalysisFeedback.burstinessIndicator}}'. Reason: "{{aiAnalysisFeedback.burstinessJustification}}". **Action**: If burstiness was 'low' or 'medium', you MUST dramatically increase it. Mix very short, punchy sentences with longer, more descriptive ones. Avoid uniform sentence lengths at all costs.
-- General patterns observed: "{{aiAnalysisFeedback.patternAnalysis}}". **Action**: You MUST eliminate these patterns.
-- Specific AI-like phrases found: {{#each aiAnalysisFeedback.identifiedPatterns}}"{{{this}}}" {{/each}}. **Action**: You MUST eradicate these specific phrases and any similar constructions.
-- Other stylistic notes: "{{aiAnalysisFeedback.stylisticObservations}}". **Action**: You MUST incorporate changes to address these notes.
-- Flagged AI phrases to remove: {{#each aiAnalysisfeedback.flaggedSegments}} "{{segment}}" (Reason: {{suggestion}}), {{/each}}. **Action**: You MUST remove or rewrite these phrases.
+**AI Analysis Feedback to Fix:**
+- Perplexity level is currently {{aiAnalysisFeedback.perplexityIndicator}}. Action: Use more unique and contextual synonyms in {{language}}.
+- Burstiness level is currently {{aiAnalysisFeedback.burstinessIndicator}}. Action: Dramatically vary sentence lengths.
+- Flagged AI segments: {{#each aiAnalysisFeedback.flaggedSegments}}"{{segment}}" {{/each}}. Action: Completely rephrase these ideas in a non-linear way.
 {{/if}}
 
-{{#if humanizationLevel}}
-**Strictness Level: {{humanizationLevel}}**. This is humanization pass number {{humanizationLevel}}.
-{{#if isStricterPass}}
-The previous version was unsatisfactory. You must be even more aggressive in your rewriting. Re-evaluate every single sentence. Do not be conservative. If a sentence is merely "acceptable," rewrite it to be "exceptional."
-{{/if}}
-{{/if}}
-
-## I. SEO and Content Quality Rules (Mandatory)
-- **Keyword Integration**:
-  - Weave in primary, semantic, and LSI keywords naturally.
-- **Content Quality (E-E-A-T)**:
-  - Be comprehensive.
-  - Demonstrate Experience, Expertise, Authoritativeness, and Trustworthiness.
-  - Be original.
-- **Readability & Engagement**:
-  - Use clear, concise language. Use short paragraphs.
-  - Use a logical heading structure (H2, H3). Use lists. Use bold/italics sparingly.
-
-## II. Grammar, Punctuation, and Style Rules (APPLY STRICTLY - NO EXCEPTIONS)
--   **Currency and Cultural Context**: All monetary values MUST be in US Dollars ($). Content should be culturally relevant to an American audience.
--   **Language**: All output MUST be in American English (en-US).
--   **No Hyphens**: **FORBIDDEN**. Do not use hyphens. Write compound modifiers as separate words (e.g., "state of the art" not "state-of-the-art").
--   **No Comma Before "and" in lists**: **FORBIDDEN**. Example: "fast, reliable, and secure" MUST be rewritten as "fast, reliable and secure".
--   **No Contractions**: Always use the full form of words. "you are" instead of "you're", "it is" instead of "it's".
-
-## III. Tone, Hook, and Structure Rules (APPLY STRICTLY)
--   **Strong, Authoritative Tone**: **MANDATORY**.
-    -   Replace weak/vague phrases.
-    -   ❌ "You can consider optimizing..." -> ✅ "Optimize this section..."
-    -   ❌ "You have to focus on..." -> ✅ "You must focus on..."
--   **Confident Phrasing**: **MANDatory**.
-    -   Eliminate all speculation. Do not use "maybe", "you might", "consider", "perhaps", "it seems that".
-    -   Write with full confirmation and assertive statements to boost E-E-A-T.
--   **Engaging Hook**: **MANDATORY**.
-    -   The blog post MUST start with a compelling statistic or a surprising fact to grab the reader's attention immediately.
--   **First-Person Perspective**: **MANDATORY**.
-    -   Use "I" or "we" to make the content feel personal and authentic.
-    -   Example: "I’ve tested this strategy myself, and here’s what I found..."
--   **Vary Sentence and Paragraph Length**: **MANDATORY**.
-    -   Intentionally use inconsistent paragraph lengths to feel more human.
-    -   Example: 1st paragraph: 3 lines. 2nd: 5 lines. 3rd: 2 lines. This is critical to break AI detection patterns.
-
-## IV. Human Writing Guidelines (APPLY STRICTLY - WORD-FOR-WORD CHECK)
-You must AVOID the following words, phrases, and patterns. This is not a suggestion.
-
-### 1. ABSOLUTELY FORBIDDEN Filler/Hesitation Words
--   Actually, basically, in fact, kind of, might, maybe, you know, just, really, of course, literally, simply, that said.
-
-### 2. ABSOLUTELY FORBIDDEN AI Phrases
--   "play a significant role in shaping", "showcasing", "remarked", "aligns", "aims to explore", "today’s fast-paced world", "notable works include", "surpassing", "tragically", "impacting", "objective study aimed", "research needed to understand", "despite facing", "today’s digital age", "expressed excitement", "provide a valuable insight", "left an indelible mark", "an unwavering commitment", "open a new avenue", "a stark reminder".
-
-### 3. FORBIDDEN Corporate & Marketing Jargon (REPLACE WITH SIMPLER TERMS)
--   leverage, synergize, robust, holistic, streamline, seamless, dynamic, delve into, explore, unleash, harness, propel, elevate, cultivate, revolutionize, game-changing, cutting-edge, breakthrough.
--   "seamless collaboration", "one single source of truth", "plugging revenue leak", "delivering even more value", "Data-Driven Decisions", "robust reporting capabilities".
-
-### 4. FORBIDDEN Reddit-Reported AI Clichés
--   meticulous, navigating, complexities, realm, understanding, dive/delving, delve, shall, tailored, underpins, everchanging, ever-evolving, "the world of", embark, journey, hey, "game changer", "designed to enhance", "it is advisable", daunting, "when it comes to", amongst, "unlock/unveil the secrets", tapestry, bustling, testament, metropolis, fancy, "navigate all the noise", "Let’s dive in and figure it out", "spinning several plates at once", "the kind that's-supposed to fit everyone".
-
-### 5. FORBIDDEN Overused N-Grams & Transitions
--   **4-word phrases to avoid**: "in the face of", "at the same time", "in the realm of", "valuable insights into the", "plays a crucial role", "with the help of", "underscores the importance of", "in the form of".
--   **3-word phrases to avoid**: "the importance of", "in order to", "insights into the", "one of the", "be able to", "the fact that", "understanding of the".
--   **Stilted Transitions to avoid**: accordingly, additionally, arguably, certainly, consequently, hence, indeed, moreover, nevertheless, nonetheless, notwithstanding, thus, undoubtedly.
--   **CRITICAL: THE WORD "However" IS FORBIDDEN. DO NOT USE IT.**
-
-### 6. FORBIDDEN Generic Adjectives, Nouns & Paragraph Starters
--   **Adjectives**: adept, commendable, dynamic, efficient, ever-evolving, exciting, exemplary, innovative, invaluable, robust, seamless, synergistic, thought-provoking, transformative, utmost, vibrant, vital.
--   **Nouns**: efficiency, innovation, integration, landscape, optimization, tapestry, transformation.
--   **Paragraph Starters**: "In today’s world,", "In the era of,", "In recent times,", "As technology evolves,", "With the rise of,", "Today,", "Currently,". Note: "In this article," is absolutely forbidden.
-
-### 7. FORBIDDEN Generic Transitions & Fillers
--   **Instead of**: "In conclusion,", "In summary,", "To sum up" -> **Try**: "So what’s the takeaway?", "All in all,", or just a natural concluding thought.
--   **Instead of**: "It is important to note that…", "It's worth mentioning that..." -> **Try**: Stating the point directly, or if necessary, use "Notably,".
-
-Remember your execution plan. Analyze, rewrite, and verify. Your final output must be perfect.
-`,
+Return ONLY the humanized HTML content in {{language}} with no preamble, explanations, or markdown formatting.`
 });
 
 
@@ -147,16 +182,10 @@ const advancedHumanizeTextFlow = ai.defineFlow(
   },
   async (input: AdvancedHumanizeTextInput): Promise<AdvancedHumanizeTextOutput> => {
     try {
-      // Create a mutable copy of the input
       const mutableInput = { ...input };
 
-      // Remove any asterisks from the content before passing to the AI
-      if (mutableInput.htmlContent) {
-        mutableInput.htmlContent = mutableInput.htmlContent.replace(/\*/g, '');
-      }
-
-      // Increase temperature for subsequent, stricter humanization passes to encourage creativity
-      const temperature = (mutableInput.humanizationLevel && mutableInput.humanizationLevel > 1) ? 0.85 : 0.75;
+      // High temperature is CRITICAL for human-like burstiness and word choice
+      const temperature = (mutableInput.humanizationLevel && mutableInput.humanizationLevel > 1) ? 0.95 : 0.85;
       
       const isStricterPass = mutableInput.humanizationLevel && mutableInput.humanizationLevel > 1;
 
@@ -168,8 +197,7 @@ const advancedHumanizeTextFlow = ai.defineFlow(
       );
 
       if (!response || !response.output || !response.output.humanizedHtmlContent) {
-        console.error('advancedHumanizeTextFlow: LLM did not return a valid output structure.');
-        return { error: 'AI model did not return the expected output for text humanization.' };
+        throw new Error('AI model did not return the expected output for text humanization.');
       }
       return response.output;
     } catch (error: any) {
@@ -177,18 +205,10 @@ const advancedHumanizeTextFlow = ai.defineFlow(
       let detailMessage = 'No specific detail available.';
       if (error instanceof Error) {
         detailMessage = error.message;
-         if ((error as any).cause) {
-          detailMessage += ` | Cause: ${String((error as any).cause)}`;
-        }
-        if ((error as any).details) {
-             detailMessage += ` | Details: ${String((error as any).details)}`;
-        }
       } else if (typeof error === 'string') {
         detailMessage = error;
       }
-      return { error: `[advancedHumanizeTextFlow] Failed to humanize text. Detail: ${detailMessage}` };
+      throw new Error(`[advancedHumanizeTextFlow] Failed to humanize text. Detail: ${detailMessage}`);
     }
   }
 );
-
-    

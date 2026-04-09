@@ -1,7 +1,11 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   /* config options here */
+  devServer: {
+    port: 9002,
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -28,17 +32,16 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
-    ],
-  },
-  experimental: {
-    // This allows the PayPal SDK script to be loaded.
-    // It's a security measure to prevent arbitrary scripts.
-    scriptLoader: [
       {
-        test: /www\.paypal\.com\/sdk\/js/,
+        protocol: 'https',
+        hostname: 'firebasestorage.googleapis.com',
+        port: '',
+        pathname: '/**',
       },
     ],
   },
 };
 
 export default nextConfig;
+
+    

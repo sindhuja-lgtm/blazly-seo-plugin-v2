@@ -13,8 +13,6 @@ Before we wrote a single line of code or designed a single button, we talked to 
 
 This was our "aha!" moment. The system couldn't just be a set of rules; it had to be a set of solutions.
 
-<!-- IMAGE_PLACEHOLDER: [A photo of a collaborative workshop with designers and developers around a whiteboard. Alt Text: Designers and developers brainstorming at a whiteboard for the new design system.] -->
-
 ## Step 2: Build the Foundation, Not the Whole House
 
 We didn't try to build everything at once. We started with the basics: colors, typography, spacing, and our most-used component—the button. We got that right, tested it, and rolled it out.

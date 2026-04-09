@@ -27,8 +27,11 @@ export function LinkDialog({ isOpen, onClose, onSetLink }: LinkDialogProps) {
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => {
-        document.getElementById('link-url-input')?.focus();
-        document.getElementById('link-url-input')?.select();
+        const inputElement = document.getElementById('link-url-input') as HTMLInputElement | null;
+        if (inputElement) {
+          inputElement.focus();
+          inputElement.select();
+        }
       }, 100);
     }
   }, [isOpen]);

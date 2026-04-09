@@ -23,7 +23,7 @@ export const webflowPublisherTool = ai.defineTool(
     inputSchema: WebflowPublisherInputSchema,
     outputSchema: WebflowPublisherOutputSchema,
   },
-  async (input): Promise<WebflowPublisherOutput> => {
+  async (input): Promise<PublishToWebflowOutput> => {
     try {
       if (!input.apiKey || !input.collectionId || !input.content || !input.fieldMappings.content) {
         throw new Error('API Key, Collection ID, Content, and Content Field Slug are required.');

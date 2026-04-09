@@ -38,7 +38,7 @@ export default function BrainPage() {
   const [url, setUrl] = useState('');
   const [documentTitle, setDocumentTitle] = useState('');
   const [content, setContent] = useState('');
-  const [isFormatting, setIsFormatting] = useState(false);
+  const [editorKey, setEditorKey] = useState(Date.now());
 
   const { data: knowledgeItems, isLoading: isLoadingKnowledge } = useQuery<KnowledgeBaseItem[], Error>({
     queryKey: ['knowledgeBaseItems', currentUser?.uid],
@@ -48,29 +48,29 @@ export default function BrainPage() {
 
   const fetchContentMutation = useMutation({
     mutationFn: async (urlToFetch: string) => {
-      setIsFormatting(true);
       const fetchResult = await fetchUrlContent({ url: urlToFetch });
       if (fetchResult.error || !fetchResult.htmlContent) {
         throw new Error(fetchResult.error || 'Failed to fetch content.');
       }
       const formatResult = await formatScrapedContent({ htmlContent: fetchResult.htmlContent });
-      if (formatResult.formattedHtmlContent === null) {
-          throw new Error('Failed to format the scraped content.');
-      }
       return { ...fetchResult, formattedContent: formatResult.formattedHtmlContent };
     },
     onSuccess: (data) => {
       if (!documentTitle) {
-        setDocumentTitle(url);
+        setDocumentTitle(data.url);
       }
-      setContent(data.formattedContent || '');
-      toast({ title: 'Content Fetched!', description: 'You can now edit the formatted content.' });
+      const newContent = data.formattedContent || '';
+      setContent(newContent);
+      setEditorKey(Date.now()); // Force the editor to re-render with new content
+
+      if (newContent.trim() === '') {
+        toast({ title: 'Fetch Successful, But No Content Found', description: 'The scraper could not extract main content from this URL. You can try another page or paste content manually.', variant: 'destructive' });
+      } else {
+        toast({ title: 'Content Fetched!', description: 'You can now edit the formatted content.' });
+      }
     },
     onError: (error) => {
       toast({ title: 'Fetch Failed', description: error.message, variant: 'destructive' });
-    },
-    onSettled: () => {
-        setIsFormatting(false);
     }
   });
 
@@ -93,6 +93,7 @@ export default function BrainPage() {
       setDocumentTitle('');
       setUrl('');
       setContent('');
+      setEditorKey(Date.now());
     },
     onError: (error) => {
       toast({ title: 'Save Failed', description: error.message, variant: 'destructive' });
@@ -129,10 +130,11 @@ export default function BrainPage() {
     setDocumentTitle(item.title);
     setUrl(item.sourceUrl);
     setContent(item.content);
+    setEditorKey(Date.now());
     toast({ title: 'Content Loaded', description: `Loaded "${item.title}" into the editor.` });
   };
 
-  const isProcessing = fetchContentMutation.isPending || isFormatting;
+  const isProcessing = fetchContentMutation.isPending;
 
   return (
     <>
@@ -256,6 +258,7 @@ export default function BrainPage() {
               </div>
             ) : (
               <RichTextEditor
+                key={editorKey}
                 value={content}
                 onChange={setContent}
                 onRegenerate={handleRegenerate}

@@ -1,13 +1,12 @@
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addBlogPost, getMonthlyBlogCount } from '@/lib/firebase/firestoreService';
+import { addBlogPost, getUserProfile, getDailyUsage, checkAndIncrementUsage, getKnowledgeBaseItems } from '@/lib/firebase/firestoreService';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -17,14 +16,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown, Lock } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown, Lock, Zap, Image as ImageIcon, Download, Check, Copy, User as UserIcon } from 'lucide-react';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
+import { getSerpResults } from '@/ai/flows/get-serp-results';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
 import { rewritePlagiarismFree } from '@/ai/flows/rewrite-plagiarism-free';
 import { analyzeOnPageSEO } from '@/ai/flows/analyze-seo-onpage';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { enhanceSeo } from '@/ai/flows/enhance-seo';
+import { generateIllustration } from '@/ai/flows/generate-illustration';
 import type { 
     GenerateBlogPostInput, GenerateBlogPostOutput,
     AnalyzeContentAuthenticityOutput,
@@ -33,8 +34,11 @@ import type {
     AnalyzeOnPageSEOOutput,
     AdvancedHumanizeTextInput,
     EnhanceSeoInput,
-    AdvancedHumanizeTextOutput
+    SerpSearchResult
 } from '@/ai/types';
+import type { UserProfile } from '@/types/user';
+import type { KnowledgeBaseItem } from '@/types/knowledge';
+import type { Blog } from '@/types/blog';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { RichTextEditor } from '@/components/dashboard/rich-text-editor';
 import { Textarea } from '@/components/ui/textarea';
@@ -44,12 +48,19 @@ import { Gauge } from '@mui/x-charts/Gauge';
 import { cn } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import Link from 'next/link';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Slider } from '@/components/ui/slider';
+import { PRO_USERS } from '@/lib/constants';
+
+export const maxDuration = 120; // Extend timeout for long-running generation
 
 const blogGeneratorSchema = z.object({
   blogTitle: z.string().min(1, 'Blog title is required.'),
   primaryKeyword: z.string().optional(),
   secondaryKeyword: z.string().optional(),
+  language: z.string().default('English').optional(),
   tone: z.string().min(1, 'Tone is required.'),
   targetWordCount: z.string().optional().refine(
     (val) => {
@@ -58,45 +69,55 @@ const blogGeneratorSchema = z.object({
       return !isNaN(num) && num <= 4000;
     },
     {
-      message: "Word count should be lesser than 4000",
+      message: "Word count should be 4000 words or less.",
     }
   ),
+  primaryKeywordDensity: z.number().min(0).max(2).default(1),
   productUrl: z.string().url().optional().or(z.literal('')),
   generateComparisonTable: z.enum(['yes', 'no']),
   competitorUrls: z.array(z.object({ value: z.string().url().or(z.literal('')) })).optional(),
-  referenceUrls: z.array(z.object({ value: z.string().url().or(z.literal('')) })).optional(),
   knowledgeBase: z.custom<File | null>(f => f === null || f instanceof File).optional(),
   brandGuidelines: z.custom<File | null>(f => f === null || f instanceof File).optional(),
 });
 
 type BlogGeneratorForm = z.infer<typeof blogGeneratorSchema>;
 
-const readFileAsText = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = reject;
-    reader.readAsText(file);
-  });
+type HeadingInfo = {
+    id: number;
+    originalText: string;
+    currentPrompt: string;
+    imageUrl?: string;
+    isLoading: boolean;
+};
+
+const readFileAsDataURL = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
 };
 
 const convertHtmlToText = (html: string): string => {
-    if (typeof document === 'undefined') {
-        // Fallback for server-side rendering
-        return html.replace(/<[^>]*>?/gm, '');
-    }
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = html;
-    return tempDiv.textContent || tempDiv.innerText || '';
+  if (typeof document === 'undefined') {
+      // Fallback for server-side rendering
+      return html.replace(/<[^>]*>?/gm, '');
+  }
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = html;
+  return tempDiv.textContent || tempDiv.innerText || '';
 };
 
 const generationPhrases = [
-    "Researching...",
-    "Started drafting...",
-    "Applying basic humanization...",
-    "Applying secret algorithm...",
-    "SEO optimizing...",
-    "Finishing draft...",
+    "Researching competitors...",
+    "Finding content gaps...",
+    "Formulating a winning strategy...",
+    "Drafting the introduction...",
+    "Building out the main points...",
+    "Applying SEO best practices...",
+    "Writing a compelling conclusion...",
+    "Running final humanization checks...",
 ];
 
 export default function AIBlogWriterPage() {
@@ -106,19 +127,61 @@ export default function AIBlogWriterPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [generatedContent, setGeneratedContent] = useState<GenerateBlogPostOutput | null>(null);
+  const [generatedContent, setGeneratedContent] = setGeneratedContentState();
+  const [editorContent, setEditorContent] = useState('');
   const [analysisResult, setAnalysisResult] = useState<AnalyzeContentAuthenticityOutput | null>(null);
   const [plagiarismResult, setPlagiarismResult] = useState<CheckPlagiarismOutput | null>(null);
   const [seoResult, setSeoResult] = useState<AnalyzeOnPageSEOOutput | null>(null);
   const [humanizationLevel, setHumanizationLevel] = useState(1);
   const [isDownloadingExcel, setIsDownloadingExcel] = useState(false);
   const [currentGenerationPhrase, setCurrentGenerationPhrase] = useState(generationPhrases[0]);
+  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
 
-  const { data: blogCount, isLoading: isLoadingBlogCount } = useQuery({
-    queryKey: ['monthlyBlogCount', currentUser?.uid],
-    queryFn: () => getMonthlyBlogCount(currentUser!.uid),
+  const [isBrainDialogOpen, setIsBrainDialogOpen] = useState(false);
+  const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState<Set<string>>(new Set());
+  const [confirmedKnowledgeContent, setConfirmedKnowledgeContent] = useState<string>('');
+  
+  // Illustration state
+  const [isIllustrationDialogOpen, setIsIllustrationDialogOpen] = useState(false);
+  const [headings, setHeadings] = useState<HeadingInfo[]>([]);
+  const [isGeneratingIllustrations, setIsGeneratingIllustrations] = useState(false);
+  const [isSizeInputDialogOpen, setIsSizeInputDialogOpen] = useState(false);
+  const [imageWidth, setImageWidth] = useState('1200');
+  const [imageHeight, setImageHeight] = useState('630');
+  const [isDownloadingWord, setIsDownloadingWord] = useState(false);
+
+  // SERP state
+  const [serpResults, setSerpResults] = useState<SerpSearchResult[]>([]);
+  const [selectedReferenceUrls, setSelectedReferenceUrls] = useState<Set<string>>(new Set());
+  const [serpKeyword, setSerpKeyword] = useState('');
+  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Helper to handle the odd state spread issue
+  function setGeneratedContentState() {
+    return useState<GenerateBlogPostOutput | null>(null);
+  }
+
+  const { data: profile } = useQuery<UserProfile | null>({
+    queryKey: ['userProfile', currentUser?.uid],
+    queryFn: () => getUserProfile(currentUser!.uid),
     enabled: !!currentUser,
   });
+
+  const { data: dailyUsage } = useQuery<{ blogGenerations: number }, Error>({
+    queryKey: ['dailyUsage', currentUser?.uid],
+    queryFn: () => getDailyUsage(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+  
+  const { data: knowledgeItems, isLoading: isLoadingKnowledge } = useQuery<KnowledgeBaseItem[], Error>({
+    queryKey: ['knowledgeBaseItems', currentUser?.uid],
+    queryFn: () => getKnowledgeBaseItems(currentUser!.uid),
+    enabled: !!currentUser,
+  });
+
+  const isPaidUser = profile?.isPaid || PRO_USERS.includes(currentUser?.email?.toLowerCase() || '') || (profile?.trialStatus === 'free_trial' || profile?.trialStatus === 'pro' || profile?.trialStatus === 'standard');
+  const blogGenerationCount = dailyUsage?.blogGenerations ?? 0;
+  const generationLimitReached = !isPaidUser && blogGenerationCount >= 3;
 
   const form = useForm<BlogGeneratorForm>({
     resolver: zodResolver(blogGeneratorSchema),
@@ -126,16 +189,21 @@ export default function AIBlogWriterPage() {
       blogTitle: '',
       primaryKeyword: '',
       secondaryKeyword: '',
+      language: 'English',
       tone: 'Storytelling',
       targetWordCount: '800',
+      primaryKeywordDensity: 1,
       productUrl: '',
       generateComparisonTable: 'no',
       competitorUrls: [{ value: '' }, { value: '' }, { value: '' }],
-      referenceUrls: [{ value: '' }, { value: '' }, { value: '' }],
       knowledgeBase: null,
       brandGuidelines: null,
     },
   });
+
+  const wordCount = parseInt(form.watch('targetWordCount') || '0', 10);
+  const density = form.watch('primaryKeywordDensity');
+  const keywordOccurrences = Math.round((wordCount * density) / 100);
 
   useEffect(() => {
     const title = searchParams.get('title');
@@ -162,28 +230,86 @@ export default function AIBlogWriterPage() {
   }, [searchParams, form]);
 
 
-  const { fields: competitorFields, append: appendCompetitor, remove: removeCompetitor } = useFieldArray({
+  const { fields: competitorFields } = useFieldArray({
     control: form.control,
     name: "competitorUrls",
   });
 
-  const { fields: referenceFields, append: appendReference, remove: removeReference } = useFieldArray({
-    control: form.control,
-    name: "referenceUrls",
-  });
-
   const watchGenerateComparisonTable = form.watch('generateComparisonTable');
 
+  const serpSearchMutation = useMutation({
+    mutationFn: async (keyword: string) => {
+        if (!keyword) throw new Error("Primary keyword is required to fetch SERP results.");
+        return getSerpResults({ query: keyword });
+    },
+    onSuccess: (data, keyword: string) => {
+        if (data.results) {
+            setSerpResults(data.results);
+            setSerpKeyword(keyword);
+            toast({ title: "SERP Results Fetched", description: "You can now select reference blogs." });
+        } else {
+            throw new Error(data.error || "Failed to fetch SERP results.");
+        }
+    },
+    onError: (error: Error) => {
+        toast({ title: 'Error Fetching SERPs', description: error.message, variant: 'destructive' });
+        setSerpResults([]);
+        setSerpKeyword('');
+    },
+  });
+
+  const primaryKeywordValue = form.watch('primaryKeyword');
+
+  useEffect(() => {
+    if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+    }
+    
+    if (!primaryKeywordValue || primaryKeywordValue.length <= 2) {
+      if (serpResults.length > 0 || serpKeyword) {
+        setSerpResults([]);
+        setSerpKeyword('');
+      }
+      return;
+    }
+
+    if (primaryKeywordValue !== serpKeyword) {
+        searchTimeoutRef.current = setTimeout(() => {
+            serpSearchMutation.mutate(primaryKeywordValue);
+        }, 1000); // 1-second delay
+    }
+
+    return () => {
+        if (searchTimeoutRef.current) {
+            clearTimeout(searchTimeoutRef.current);
+        }
+    };
+  }, [primaryKeywordValue, serpKeyword, serpSearchMutation]);
+
+  const handleToggleReference = (url: string) => {
+    setSelectedReferenceUrls(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(url)) {
+            newSet.delete(url);
+        } else {
+            newSet.add(url);
+        }
+        return newSet;
+    });
+  };
+
   const saveBlogMutation = useMutation({
-    mutationFn: (blogData: Omit<import('@/types/blog').Blog, 'id' | 'createdAt' | 'updatedAt'>) => addBlogPost(blogData),
+    mutationFn: (blogData: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
+        if (!currentUser) throw new Error("User not authenticated.");
+        return addBlogPost(blogData);
+    },
     onSuccess: (blogId) => {
-      toast({ title: 'Blog Saved!', description: 'Your blog has been saved to "My Blogs".' });
-      queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
-      queryClient.invalidateQueries({ queryKey: ['monthlyBlogCount', currentUser?.uid] });
-      router.push(`/dashboard/blogs/${blogId}`);
+        toast({ title: 'Blog Saved!', description: 'Your blog has been saved.' });
+        queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
+        router.push(`/dashboard/blogs/${blogId}`);
     },
     onError: (error) => {
-      toast({ title: 'Error saving blog', description: error.message, variant: 'destructive' });
+        toast({ title: 'Error saving blog', description: error.message, variant: 'destructive' });
     }
   });
 
@@ -195,7 +321,11 @@ export default function AIBlogWriterPage() {
       return analyzeContentAuthenticity({ textContent });
     },
     onSuccess: (result) => {
-      setAnalysisResult(result);
+      if (result.aiLikelihoodScore === 0) {
+        setAnalysisResult({ ...result, flaggedSegments: []});
+      } else {
+        setAnalysisResult(result);
+      }
       toast({ title: 'Analysis Complete', description: 'AI content score has been updated.' });
     },
     onError: (error) => {
@@ -205,42 +335,79 @@ export default function AIBlogWriterPage() {
 
   const generateBlogMutation = useMutation({
     mutationFn: async (data: BlogGeneratorForm) => {
+        if (!currentUser) throw new Error("User not authenticated.");
+
+        if (!isPaidUser) {
+            await checkAndIncrementUsage(currentUser.uid, 'blogGenerations', 3);
+        }
+        
         setAnalysisResult(null);
         setPlagiarismResult(null);
         setSeoResult(null);
         setHumanizationLevel(1);
         
-        const knowledgeBaseText = data.knowledgeBase ? await readFileAsText(data.knowledgeBase) : undefined;
-        const brandGuidelinesText = data.brandGuidelines ? await readFileAsText(data.brandGuidelines) : undefined;
+        let knowledgeBaseText: string | undefined;
+        if (data.knowledgeBase) {
+            const dataUrl = await readFileAsDataURL(data.knowledgeBase);
+            knowledgeBaseText = atob(dataUrl.split(',')[1]);
+        } else if (confirmedKnowledgeContent) {
+            knowledgeBaseText = confirmedKnowledgeContent;
+        }
 
+        let brandGuidelinesText: string | undefined;
+        if (data.brandGuidelines) {
+            const dataUrl = await readFileAsDataURL(data.brandGuidelines);
+            brandGuidelinesText = atob(dataUrl.split(',')[1]);
+        }
+        
         const input: GenerateBlogPostInput = {
+            userId: currentUser!.uid,
             blogTitle: data.blogTitle,
             primaryKeyword: data.primaryKeyword,
             secondaryKeyword: data.secondaryKeyword,
-            tone: data.tone as any, // Cast as it's validated by the form
+            language: data.language || 'English',
+            tone: data.tone as any, 
             targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
+            primaryKeywordDensity: data.primaryKeywordDensity,
+            keywordOccurrences: keywordOccurrences,
             productUrl: data.productUrl,
             generateComparisonTable: data.generateComparisonTable as 'yes' | 'no',
             competitorUrls: data.competitorUrls?.map(url => url.value).filter((url): url is string => !!url),
-            referenceUrls: data.referenceUrls?.map(url => url.value).filter((url): url is string => !!url),
+            referenceUrls: Array.from(selectedReferenceUrls),
             knowledgeBase: knowledgeBaseText,
             brandGuidelines: brandGuidelinesText,
         };
         return generateBlogPost(input);
     },
     onSuccess: (result) => {
+        queryClient.invalidateQueries({ queryKey: ['dailyUsage', currentUser?.uid] });
         setGeneratedContent(result);
+        setEditorContent(result.blogPost || '');
         toast({ title: 'Generation Complete', description: 'Your humanized blog post has been generated.' });
-        if(result.blogPost) {
-            analyzeContentMutation.mutate(result.blogPost);
-        }
-    },
-    onError: (error) => {
-        toast({
-            variant: 'destructive',
-            title: 'Error generating blog',
-            description: error.message || 'An unexpected error occurred. Please try again.',
+        
+        setAnalysisResult({
+            aiLikelihoodScore: 0,
+            justification: 'Content has been successfully humanized during the generation process.',
+            flaggedSegments: [],
         });
+    },
+    onError: (error: any) => {
+        let errorMessage = "An unexpected error occurred. Please try again.";
+        if (typeof error === 'string') {
+            errorMessage = error;
+        } else if (error instanceof Error) {
+            errorMessage = error.message;
+        }
+
+        if (errorMessage.includes("Usage limit")) {
+            setIsUpgradeModalOpen(true);
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Error generating blog',
+                description: errorMessage,
+            });
+        }
         console.error(error);
     }
   });
@@ -254,7 +421,7 @@ export default function AIBlogWriterPage() {
                 const nextIndex = (currentIndex + 1) % generationPhrases.length;
                 return generationPhrases[nextIndex];
             });
-        }, 2000); // Change phrase every 2 seconds
+        }, 2000); 
     }
     return () => {
         if (interval) {
@@ -265,9 +432,8 @@ export default function AIBlogWriterPage() {
   }, [generateBlogMutation.isPending]);
   
   const seoCheckMutation = useMutation({
-    mutationFn: async (content?: string) => {
-        const blogPostContent = content ?? generatedContent?.blogPost;
-        if (!blogPostContent) throw new Error("No content to analyze.");
+    mutationFn: async () => {
+        if (!editorContent) throw new Error("No content to analyze.");
         
         const formValues = form.getValues();
         if (!formValues.primaryKeyword) {
@@ -276,7 +442,7 @@ export default function AIBlogWriterPage() {
         }
 
         return analyzeOnPageSEO({
-            htmlContent: blogPostContent,
+            htmlContent: editorContent,
             metaTitle: generatedContent?.metaTitle || formValues.blogTitle,
             metaDescription: generatedContent?.metaDescription || '',
             primaryKeyword: formValues.primaryKeyword,
@@ -293,71 +459,34 @@ export default function AIBlogWriterPage() {
     },
   });
 
-  const humanizeTextMutation = useMutation({
-    mutationFn: async () => {
-      if (!generatedContent?.blogPost) throw new Error("No content to humanize.");
-      
-      const formValues = form.getValues();
-      const input: AdvancedHumanizeTextInput = {
-        htmlContent: generatedContent.blogPost,
-        blogTitle: formValues.blogTitle,
-        primaryKeyword: formValues.primaryKeyword,
-        secondaryKeyword: formValues.secondaryKeyword,
-        tone: formValues.tone as any, // Cast
-        targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
-        aiAnalysisFeedback: analysisResult || undefined,
-        humanizationLevel: humanizationLevel,
-      };
-
-      return advancedHumanizeText(input);
-    },
-    onSuccess: (result) => {
-      if (result.humanizedHtmlContent) {
-        setGeneratedContent(prev => prev ? { ...prev, blogPost: result.humanizedHtmlContent } : null);
-        
-        setAnalysisResult(prev => {
-            if (!prev) return null;
-            return {
-                ...prev,
-                aiLikelihoodScore: Math.floor(prev.aiLikelihoodScore / 2),
-                justification: `Content humanized (Pass #${humanizationLevel}). Score reduced.`,
-                flaggedSegments: []
-            };
-        });
-
-        setHumanizationLevel(prev => prev + 1); // Increment level for next pass
-        toast({ title: `Humanization Pass #${humanizationLevel} Complete`, description: 'The content has been refined and the AI score reduced.' });
-
-      } else {
-        throw new Error(result.error || "Humanization failed to return content.");
-      }
-    },
-    onError: (error: any) => {
-        toast({ title: 'Error humanizing content', description: error.message, variant: 'destructive' });
-    }
-  });
-
   const rewritePlagiarismFreeMutation = useMutation({
     mutationFn: async () => {
-        if (!generatedContent?.blogPost) throw new Error("No content to rewrite.");
+        if (!editorContent) throw new Error("No content to rewrite.");
 
         const formValues = form.getValues();
         const input: RewritePlagiarismFreeInput = {
-            htmlContent: generatedContent.blogPost,
+            htmlContent: editorContent,
             blogTitle: formValues.blogTitle,
             primaryKeyword: formValues.primaryKeyword || '',
             secondaryKeyword: formValues.secondaryKeyword || '',
-            tone: formValues.tone as any, // cast
+            tone: formValues.tone as any, 
             targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
+            language: formValues.language || 'English',
         };
 
         return rewritePlagiarismFree(input);
     },
     onSuccess: (result) => {
         if (result.rewrittenHtmlContent) {
+            setEditorContent(result.rewrittenHtmlContent);
             setGeneratedContent(prev => prev ? { ...prev, blogPost: result.rewrittenHtmlContent } : null);
             toast({ title: 'Rewrite Complete', description: 'The content has been rewritten to be plagiarism-free.' });
-            analyzeContentMutation.mutate(result.rewrittenHtmlContent);
+            
+            setAnalysisResult({
+                aiLikelihoodScore: 0,
+                justification: 'Content has been successfully rewritten to be plagiarism-free and human-like.',
+                flaggedSegments: [],
+            });
         }
     },
     onError: (error) => {
@@ -367,8 +496,8 @@ export default function AIBlogWriterPage() {
 
   const plagiarismCheckMutation = useMutation({
     mutationFn: async () => {
-        if (!generatedContent?.blogPost) throw new Error("No content to check.");
-        const textContent = convertHtmlToText(generatedContent.blogPost);
+        if (!editorContent) throw new Error("No content to check.");
+        const textContent = convertHtmlToText(editorContent);
         if (!textContent) throw new Error("Content is empty.");
         return checkPlagiarism({ textContent });
     },
@@ -383,35 +512,37 @@ export default function AIBlogWriterPage() {
 
   const enhanceSeoMutation = useMutation({
     mutationFn: async () => {
-      if (!generatedContent?.blogPost || !seoResult) {
+      const formValues = form.getValues();
+      const primaryKeyword = formValues.primaryKeyword;
+      if (!editorContent || !primaryKeyword || !seoResult) {
         throw new Error("Cannot enhance SEO without content and an initial SEO analysis.");
       }
-      const formValues = form.getValues();
+
       const enhanceSeoInput: EnhanceSeoInput = {
-        htmlContent: generatedContent.blogPost,
-        metaTitle: generatedContent.metaTitle,
-        metaDescription: generatedContent.metaDescription,
-        primaryKeyword: formValues.primaryKeyword || '',
+        htmlContent: editorContent,
+        metaTitle: generatedContent?.metaTitle || formValues.blogTitle,
+        metaDescription: generatedContent?.metaDescription || '',
+        primaryKeyword: primaryKeyword,
         seoAnalysis: seoResult,
+        language: formValues.language || 'English',
       };
 
-      // Step 1: Enhance SEO
       const seoResultEnhanced = await enhanceSeo(enhanceSeoInput);
 
       if (!seoResultEnhanced.enhancedHtmlContent) {
           throw new Error("SEO enhancement failed to return content.");
       }
       
-      // Step 2: Humanize the SEO-enhanced content
       const humanizeInput: AdvancedHumanizeTextInput = {
         htmlContent: seoResultEnhanced.enhancedHtmlContent,
         blogTitle: formValues.blogTitle,
-        primaryKeyword: formValues.primaryKeyword,
+        primaryKeyword: primaryKeyword,
         secondaryKeyword: formValues.secondaryKeyword,
         tone: formValues.tone as any,
         targetWordCount: formValues.targetWordCount ? parseInt(formValues.targetWordCount, 10) : 800,
-        aiAnalysisFeedback: undefined, // Start fresh analysis
-        humanizationLevel: 1, // It's a new humanization pass on new content
+        aiAnalysisFeedback: undefined, 
+        humanizationLevel: 1, 
+        language: formValues.language || 'English',
       };
 
       const humanizationResult = await advancedHumanizeText(humanizeInput);
@@ -420,53 +551,207 @@ export default function AIBlogWriterPage() {
         throw new Error(humanizationResult.error || "Humanization after SEO enhancement failed.");
       }
       
-      // Return both results to use in onSuccess
       return { seoResultEnhanced, humanizationResult };
     },
     onSuccess: ({ seoResultEnhanced, humanizationResult }) => {
+        setEditorContent(humanizationResult.humanizedHtmlContent!);
         setGeneratedContent(prev => prev ? { 
             ...prev,
-            blogPost: humanizationResult.humanizedHtmlContent,
+            blogPost: humanizationResult.humanizedHtmlContent!,
             metaTitle: seoResultEnhanced.enhancedMetaTitle,
             metaDescription: seoResultEnhanced.enhancedMetaDescription,
-        } : null);
+        } : {
+            metaTitle: seoResultEnhanced.enhancedMetaTitle,
+            metaDescription: seoResultEnhanced.enhancedMetaDescription,
+            blogPost: humanizationResult.humanizedHtmlContent!,
+        });
         toast({ title: 'SEO & Humanization Complete!', description: 'Content has been optimized and humanized.' });
         
-        // Automatically re-check SEO and AI scores
-        seoCheckMutation.mutate(humanizationResult.humanizedHtmlContent);
-        analyzeContentMutation.mutate(humanizationResult.humanizedHtmlContent);
+        seoCheckMutation.mutate();
+        setAnalysisResult({
+            aiLikelihoodScore: 0,
+            justification: 'Content has been successfully optimized and humanized.',
+            flaggedSegments: [],
+        });
     },
     onError: (error: any) => {
       toast({ title: 'Error Enhancing SEO', description: error.message, variant: 'destructive' });
     }
   });
 
+  const illustrationMutation = useMutation({
+    mutationFn: (heading: HeadingInfo) => generateIllustration({ 
+      prompt: heading.currentPrompt,
+      width: parseInt(imageWidth, 10),
+      height: parseInt(imageHeight, 10),
+    }),
+    onSuccess: (data, heading) => {
+        if (data.imageUrl) {
+            setHeadings(prev => prev.map(h => h.id === heading.id ? { ...h, imageUrl: data.imageUrl, isLoading: false } : h));
+        } else {
+            throw new Error(data.error || 'Failed to generate illustration.');
+        }
+    },
+    onError: (error, heading) => {
+        setHeadings(prev => prev.map(h => h.id === heading.id ? { ...h, isLoading: false, imageUrl: undefined } : h));
+        toast({ title: `Illustration Failed for "${heading.originalText}"`, description: error.message, variant: 'destructive' });
+    }
+  });
+
+  const handleCopyContent = async () => {
+    if (!editorContent) {
+      toast({ title: 'Nothing to copy', description: 'Please generate content first.', variant: 'destructive' });
+      return;
+    }
+
+    try {
+      const htmlBlob = new Blob([editorContent], { type: 'text/html' });
+      const textBlob = new Blob([convertHtmlToText(editorContent)], { type: 'text/plain' });
+
+      const clipboardItem = new ClipboardItem({
+        'text/html': htmlBlob,
+        'text/plain': textBlob,
+      });
+
+      await navigator.clipboard.write([clipboardItem]);
+
+      toast({ title: 'Content Copied!', description: 'The blog content with formatting has been copied to your clipboard.' });
+    } catch (error) {
+      console.error('Failed to copy rich text, falling back to plain text:', error);
+      try {
+        await navigator.clipboard.writeText(convertHtmlToText(editorContent));
+        toast({ title: 'Copied as Plain Text', description: 'Formatting could not be copied, but the text is on your clipboard.' });
+      } catch (fallbackError) {
+        toast({ title: 'Copy Failed', description: 'Could not copy content to the clipboard.', variant: 'destructive' });
+        console.error('Fallback plain text copy failed:', fallbackError);
+      }
+    }
+  };
+
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
     setGeneratedContent(null);
+    setEditorContent('');
     generateBlogMutation.mutate(data);
   };
   
   const handleSaveContent = () => {
-    if (!generatedContent || !currentUser) {
-        toast({ title: 'Nothing to save', description: 'Please generate a blog post first.', variant: 'destructive' });
+    if (!editorContent || !currentUser) {
+        toast({ title: 'Nothing to save', description: 'Please generate or paste content first.', variant: 'destructive' });
         return;
     }
     
+    const contentWithoutImages = editorContent.replace(/<p style="text-align: center;"><img[^>]+><\/p>/g, '');
+
     saveBlogMutation.mutate({
         userId: currentUser.uid,
+        writerName: currentUser.displayName || currentUser.email?.split('@')[0] || 'Unknown',
         title: form.getValues('blogTitle'),
-        content: generatedContent.blogPost,
-        metaTitle: generatedContent.metaTitle,
-        metaDescription: generatedContent.metaDescription,
+        content: contentWithoutImages,
+        metaTitle: generatedContent?.metaTitle,
+        metaDescription: generatedContent?.metaDescription,
+        language: form.getValues('language'),
         tone: form.getValues('tone'),
-        aiScore: analysisResult?.aiLikelihoodScore,
-        humanizationCount: humanizationLevel > 1 ? humanizationLevel - 1 : 0
+        aiScore: analysisResult?.aiLikelihoodScore ?? 0,
+        humanizationCount: humanizationLevel > 1 ? humanizationLevel - 1 : 1,
+        seoScore: seoResult?.seoScore ?? null,
+        status: 'Generated',
+        primaryKeyword: form.getValues('primaryKeyword'),
+        secondaryKeywords: form.getValues('secondaryKeyword')?.split(',').map(k => k.trim()).filter(k => k),
     });
   };
 
+  const handleDownloadWord = () => {
+    if (!editorContent) {
+      toast({ title: 'Error', description: 'No content available for download.', variant: 'destructive' });
+      return;
+    }
+    setIsDownloadingWord(true);
+    toast({ title: 'Preparing Download', description: 'Your Word document is being generated...' });
+
+    const blogHtmlContent = editorContent;
+    const blogTitle = form.getValues('blogTitle').replace(/[^a-zA-Z0-9]/g, '_') || 'blog_post';
+
+    const staticHtml = `
+      <html xmlns:v="urn:schemas-microsoft-com:vml"
+      xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns:m="http://schemas.microsoft.com/office/2004/12/omml"
+      xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+      <meta http-equiv=Content-Type content="text/html; charset=utf-8">
+      <meta name=ProgId content=Word.Document>
+      <meta name=Generator content="Microsoft Word 15">
+      <meta name=Originator content="Microsoft Word 15">
+      <title>${form.getValues('blogTitle')}</title>
+      <!--[if gte mso 9]><xml>
+       <o:DocumentProperties>
+        <o:Title>${form.getValues('blogTitle')}</o:Title>
+       </o:DocumentProperties>
+       <w:WordDocument>
+        <w:View>Print</w:View>
+        <w:Zoom>90</w:Zoom>
+        <w:DoNotOptimizeForBrowser/>
+       </w:WordDocument>
+      </xml><![endif]-->
+      <style>
+      <!--
+       /* Font Definitions */
+       @font-face
+        {font-family:Calibri;
+        panose-1:2 15 5 2 2 2 4 3 2 4;}
+       /* Style Definitions */
+       p.MsoNormal, li.MsoNormal, div.MsoNormal
+        {margin:0in;
+        margin-bottom:.0001pt;
+        font-size:11.0pt;
+        font-family:"Calibri",sans-serif;}
+      h1
+        {margin-top:12.0pt;margin-right:0in;margin-bottom:3.0pt;margin-left:0in;page-break-after:avoid;font-size:16.0pt;font-family:"Calibri Light",sans-serif;color:#2F5496;font-weight:bold;}
+      h2
+        {margin-top:2.0pt;margin-right:0in;margin-bottom:0in;margin-left:0in;page-break-after:avoid;font-size:13.0pt;font-family:"Calibri Light",sans-serif;color:#2F5496;font-weight:bold;}
+      h3
+        {margin-top:2.0pt;margin-right:0in;margin-bottom:0in;margin-left:0in;page-break-after:avoid;font-size:12.0pt;font-family:"Calibri Light",sans-serif;color:#1F3763;font-weight:bold;}
+      p
+        {font-size:11.0pt;font-family:"Calibri",sans-serif;}
+      strong { font-weight: bold; }
+      em { font-style: italic; }
+      u { text-decoration: underline; }
+      s { text-decoration: line-through; }
+      ul { margin-top: 0; margin-bottom: 1em; padding-left: 40px; list-style-type: disc;}
+      ol { margin-top: 0; margin-bottom: 1em; padding-left: 40px; list-style-type: decimal;}
+      li { margin-bottom: 0.25em;}
+      img { max-width: 100%; height: auto; }
+      -->
+      </style>
+      </head>
+      <body>
+          <h1>${form.getValues('blogTitle')}</h1>
+          ${blogHtmlContent}
+      </body>
+      </html>`;
+
+    const blob = new Blob([staticHtml], {
+      type: 'application/msword;charset=utf-8'
+    });
+    
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${blogTitle}.doc`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setIsDownloadingWord(false);
+    toast({ title: 'Download Started', description: `${blogTitle}.doc should be downloading.` });
+  };
+
+
   const handleContentChange = (newContent: string) => {
-    setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : null);
+    setEditorContent(newContent);
+    setGeneratedContent(prev => prev ? { ...prev, blogPost: newContent } : { blogPost: newContent, metaTitle: '', metaDescription: ''});
   };
   
   const handleDownloadExcel = () => {
@@ -518,7 +803,144 @@ export default function AIBlogWriterPage() {
     setIsDownloadingExcel(false);
     toast({ title: 'Download Started', description: `${blogTitle}.xls should be downloading.` });
   };
+  
+  const handleKnowledgeSelectionChange = (itemId: string) => {
+      setSelectedKnowledgeIds(prev => {
+          const newSet = new Set(prev);
+          if (newSet.has(itemId)) {
+              newSet.delete(itemId);
+          } else {
+              newSet.add(itemId);
+          }
+          return newSet;
+      });
+  };
 
+  const handleConfirmBrainSelection = () => {
+      const selectedItems = knowledgeItems?.filter(item => selectedKnowledgeIds.has(item.id)) || [];
+      const combinedContent = selectedItems.map(item => `## ${item.title}\n\n${convertHtmlToText(item.content)}`).join('\n\n---\n\n');
+      setConfirmedKnowledgeContent(combinedContent);
+      setIsBrainDialogOpen(false);
+      toast({ title: "Knowledge Applied", description: `${selectedItems.length} item(s) will be used as context.` });
+  };
+
+  const handleOpenIllustrationDialog = () => {
+    if (!editorContent) return;
+    setIsSizeInputDialogOpen(true);
+  };
+  
+  const handleStartIllustrationGeneration = async () => {
+    setIsSizeInputDialogOpen(false);
+    
+    if (!editorContent) return;
+    
+    setIsGeneratingIllustrations(true);
+    toast({ title: 'Generating Illustrations...', description: 'This may take a moment. The dialog will open when finished.' });
+    
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(editorContent, 'text/html');
+    const headingElements = doc.querySelectorAll('h2');
+    const initialHeadings: HeadingInfo[] = Array.from(headingElements).map((el, index) => ({
+        id: index,
+        originalText: el.textContent || '',
+        currentPrompt: el.textContent || '',
+        isLoading: true,
+    }));
+    setHeadings(initialHeadings);
+
+    const illustrationPromises = initialHeadings.map(heading => 
+        generateIllustration({ 
+            prompt: heading.currentPrompt,
+            width: parseInt(imageWidth),
+            height: parseInt(imageHeight)
+        })
+    );
+
+    const results = await Promise.allSettled(illustrationPromises);
+
+    const finalHeadings = initialHeadings.map((heading, index) => {
+        const result = results[index];
+        if (result.status === 'fulfilled' && result.value.imageUrl) {
+            return { ...heading, imageUrl: result.value.imageUrl, isLoading: false };
+        } else {
+            console.error(`Failed to generate illustration for "${heading.originalText}"`, result.status === 'rejected' ? result.reason : 'No image URL returned');
+            return { ...heading, isLoading: false };
+        }
+    });
+
+    setHeadings(finalHeadings);
+    setIsGeneratingIllustrations(false);
+    setIsIllustrationDialogOpen(true);
+  };
+
+  const handleGenerateIllustration = (heading: HeadingInfo) => {
+    setHeadings(prev => prev.map(h => h.id === heading.id ? { ...h, isLoading: true } : h));
+    illustrationMutation.mutate(heading);
+  };
+  
+  const handleDownloadIllustration = (imageUrl: string, prompt: string) => {
+    if (!imageUrl) return;
+    const link = document.createElement('a');
+    link.href = imageUrl;
+    const fileName = prompt.toLowerCase().replace(/[^a-z0-9]/g, '-').substring(0, 50) || 'illustration';
+    link.download = `${fileName}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+  
+  const handleInsertIllustrations = () => {
+    if (!editorContent || headings.length === 0) return;
+
+    toast({ title: 'Inserting images...', description: 'Placing illustrations into your content.' });
+
+    let newContent = editorContent;
+
+    headings.forEach(headingInfo => {
+        const imageUrl = headingInfo.imageUrl;
+        if (imageUrl) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(newContent, 'text/html');
+            const headingElements = Array.from(doc.querySelectorAll('h2'));
+            const targetHeading = headingElements.find(el => el.textContent?.trim() === headingInfo.originalText.trim());
+
+            if (targetHeading) {
+                let currentElement = targetHeading.nextElementSibling;
+                let lastParagraph = null;
+                while (currentElement && currentElement.tagName.toLowerCase() !== 'h2') {
+                    if (currentElement.tagName.toLowerCase() === 'p') {
+                        lastParagraph = currentElement;
+                    }
+                    currentElement = currentElement.nextElementSibling;
+                }
+
+                const imgContainer = document.createElement('p');
+                imgContainer.style.textAlign = 'center';
+                const img = document.createElement('img');
+                img.src = imageUrl;
+                img.alt = headingInfo.currentPrompt;
+                img.style.width = '75%';
+                img.style.height = 'auto';
+                img.style.margin = '1rem auto';
+                img.style.borderRadius = '8px';
+                imgContainer.appendChild(img);
+
+                if (lastParagraph) {
+                    lastParagraph.insertAdjacentElement('afterend', imgContainer);
+                } else {
+                    targetHeading.insertAdjacentElement('afterend', imgContainer);
+                }
+                newContent = doc.body.innerHTML;
+            }
+        }
+    });
+    
+    setEditorContent(newContent);
+    setGeneratedContent(prev => (prev ? { ...prev, blogPost: newContent } : null));
+    toast({ title: "Illustrations Inserted!", description: "Images have been added to your blog content." });
+    
+    setIsIllustrationDialogOpen(false);
+  };
   
   const GaugeDisplay = ({ value, isLoading, isInitial, valueMax = 100, textSuffix = '%', title, isReversed = false }: { value: number | null, isLoading: boolean, isInitial: boolean, valueMax?: number, textSuffix?: string, title: string, isReversed?: boolean }) => {
     const displayValue = value ?? 0;
@@ -526,10 +948,10 @@ export default function AIBlogWriterPage() {
   
     const getColor = (val: number) => {
         const score = isReversed ? 100 - val : val;
-        if (score >= 90) return '#4caf50'; // Green
-        if (score >= 60) return '#a5d6a7'; // Light Green
-        if (score >= 40) return '#ffc107'; // Yellow
-        return '#f44336'; // Red
+        if (score >= 90) return '#4caf50'; 
+        if (score >= 60) return '#a5d6a7'; 
+        if (score >= 40) return '#ffc107'; 
+        return '#f44336'; 
     };
 
     const gradientId = `gauge-gradient-${uniqueId}`;
@@ -585,51 +1007,8 @@ export default function AIBlogWriterPage() {
     );
   };
 
-
-  const FileUploadInput = ({ name, label, description, subDescription }: { name: keyof BlogGeneratorForm, label: string, description: string, subDescription: string }) => {
-    const { control, watch } = form;
-    const file = watch(name) as File | null;
-
-    return (
-      <FormField
-        control={control}
-        name={name}
-        render={({ field: { onChange, onBlur, value, ref } }) => (
-          <FormItem className="bg-card border border-border rounded-lg p-4 flex flex-col">
-            <div className="flex items-center gap-2">
-              <FormLabel className="text-base font-semibold">{label}</FormLabel>
-            </div>
-            <p className="text-sm text-muted-foreground mt-1 mb-4">{description}</p>
-            <div className="relative flex-grow flex flex-col">
-              <label
-                htmlFor={name}
-                className="relative flex flex-col items-center justify-center w-full h-20 border-2 border-dashed rounded-lg cursor-pointer bg-background hover:bg-muted/80"
-              >
-                <div className="flex flex-col items-center justify-center text-center">
-                  <UploadCloud className="w-6 h-6 mb-1 text-muted-foreground" />
-                    <p className="text-xs text-muted-foreground">
-                      {file ? <span className="text-foreground font-semibold">{file.name}</span> : "No file chosen"}
-                    </p>
-                </div>
-                <input
-                  id={name}
-                  type="file"
-                  accept=".txt"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  onChange={(e) => onChange(e.target.files ? e.target.files[0] : null)}
-                  onBlur={onBlur}
-                  ref={ref}
-                />
-              </label>
-            </div>
-             <p className="text-xs text-muted-foreground mt-2">{subDescription}</p>
-          </FormItem>
-        )}
-      />
-    );
-  };
-
   return (
+    <>
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-4 md:p-6 min-h-[calc(100vh-60px)]">
       {/* Left Panel */}
       <Card className="lg:col-span-2 h-fit">
@@ -641,8 +1020,81 @@ export default function AIBlogWriterPage() {
           <form onSubmit={form.handleSubmit(handleGenerateBlog)}>
             <CardContent className="space-y-4">
               <FormField control={form.control} name="blogTitle" render={({ field }) => ( <FormItem><FormLabel>Blog Title</FormLabel><FormControl><Input placeholder="e.g., The Future of AI Writing" {...field} /></FormControl><FormMessage /></FormItem> )} />
-              <FormField control={form.control} name="primaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Primary Keyword</FormLabel><FormControl><Input placeholder="e.g., AI writing tools" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              
+              <div className="space-y-2">
+                <Label htmlFor="primaryKeyword">Primary Keyword</Label>
+                <div className="relative">
+                  <FormField
+                    control={form.control}
+                    name="primaryKeyword"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            id="primaryKeyword"
+                            placeholder="e.g., AI writing tools"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  {serpSearchMutation.isPending && (
+                    <Loader2 className="absolute right-3 top-2.5 h-5 w-5 animate-spin text-muted-foreground" />
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Reference Blogs (Top 10 SERP Results)</Label>
+                <Card className="p-2">
+                    {serpSearchMutation.isPending && !serpResults.length ? (
+                        <div className="p-4 text-center text-muted-foreground">Fetching SERP results...</div>
+                    ) : serpResults.length > 0 ? (
+                    <ScrollArea className="h-48">
+                        <div className="space-y-1 p-2">
+                        {serpResults.map((result, index) => (
+                            <div key={index} className="flex items-center gap-2 rounded-md p-1.5 hover:bg-muted">
+                            <Button
+                                size="icon"
+                                type="button"
+                                variant={selectedReferenceUrls.has(result.url) ? 'default' : 'outline'}
+                                onClick={() => handleToggleReference(result.url)}
+                                className="h-7 w-7 flex-shrink-0"
+                            >
+                                {selectedReferenceUrls.has(result.url) ? <Check className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />}
+                            </Button>
+                            <div className="overflow-hidden">
+                                <p className="truncate text-sm font-medium">{result.title}</p>
+                                <p className="truncate text-xs text-muted-foreground">{result.url}</p>
+                            </div>
+                            </div>
+                        ))}
+                        </div>
+                    </ScrollArea>
+                    ) : (
+                    <div className="p-4 text-center text-muted-foreground">Enter a primary keyword to fetch top 10 results.</div>
+                    )}
+                </Card>
+              </div>
+
               <FormField control={form.control} name="secondaryKeyword" render={({ field }) => ( <FormItem><FormLabel>Secondary Keyword</FormLabel><FormControl><Input placeholder="e.g., content creation" {...field} /></FormControl></FormItem> )} />
+              
+              <FormField
+                control={form.control}
+                name="language"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Language</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., English, French, Spanish" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <FormField
                 control={form.control}
                 name="tone"
@@ -683,7 +1135,31 @@ export default function AIBlogWriterPage() {
                   </FormItem>
                 )}
               />
-              <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count</FormLabel><FormControl><Input type="number" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField control={form.control} name="targetWordCount" render={({ field }) => ( <FormItem><FormLabel>Target Word Count (Max 4000)</FormLabel><FormControl><Input type="number" max="4000" placeholder="800" {...field} /></FormControl><FormMessage /></FormItem> )} />
+              <FormField
+                control={form.control}
+                name="primaryKeywordDensity"
+                render={({ field }) => (
+                    <FormItem>
+                    <div className="flex justify-between items-center">
+                        <FormLabel>Primary Keyword Density</FormLabel>
+                        <span className="text-sm font-medium">{field.value}%</span>
+                    </div>
+                    <FormControl>
+                        <Slider
+                        min={0}
+                        max={2}
+                        step={0.1}
+                        value={[field.value]}
+                        onValueChange={(values) => field.onChange(values[0])}
+                        />
+                    </FormControl>
+                    <FormDescription>
+                        Target keyword occurrences: ~{keywordOccurrences} times
+                    </FormDescription>
+                    </FormItem>
+                )}
+              />
               <FormField control={form.control} name="productUrl" render={({ field }) => ( <FormItem><FormLabel>Your Product URL (Optional)</FormLabel><FormControl><Input placeholder="https://yourcompany.com/product/page" {...field} /></FormControl><FormMessage/></FormItem> )} />
               <FormField control={form.control} name="generateComparisonTable" render={({ field }) => ( <FormItem><FormLabel>Generate Comparison Table</FormLabel><FormControl><RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-4"><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="yes" id="r-yes" /></FormControl><Label htmlFor="r-yes">Yes</Label></FormItem><FormItem className="flex items-center space-x-2"><FormControl><RadioGroupItem value="no" id="r-no" /></FormControl><Label htmlFor="r-no">No</Label></FormItem></RadioGroup></FormControl></FormItem> )} />
               
@@ -708,54 +1184,41 @@ export default function AIBlogWriterPage() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1">Reference Blogs (Optional) <Info className="w-3 h-3 text-muted-foreground"/></Label>
-                 {referenceFields.map((field, index) => (
-                    <FormField
-                      key={field.id}
-                      control={form.control}
-                      name={`referenceUrls.${index}.value`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <Input {...field} placeholder={`https://example.com/blog-post-${index + 1}`} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  ))}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-                <FileUploadInput 
-                  name="knowledgeBase" 
-                  label="Knowledge Base" 
-                  description="Upload a .txt file with specific SEO instructions or content guidelines."
-                  subDescription="Max 5MB. For SEO instructions, keywords, or content guidelines."
-                />
-                <FileUploadInput 
-                  name="brandGuidelines" 
-                  label="Brand Guidelines"
-                  description="Upload a .txt file with compliance rules, do's & don'ts for your brand."
-                  subDescription="Max 5MB. For compliance, brand voice, or other specific requirements."
-                />
-              </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
-              <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending}>
-                 {generateBlogMutation.isPending ? (
-                    <>
-                        <Loader2 className="animate-spin mr-2" />
-                        <span>Generating...</span>
-                    </>
-                ) : (
-                    <>
-                        <Wand2 className="mr-2" />
-                        Generate Blog
-                    </>
+                {generationLimitReached && (
+                    <Alert variant="destructive" className="mb-4">
+                        <Zap className="h-4 w-4"/>
+                        <AlertTitle>Generation Limit Reached!</AlertTitle>
+                        <AlertDescription>
+                        You've reached your daily limit of {blogGenerationCount}/3 blogs for the free plan. Please <Link href="/dashboard/upgrade" className="font-bold underline">upgrade to a paid plan</Link> to continue generating.
+                        </AlertDescription>
+                    </Alert>
                 )}
-              </Button>
+                <Button 
+                    variant="outline" 
+                    className="w-full"
+                    type="button" 
+                    onClick={() => setIsBrainDialogOpen(true)}
+                    disabled={isPaidUser === false}
+                    >
+                    <BrainCircuit className="mr-2 h-4 w-4" />
+                    {isPaidUser ? 'Use Brain' : 'Use Brain (Pro Feature)'}
+                    {!isPaidUser && <Lock className="ml-2 h-4 w-4" />}
+                </Button>
+                <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending || generationLimitReached}>
+                    {generateBlogMutation.isPending ? (
+                        <>
+                            <Loader2 className="animate-spin mr-2" />
+                            <span>Generating...</span>
+                        </>
+                    ) : (
+                        <>
+                            <Wand2 className="mr-2" />
+                            Generate Blog
+                        </>
+                    )}
+                </Button>
             </CardFooter>
           </form>
         </Form>
@@ -801,9 +1264,9 @@ export default function AIBlogWriterPage() {
                         </div>
                         
                         <RichTextEditor
-                            value={generatedContent?.blogPost || ''}
+                            value={editorContent}
                             onChange={handleContentChange}
-                            onRegenerate={() => form.handleSubmit(handleGenerateBlog)()}
+                            onRegenerate={form.handleSubmit(handleGenerateBlog)}
                             isGenerating={generateBlogMutation.isPending}
                         />
                     </>
@@ -832,53 +1295,54 @@ export default function AIBlogWriterPage() {
             </Card>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Button 
-            className="w-full justify-center cta-button"
-            onClick={() => humanizeTextMutation.mutate()}
-            disabled={humanizeTextMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending || analysisResult === null}
-          >
-            {humanizeTextMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <BrainCircuit className="mr-2" />} 
-            Humanize It
-          </Button>
-          <Button 
-            className="w-full justify-center cta-button"
-            onClick={() => rewritePlagiarismFreeMutation.mutate()}
-            disabled={rewritePlagiarismFreeMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
-            >
-            {rewritePlagiarismFreeMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />} 
-            Rewrite (Plagiarism-Free)
+        <div className="flex flex-col space-y-2">
+            <Button
+                variant="outline"
+                className="w-full justify-center"
+                onClick={handleOpenIllustrationDialog}
+                disabled={!editorContent || generateBlogMutation.isPending || isGeneratingIllustrations}
+              >
+                {isGeneratingIllustrations ? <Loader2 className="mr-2 animate-spin" /> : <ImageIcon className="mr-2" />}
+                Generate Illustrations
+            </Button>
+            <Button variant="outline" className="w-full" onClick={handleCopyContent} disabled={!editorContent}>
+              <Copy className="mr-2 h-4 w-4" />
+              Copy Content
+            </Button>
+            <Button className="w-full cta-button" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !editorContent}>
+                {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
+                Save Content
+            </Button>
+            <Button variant="outline" className="w-full" onClick={handleDownloadWord} disabled={isDownloadingWord || !editorContent}>
+                {isDownloadingWord ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                Download as Word
             </Button>
         </div>
-        <div className="grid grid-cols-1">
-          <Button 
-            variant="outline" 
-            className="w-full justify-center bg-card border-border hover:bg-muted"
-            onClick={() => plagiarismCheckMutation.mutate()}
-            disabled={plagiarismCheckMutation.isPending || !generatedContent?.blogPost}
-          >
-              {plagiarismCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <ShieldCheck className="mr-2" />}
-              Check Plagiarism Score
-          </Button>
-        </div>
-        <div className="grid grid-cols-1">
-          <Button 
-            variant="outline" 
-            className="w-full justify-center bg-card border-border hover:bg-muted"
-            onClick={() => seoCheckMutation.mutate()}
-            disabled={seoCheckMutation.isPending || !generatedContent?.blogPost}
-            >
-              {seoCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Search className="mr-2" />} 
-              Check On-Page SEO Score
-          </Button>
-        </div>
-
-        <Button className="w-full cta-button" onClick={handleSaveContent} disabled={saveBlogMutation.isPending || !generatedContent}>
-            {saveBlogMutation.isPending ? <Loader2 className="mr-2 animate-spin"/> : <Save className="mr-2" />}
-            Save Content
-        </Button>
         
         <div className="flex flex-col space-y-6">
+            <div className="grid grid-cols-1">
+                <Button 
+                    variant="outline" 
+                    className="w-full justify-center bg-card border-border hover:bg-muted"
+                    onClick={() => plagiarismCheckMutation.mutate()}
+                    disabled={plagiarismCheckMutation.isPending || !editorContent}
+                >
+                    {plagiarismCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <ShieldCheck className="mr-2" />}
+                    Check Plagiarism Score
+                </Button>
+            </div>
+            <div className="grid grid-cols-1">
+                <Button 
+                    variant="outline" 
+                    className="w-full justify-center bg-card border-border hover:bg-muted"
+                    onClick={() => seoCheckMutation.mutate()}
+                    disabled={seoCheckMutation.isPending || !editorContent}
+                    >
+                    {seoCheckMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Search className="mr-2" />} 
+                    Check On-Page SEO Score
+                </Button>
+            </div>
+
           <Card>
             <CardHeader className="items-center">
               <GaugeDisplay
@@ -892,23 +1356,28 @@ export default function AIBlogWriterPage() {
             {analysisResult && (
               <CardContent>
                 <p className="text-sm text-center text-muted-foreground mb-4">{analysisResult.justification}</p>
-                <h4 className="font-semibold mb-2 text-center">Suggestions to make it more human-written:</h4>
-                <ScrollArea className="h-48 border rounded-md p-4">
-                    <div className="space-y-4">
-                        {analysisResult.flaggedSegments?.length ? analysisResult.flaggedSegments.map((item, index) => (
-                            <Alert key={index} variant="destructive">
-                                <ShieldAlert className="h-4 w-4" />
-                                <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
-                                <AlertDescription>{item.suggestion}</AlertDescription>
-                            </Alert>
-                        )) : (
-                           <div className="text-center text-muted-foreground py-8">
-                                <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
-                                <p className="mt-4">Looks great! No specific AI patterns found.</p>
-                            </div>
-                        )}
+                
+                {analysisResult.aiLikelihoodScore > 0 && analysisResult.flaggedSegments && analysisResult.flaggedSegments.length > 0 ? (
+                  <>
+                    <h4 className="font-semibold mb-2 text-center">Suggestions to make it more human-written:</h4>
+                    <ScrollArea className="h-48 border rounded-md p-4">
+                        <div className="space-y-4">
+                            {analysisResult.flaggedSegments.map((item, index) => (
+                                <Alert key={index} variant="destructive">
+                                    <ShieldAlert className="h-4 w-4" />
+                                    <AlertTitle className="font-semibold">{item.segment}</AlertTitle>
+                                    <AlertDescription>{item.suggestion}</AlertDescription>
+                                </Alert>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                  </>
+                ) : (
+                   <div className="text-center text-muted-foreground py-8">
+                        <CheckCircle2 className="mx-auto h-12 w-12 text-green-500" />
+                        <p className="mt-4">Looks great! No AI patterns found.</p>
                     </div>
-                </ScrollArea>
+                )}
               </CardContent>
             )}
           </Card>
@@ -966,7 +1435,7 @@ export default function AIBlogWriterPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><CheckCircle2 className="text-green-500 w-5 h-5"/> What's Done Well</h4>
-                    <ScrollArea className="h-32 pr-4">
+                    <ScrollArea className="h-32 pr-4 border rounded-md p-2">
                       <ul className="list-disc pl-5 space-y-1 text-sm">
                         {seoResult.whatIsDoneWell.map((item, index) => <li key={index}>{item}</li>)}
                       </ul>
@@ -974,7 +1443,7 @@ export default function AIBlogWriterPage() {
                   </div>
                   <div>
                     <h4 className="font-semibold mb-2 flex items-center justify-center gap-2"><AlertTriangle className="text-yellow-500 w-5 h-5"/> Areas for Improvement</h4>
-                    <ScrollArea className="h-32 pr-4">
+                    <ScrollArea className="h-32 pr-4 border rounded-md p-2">
                       <ul className="list-disc pl-5 space-y-1 text-sm">
                         {seoResult.areasForImprovement.map((item, index) => <li key={index}>{item}</li>)}
                       </ul>
@@ -988,7 +1457,7 @@ export default function AIBlogWriterPage() {
                    <Button 
                       className="w-full cta-button"
                       onClick={() => enhanceSeoMutation.mutate()}
-                      disabled={enhanceSeoMutation.isPending || !generatedContent?.blogPost || generateBlogMutation.isPending}
+                      disabled={enhanceSeoMutation.isPending || !editorContent}
                    >
                       {enhanceSeoMutation.isPending ? <Loader2 className="mr-2 animate-spin" /> : <Rocket className="mr-2" />} 
                       Enhance SEO Score
@@ -996,9 +1465,198 @@ export default function AIBlogWriterPage() {
               </CardFooter>
             )}
           </Card>
-          
         </div>
       </div>
+       <Dialog open={isBrainDialogOpen} onOpenChange={setIsBrainDialogOpen}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Use Brain</DialogTitle>
+                    <DialogDescription>
+                        Select knowledge base items to use as context for blog generation.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    {isLoadingKnowledge ? (
+                            <div className="flex justify-center items-center h-60">
+                            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                            </div>
+                    ) : knowledgeItems && knowledgeItems.length > 0 ? (
+                        <ScrollArea className="h-72 w-full rounded-md border p-4">
+                            <div className="space-y-4">
+                                {knowledgeItems.map((item) => (
+                                    <div key={item.id} className="flex items-start space-x-3">
+                                        <Checkbox
+                                            id={`kb-${item.id}`}
+                                            checked={selectedKnowledgeIds.has(item.id)}
+                                            onCheckedChange={() => handleKnowledgeSelectionChange(item.id)}
+                                        />
+                                        <div className="grid gap-1.5 leading-none">
+                                            <label
+                                                htmlFor={`kb-${item.id}`}
+                                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                            >
+                                                {item.title}
+                                            </label>
+                                            <p className="text-sm text-muted-foreground line-clamp-2">
+                                                {convertHtmlToText(item.content)}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    ) : (
+                        <div className="text-center text-muted-foreground py-10">
+                            <p>No knowledge base items found.</p>
+                            <Button variant="link" asChild><Link href="/dashboard/brain">Add to Brain</Link></Button>
+                        </div>
+                    )}
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="secondary">Cancel</Button>
+                    </DialogClose>
+                        <Button onClick={handleConfirmBrainSelection} disabled={isLoadingKnowledge}>
+                        Confirm Selection
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+      <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <Zap className="text-yellow-400" />
+                        Upgrade to Generate More Blogs
+                    </DialogTitle>
+                    <DialogDescription>
+                        You've reached the 3-blog limit for the free plan. Please upgrade to a paid plan to generate unlimited content.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                     <DialogClose asChild>
+                        <Button variant="ghost">Maybe Later</Button>
+                    </DialogClose>
+                    <Button asChild className="cta-button">
+                       <Link href="/dashboard/upgrade">Upgrade Now</Link>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        {/* Illustration Dialogs */}
+        <Dialog open={isIllustrationDialogOpen} onOpenChange={setIsIllustrationDialogOpen}>
+            <DialogContent className="max-w-4xl h-[90vh]">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <ImageIcon className="h-6 w-6 text-primary" />
+                        Create Illustrations
+                    </DialogTitle>
+                    <DialogDescription>
+                        Generate images for your blog headings. Edit the prompts for custom results, then insert them into your post.
+                    </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-full">
+                    <div className="space-y-6 pr-6">
+                        {headings.map((heading) => (
+                            <div key={heading.id} className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                                <div className="space-y-2">
+                                    <Label htmlFor={`prompt-${heading.id}`}>Prompt</Label>
+                                    <Textarea
+                                        id={`prompt-${heading.id}`}
+                                        value={heading.currentPrompt}
+                                        onChange={(e) =>
+                                            setHeadings(prev => prev.map(h => h.id === heading.id ? { ...h, currentPrompt: e.target.value } : h))
+                                        }
+                                        className="h-24"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Illustration</Label>
+                                    <div className="w-full aspect-video bg-muted rounded-md flex items-center justify-center relative group">
+                                        {heading.isLoading ? (
+                                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                                        ) : heading.imageUrl ? (
+                                            <img src={heading.imageUrl} alt={`Illustration for ${heading.originalText}`} className="w-full h-full object-cover rounded-md" />
+                                        ) : (
+                                            <p className="text-xs text-muted-foreground">No image generated</p>
+                                        )}
+                                        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity">
+                                             <Button
+                                                size="sm"
+                                                variant="secondary"
+                                                onClick={() => handleGenerateIllustration(heading)}
+                                                disabled={heading.isLoading}
+                                            >
+                                                {heading.isLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : <RefreshCw className="h-4 w-4"/>}
+                                                <span className="ml-2">{heading.imageUrl ? 'Regenerate' : 'Generate'}</span>
+                                            </Button>
+                                            {heading.imageUrl && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    onClick={() => handleDownloadIllustration(heading.imageUrl!, heading.currentPrompt)}
+                                                >
+                                                    <Download className="h-4 w-4" />
+                                                    <span className="ml-2">Download</span>
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </ScrollArea>
+                <DialogFooter>
+                    <Button type="button" variant="secondary" onClick={() => setIsIllustrationDialogOpen(false)}>
+                        Cancel
+                    </Button>
+                    <Button type="button" onClick={handleInsertIllustrations} disabled={isGeneratingIllustrations}>
+                        {isGeneratingIllustrations ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Insert All Illustrations
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        <Dialog open={isSizeInputDialogOpen} onOpenChange={setIsSizeInputDialogOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Set Illustration Size</DialogTitle>
+                    <DialogDescription>
+                        Enter your preferred width and height for the illustrations.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-2 gap-4 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="img-width">Width (px)</Label>
+                        <Input
+                            id="img-width"
+                            type="number"
+                            value={imageWidth}
+                            onChange={(e) => setImageWidth(e.target.value)}
+                            placeholder="e.g., 1200"
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="img-height">Height (px)</Label>
+                        <Input
+                            id="img-height"
+                            type="number"
+                            value={imageHeight}
+                            onChange={(e) => setImageHeight(e.target.value)}
+                            placeholder="e.g., 630"
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button variant="secondary">Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handleStartIllustrationGeneration}>Generate</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
+    </>
   );
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -8,7 +7,7 @@ import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { discoverSeoKeywords } from '@/ai/flows/discover-seo-keywords';
 import type { DiscoverSeoKeywordsOutput, KeywordSuggestion, CountryVolume, TrendDataPoint } from '@/ai/types';
-import { addSavedKeyword, getIsSubscribed, checkAndIncrementUsage, getDailyUsage } from '@/lib/firebase/firestoreService';
+import { addSavedKeyword } from '@/lib/firebase/firestoreService';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

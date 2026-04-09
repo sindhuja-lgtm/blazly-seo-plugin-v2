@@ -40,10 +40,10 @@ You must provide the following information:
 6.  **searchTrend**: An array of 12 data points representing the search trend for the last 12 months. Each point should have:
     *   'month': The month in "MMM" format (e.g., "Jan", "Feb").
     *   'volume': An estimated search volume for that month. The volume should show realistic trends (e.g., seasonality for some keywords). The most recent month in the list should correspond to the last full month from today.
-7.  **relatedKeywords**: A list of 10-15 related keyword suggestions. For each, provide:
+7.  **relatedKeywords**: A list of 30-40 related keyword suggestions. For each, provide:
     *   'keyword': The keyword phrase.
     *   'avgMonthlySearches': An estimated monthly search volume range (e.g., '1K - 10K').
-    *   'competition': 'Low', 'Medium', or 'High'.
+    *   'competition': This MUST be one of: 'Low', 'Medium', or 'High'.
 
 Analyze the keyword "{{topic}}" and return the full analysis in the specified JSON format.
 `,

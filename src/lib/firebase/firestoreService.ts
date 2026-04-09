@@ -1,4 +1,3 @@
-
 import {
   getFirestore,
   collection,
@@ -15,6 +14,8 @@ import {
   Timestamp,
   runTransaction,
   setDoc,
+  arrayUnion,
+  or,
 } from 'firebase/firestore';
 import { app } from '@/lib/firebase';
 import type { Blog } from '@/types/blog';
@@ -36,9 +37,11 @@ const knowledgeBaseCollection = collection(db, 'knowledge_base_items');
 const subscriptionsCollection = collection(db, 'subscriptions');
 const dailyUsageCollection = collection(db, 'daily_usage');
 const usersCollection = collection(db, 'users');
-const licenseKeysCollection = collection(db, 'licenseKeys');
+const appsumoSignupsCollection = collection(db, 'appsumo_signups');
+const workspacesCollection = collection(db, 'workspaces');
 
-// Create a new blog post
+// --- Blog Functions ---
+
 export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
   const docRef = await addDoc(blogsCollection, {
     ...blogData,
@@ -49,7 +52,6 @@ export const addBlogPost = async (blogData: Partial<Omit<Blog, 'id' | 'createdAt
   return docRef.id;
 };
 
-// Get all blog posts for a user
 export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
   const q = query(blogsCollection, where('userId', '==', userId));
   const querySnapshot = await getDocs(q);
@@ -59,16 +61,13 @@ export const getUserBlogPosts = async (userId: string): Promise<Blog[]> => {
     blogs.push({
       id: doc.id,
       ...data,
-      // Convert Firestore Timestamps to Date objects
       createdAt: data.createdAt?.toDate(),
       updatedAt: data.updatedAt?.toDate(),
     } as Blog);
   });
-  // Sort on the client-side to avoid needing a composite index
   return blogs.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
-// Get a single blog post by ID
 export const getBlogPost = async (blogId: string): Promise<Blog | null> => {
   if (!blogId) return null;
   const docRef = doc(db, 'blogs', blogId);
@@ -82,13 +81,10 @@ export const getBlogPost = async (blogId: string): Promise<Blog | null> => {
       createdAt: data.createdAt?.toDate(),
       updatedAt: data.updatedAt?.toDate(),
     } as Blog;
-  } else {
-    console.error(`No blog post found with id: ${blogId}`);
-    return null;
   }
+  return null;
 };
 
-// Update a blog post
 export const updateBlogPost = async (blogId: string, dataToUpdate: Partial<Omit<Blog, 'id' | 'createdAt' | 'updatedAt'>>) => {
   const docRef = doc(db, 'blogs', blogId);
   await updateDoc(docRef, {
@@ -97,13 +93,88 @@ export const updateBlogPost = async (blogId: string, dataToUpdate: Partial<Omit<
   });
 };
 
-// Delete a blog post
 export const deleteBlogPost = async (blogId: string) => {
   const docRef = doc(db, 'blogs', blogId);
   await deleteDoc(docRef);
 };
 
-// Create a new saved keyword
+// --- Workspace Functions ---
+
+export interface Workspace {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: Date;
+  participants?: string[];
+}
+
+export const addWorkspace = async (workspaceData: { userId: string; name: string }) => {
+  const docRef = await addDoc(workspacesCollection, {
+    ...workspaceData,
+    participants: [workspaceData.userId],
+    createdAt: serverTimestamp(),
+  });
+  return docRef.id;
+};
+
+export const getUserWorkspaces = async (userId: string): Promise<Workspace[]> => {
+  const q = query(
+    workspacesCollection,
+    or(where('userId', '==', userId), where('participants', 'array-contains', userId))
+  );
+  const querySnapshot = await getDocs(q);
+  const workspaces: Workspace[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    workspaces.push({
+      id: doc.id,
+      ...data,
+      createdAt: data.createdAt?.toDate() || new Date(),
+    } as Workspace);
+  });
+  return workspaces.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+};
+
+export const getWorkspace = async (workspaceId: string): Promise<Workspace | null> => {
+  const docRef = doc(db, 'workspaces', workspaceId);
+  const docSnap = await getDoc(docRef);
+  if (docSnap.exists()) {
+    const data = docSnap.data();
+    return { id: docSnap.id, ...data, createdAt: data.createdAt?.toDate() } as Workspace;
+  }
+  return null;
+};
+
+export const joinWorkspace = async (workspaceId: string, userId: string) => {
+  const docRef = doc(db, 'workspaces', workspaceId);
+  await updateDoc(docRef, {
+    participants: arrayUnion(userId)
+  });
+};
+
+export const deleteWorkspace = async (workspaceId: string) => {
+  const docRef = doc(db, 'workspaces', workspaceId);
+  await deleteDoc(docRef);
+};
+
+export const getWorkspaceBlogs = async (workspaceId: string): Promise<Blog[]> => {
+  const q = query(blogsCollection, where('workspaceId', '==', workspaceId));
+  const querySnapshot = await getDocs(q);
+  const blogs: Blog[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    blogs.push({
+      id: doc.id,
+      ...data,
+      createdAt: data.createdAt?.toDate(),
+      updatedAt: data.updatedAt?.toDate(),
+    } as Blog);
+  });
+  return blogs;
+};
+
+// --- Keyword Functions ---
+
 export const addSavedKeyword = async (keywordData: Omit<SavedKeyword, 'id' | 'createdAt'>) => {
   const docRef = await addDoc(savedKeywordsCollection, {
     ...keywordData,
@@ -112,7 +183,6 @@ export const addSavedKeyword = async (keywordData: Omit<SavedKeyword, 'id' | 'cr
   return docRef.id;
 };
 
-// Get all saved keywords for a user
 export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> => {
   const q = query(savedKeywordsCollection, where('userId', '==', userId));
   const querySnapshot = await getDocs(q);
@@ -128,13 +198,9 @@ export const getSavedKeywords = async (userId: string): Promise<SavedKeyword[]> 
       createdAt: data.createdAt?.toDate(),
     } as SavedKeyword);
   });
-
-  // Sort by createdAt date in descending order on the client-side
   return keywords.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 };
 
-
-// Delete a saved keyword
 export const deleteSavedKeyword = async (keywordId: string) => {
     const docRef = doc(db, 'saved_keywords', keywordId);
     await deleteDoc(docRef);
@@ -142,7 +208,6 @@ export const deleteSavedKeyword = async (keywordId: string) => {
 
 // --- Strategy Functions ---
 
-// Define the type for saving a strategy, which is the output of the generation flow plus a userId
 export type SavedStrategy = Strategy & {
     id?: string;
     userId: string;
@@ -151,7 +216,6 @@ export type SavedStrategy = Strategy & {
 };
 export type { Topic };
 
-// Create a new saved strategy
 export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 'createdAt'>): Promise<string> => {
     const docRef = await addDoc(savedStrategiesCollection, {
         ...strategyData,
@@ -160,23 +224,36 @@ export const addSavedStrategy = async (strategyData: Omit<SavedStrategy, 'id' | 
     return docRef.id;
 };
 
-// Get all saved strategies for a user
 export const getSavedStrategies = async (userId: string): Promise<SavedStrategy[]> => {
     const q = query(savedStrategiesCollection, where('userId', '==', userId));
     const querySnapshot = await getDocs(q);
     const strategies: SavedStrategy[] = [];
+    const defaultDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
     querySnapshot.forEach((doc) => {
         const data = doc.data();
+        if (data.pillarTopic && !data.pillarTopic.publishDate) {
+            data.pillarTopic.publishDate = defaultDate;
+        }
+        if (data.clusterTopics && Array.isArray(data.clusterTopics)) {
+            data.clusterTopics.forEach((topic: any) => {
+                if (topic && !topic.publishDate) {
+                    topic.publishDate = defaultDate;
+                }
+            });
+        }
+        const parsedStrategy = GenerateContentStrategyOutputSchema.parse(data);
         strategies.push({
             id: doc.id,
-            ...data,
+            ...parsedStrategy,
+            userId: data.userId,
+            keyword: data.keyword,
             createdAt: data.createdAt?.toDate(),
-        } as SavedStrategy);
+        });
     });
     return strategies.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
-// Get a single saved strategy
 export const getSavedStrategy = async (strategyId: string): Promise<SavedStrategy | null> => {
   if (!strategyId) return null;
   const docRef = doc(db, 'saved_strategies', strategyId);
@@ -192,26 +269,18 @@ export const getSavedStrategy = async (strategyId: string): Promise<SavedStrateg
   return null;
 }
 
-// Delete a saved strategy
 export const deleteSavedStrategy = async (strategyId: string): Promise<void> => {
     const docRef = doc(db, 'saved_strategies', strategyId);
     await deleteDoc(docRef);
 };
 
-
 // --- Deploy Functions ---
 
-export type Deploy = {
+export type Deploy = SavedStrategy & {
     id: string;
-    userId: string;
     strategyId: string;
-    keyword: string;
-    pillarTopic: Topic;
-    clusterTopics: Topic[];
-    createdAt: Date;
 };
 
-// Create a new deploy document from a strategy
 export const addDeploy = async (strategy: SavedStrategy): Promise<string> => {
     if (!strategy.id || !strategy.userId) {
         throw new Error("Strategy must have an ID and userId to be deployed.");
@@ -222,14 +291,16 @@ export const addDeploy = async (strategy: SavedStrategy): Promise<string> => {
         keyword: strategy.keyword,
         pillarTopic: strategy.pillarTopic,
         clusterTopics: strategy.clusterTopics,
+        rankingProbability: strategy.rankingProbability,
+        strategySummary: strategy.strategySummary,
+        competition: strategy.competition,
+        language: strategy.language,
         createdAt: serverTimestamp(),
     };
     const docRef = await addDoc(deploysCollection, deployData);
     return docRef.id;
 };
 
-
-// Get a single deploy document
 export const getDeploy = async (deployId: string): Promise<Deploy | null> => {
     if (!deployId) return null;
     const docRef = doc(db, 'deploys', deployId);
@@ -241,9 +312,8 @@ export const getDeploy = async (deployId: string): Promise<Deploy | null> => {
             ...data,
             createdAt: data.createdAt?.toDate(),
         } as Deploy;
-    } else {
-        throw new Error(`Deployment document not found for ID: ${deployId}`);
     }
+    return null;
 };
 
 // --- Integration Functions ---
@@ -270,20 +340,6 @@ export const getIntegrations = async (userId: string): Promise<Integration[]> =>
     return integrations;
 };
 
-export const getIntegration = async (integrationId: string): Promise<Integration | null> => {
-    const docRef = doc(db, 'integrations', integrationId);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-        const data = docSnap.data();
-        return {
-            id: docSnap.id,
-            ...data,
-            createdAt: data.createdAt.toDate(),
-        } as Integration;
-    }
-    return null;
-};
-
 export const updateIntegration = async (integrationId: string, credentials: Integration['credentials']) => {
     const docRef = doc(db, 'integrations', integrationId);
     await updateDoc(docRef, {
@@ -296,7 +352,6 @@ export const deleteIntegration = async (integrationId: string): Promise<void> =>
     const docRef = doc(db, 'integrations', integrationId);
     await deleteDoc(docRef);
 };
-
 
 // --- Knowledge Base Functions ---
 
@@ -322,7 +377,6 @@ export const getKnowledgeBaseItems = async (userId: string): Promise<KnowledgeBa
         updatedAt: data.updatedAt?.toDate(),
       } as KnowledgeBaseItem);
     });
-    // Sort client-side to avoid needing a composite index in Firestore
     return items.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 };
 
@@ -331,32 +385,115 @@ export const deleteKnowledgeBaseItem = async (itemId: string): Promise<void> => 
     await deleteDoc(docRef);
 };
 
-// --- Subscription Functions ---
-export const addUserSubscription = async (subscriptionData: Omit<Subscription, 'id' | 'createdAt'>): Promise<string> => {
-    const docRef = await addDoc(subscriptionsCollection, {
-      ...subscriptionData,
-      createdAt: serverTimestamp(),
-    });
-    return docRef.id;
-};
-
-export const getIsSubscribed = async (userId: string | undefined, userEmail: string | null | undefined): Promise<boolean> => {
-    return true; // Return true for everyone to remove restrictions
-};
-
 // --- User Profile Functions ---
 export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
     if (!userId) return null;
     const docRef = doc(db, 'users', userId);
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
-        return docSnap.data() as UserProfile;
+        const data = docSnap.data();
+        return {
+            id: docSnap.id,
+            ...data,
+            trialStartDate: data.trialStartDate?.toDate(),
+            trialEndDate: data.trialEndDate?.toDate(),
+            updatedAt: data.updatedAt?.toDate(),
+        } as UserProfile;
     }
     return null;
 };
 
 export const updateUserProfile = async (userId: string, data: Partial<UserProfile>): Promise<void> => {
     const docRef = doc(db, 'users', userId);
-    // Use set with merge:true to create the doc if it doesn't exist, or update it if it does.
     await setDoc(docRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+};
+
+// --- Usage Tracking Functions ---
+export const getDailyUsage = async (userId: string): Promise<{ blogGenerations: number }> => {
+    if (!userId) return { blogGenerations: 0 };
+    const today = new Date().toISOString().split('T')[0];
+    const usageDocId = `${userId}_${today}`;
+    const docRef = doc(db, 'daily_usage', usageDocId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        return { blogGenerations: docSnap.data().blogGenerations || 0 };
+    }
+    return { blogGenerations: 0 };
+};
+
+export const checkAndIncrementUsage = async (userId: string, usageType: 'blogGenerations', limit: number): Promise<void> => {
+    const today = new Date().toISOString().split('T')[0];
+    const usageDocId = `${userId}_${today}`;
+    const docRef = doc(db, 'daily_usage', usageDocId);
+    try {
+        await runTransaction(db, async (transaction) => {
+            const usageDoc = await transaction.get(docRef);
+            if (!usageDoc.exists()) {
+                transaction.set(docRef, {
+                    userId: userId,
+                    date: today,
+                    [usageType]: 1,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                });
+            } else {
+                const currentUsage = usageDoc.data()[usageType] || 0;
+                if (currentUsage >= limit) {
+                    throw new Error("Usage limit reached for today.");
+                }
+                transaction.update(docRef, {
+                    [usageType]: currentUsage + 1,
+                    updatedAt: serverTimestamp(),
+                });
+            }
+        });
+    } catch (error: any) {
+        throw error;
+    }
+};
+
+// --- Subscription and Stripe Management ---
+const STRIPE_PRICE_TO_PLAN_ID: Record<string, 'standard' | 'pro'> = {
+    'price_1SoJa2Bb9vurwv8FschJLMYV': 'standard',
+    'price_1SoJayBb9vurwv8FAZzqTTqL': 'standard',
+    'price_1SoLGYBb9vurwv8Fhu51r5Wd': 'pro',
+    'price_1SoJcMBb9vurwv8Ftm7EIhYp': 'pro',
+};
+
+export const manageUserSubscription = async ({
+  userId,
+  stripeCustomerId,
+  stripeSubscriptionId,
+  isSubscribed,
+  planId,
+}: {
+  userId?: string;
+  stripeCustomerId?: string;
+  stripeSubscriptionId: string;
+  isSubscribed: boolean;
+  planId?: string;
+}) => {
+  let internalUserId = userId;
+  if (!internalUserId) {
+    const q = query(usersCollection, where('stripeSubscriptionId', '==', stripeSubscriptionId));
+    const querySnapshot = await getDocs(q);
+    if (querySnapshot.empty) return;
+    internalUserId = querySnapshot.docs[0].id;
+  }
+  const userDocRef = doc(db, 'users', internalUserId);
+  const dataToUpdate: Partial<UserProfile> = {
+    isPaid: isSubscribed,
+    stripeSubscriptionId: stripeSubscriptionId,
+    planId: planId ? STRIPE_PRICE_TO_PLAN_ID[planId] : undefined,
+    trialStatus: 'trial_expired',
+  };
+  if (stripeCustomerId) dataToUpdate.stripeCustomerId = stripeCustomerId;
+  await setDoc(userDocRef, dataToUpdate, { merge: true });
+};
+
+export const activateAppSumoLicense = async (userId: string, licenseKey: string, tier: string): Promise<void> => {
+  const userRef = doc(db, 'users', userId);
+  const signupDocRef = doc(db, 'appsumo_signups', licenseKey);
+  await setDoc(signupDocRef, { userId, licenseKey, tier, activatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(userRef, { lifetimeTier: tier, isPaid: true, planId: 'pro', licenseKey, trialStatus: 'trial_expired' }, { merge: true });
 };

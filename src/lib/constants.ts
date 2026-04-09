@@ -1,0 +1,25 @@
+
+export const PRO_USERS = [
+  'thilaga@startuptn.in',
+  'sathish@startuptn.in',
+  'itskushal400@gmail.com',
+  'gappahub@gmail.com',
+  'seoworkup@gmail.com',
+  'netticasino247@gmail.com',
+  'minnellif@gmail.com',
+  'johnson.bryce@gmail.com',
+  'suffian.ahmed@gmail.com',
+  'kadambari@blazly.ai',
+  'jshreevs02@gmail.com',
+  'screege@gmail.com',
+  'jerry@swatle.ai',
+  'jerrytonsurya@gmail.com',
+  'sindhuja@blazly.ai',
+  'kartikey@cfcs.co.in',
+  'farhan@paperflite.com',
+  'betalingtester1@gmail.com',
+  'betalingtester2@gmail.com',
+  'betalingtester3@gmail.com',
+  'marc@righthereinteractive.com',
+  'nesaw99067@creteanu.com'
+];

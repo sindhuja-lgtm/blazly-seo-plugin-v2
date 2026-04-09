@@ -4,39 +4,37 @@
 
 @layer base {
   :root {
-    --background: 240 6% 10%; /* #1A1A1C */
-    --foreground: 0 0% 98%;
-    --card: 240 4% 13%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 6% 10%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 257 69% 61%;
+    --background: 220 40% 98%;
+    --foreground: 240 6% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 6% 10%;
+    --primary: 262 82% 16%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 4% 16%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 65%;
-    --accent: 200 95% 60%;
-    --accent-foreground: 240 6% 10%;
-    --destructive: 0 63% 31%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 257 69% 61%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 4% 16%;
-    --input: 240 4% 16%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
     --ring: 257 69% 61%;
-    --radius: 0.75rem;
-
-    --sidebar-background: 240 6% 10%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 257 69% 61%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 4% 16%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 240 4% 16%;
+    --radius: 15px;
+    
+    --sidebar-background: 262 82% 16%;
+    --sidebar-foreground: 240 5% 96%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 262 82% 16%;
+    --sidebar-accent: 0 0% 100%;
+    --sidebar-accent-foreground: 240 5% 96%;
+    --sidebar-border: 262 82% 20%;
     --sidebar-ring: 257 69% 61%;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
@@ -61,7 +59,7 @@
   }
 
   .editable-div {
-    @apply px-4 py-3; 
+    @apply px-4 py-3 break-words; 
   }
   .editable-div h1 {
     @apply text-3xl mt-8 mb-6;
@@ -87,9 +85,12 @@
   .editable-div li {
     @apply mb-1;
   }
-
+  .editable-div a {
+    @apply text-accent underline;
+  }
+  
   [data-sidebar="sidebar"] {
-    background-color: hsl(var(--sidebar-background));
+    background: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, #1a1a2e 100%);
   }
 }
 
@@ -101,7 +102,7 @@
   }
 
   .cta-button {
-    background-image: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
+    background-image: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, #1a1a2e 100%);
     color: hsl(var(--primary-foreground));
     transition: all 0.3s ease;
     @apply px-6 py-2 rounded-md font-headline font-bold shadow-md hover:shadow-lg;
@@ -112,7 +113,9 @@
     filter: brightness(1.1);
   }
 
-  .ai-highlight {
-    @apply bg-yellow-400/40 rounded-sm px-0.5 py-px;
+  .upgrade-button {
+    background: linear-gradient(135deg, #f5d100 0%, #ff9c00 100%) !important;
+    background-image: linear-gradient(135deg, #f5d100 0%, #ff9c00 100%) !important;
+    color: hsl(var(--sidebar-background));
   }
 }

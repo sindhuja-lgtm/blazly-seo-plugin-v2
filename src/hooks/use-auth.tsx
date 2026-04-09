@@ -8,15 +8,19 @@ import {
   User, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
-  GoogleAuthProvider, 
-  signInWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   confirmPasswordReset as firebaseConfirmPasswordReset,
   updateProfile,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { getUserProfile, updateUserProfile } from '@/lib/firebase/firestoreService';
+import { serverTimestamp } from 'firebase/firestore';
 
 interface AuthUser {
   uid: string;
@@ -27,15 +31,17 @@ interface AuthUser {
 
 interface AuthContextType {
   currentUser: AuthUser | null;
+  rawUser: User | null; // Expose the raw Firebase user object
   loading: boolean;
   login: (email: string, pass: string) => Promise<any>;
   signup: (email: string, pass: string) => Promise<any>;
   logout: () => Promise<void>;
-  signInWithGoogle: () => Promise<any>;
   resendVerificationEmail: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   confirmPasswordReset: (code: string, newPassword: string) => Promise<void>;
   updateUserDisplayName: (name: string) => Promise<void>;
+  changeUserPassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  signInWithGoogle: () => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -50,22 +56,29 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [rawUser, setRawUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   const handleUser = useCallback(async (user: User | null) => {
+    setRawUser(user);
     if (user) {
         let displayName = user.displayName;
-        // Check Firestore for a display name if it's not on the auth object
-        if (!displayName) {
-          const profile = await getUserProfile(user.uid);
-          displayName = profile?.name || null;
+        let isEmailVerified = user.emailVerified;
+        
+        const profile = await getUserProfile(user.uid);
+        if (profile?.name) {
+          displayName = profile.name;
+        }
+
+        if (profile?.isPaid) {
+          isEmailVerified = true;
         }
 
         setCurrentUser({
           uid: user.uid,
           email: user.email,
           displayName: displayName,
-          emailVerified: user.emailVerified,
+          emailVerified: isEmailVerified,
         });
       } else {
         setCurrentUser(null);
@@ -79,27 +92,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [handleUser]);
   
-  // Periodically re-check verification status when a user is on the verify page
-  useEffect(() => {
-    if (currentUser && !currentUser.emailVerified) {
-      const interval = setInterval(async () => {
-        await auth.currentUser?.reload();
-        if(auth.currentUser) {
-            handleUser(auth.currentUser);
-        }
-      }, 5000); // Check every 5 seconds
-      return () => clearInterval(interval);
-    }
-  }, [currentUser, handleUser]);
-  
-  const actionCodeSettings = {
-    // URL to redirect back to. The domain must be authorized in the Firebase console.
-    url: 'https://app.blazlyseo.com/dashboard',
-    // This must be true.
-    handleCodeInApp: true,
-  };
-
-
   const login = (email: string, pass: string) => {
     return signInWithEmailAndPassword(auth, email, pass);
   };
@@ -108,47 +100,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
 
-    // Set a default display name from the email and save to Firestore
     const defaultName = email.split('@')[0];
     await updateProfile(user, { displayName: defaultName });
-    await updateUserProfile(user.uid, { name: defaultName });
 
-    await sendEmailVerification(user, actionCodeSettings);
+    const trialStartDate = new Date();
+    const trialEndDate = new Date();
+    trialEndDate.setDate(trialStartDate.getDate() + 3);
+
+    await updateUserProfile(user.uid, {
+      name: defaultName,
+      trialStatus: 'free_trial',
+      trialStartDate: trialStartDate,
+      trialEndDate: trialEndDate,
+    });
+    
+    return userCredential;
+  };
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    const userCredential = await signInWithPopup(auth, provider);
+    const user = userCredential.user;
+
+    // Check if user profile already exists, if not create one with trial
+    const profile = await getUserProfile(user.uid);
+    if (!profile) {
+      const trialStartDate = new Date();
+      const trialEndDate = new Date();
+      trialEndDate.setDate(trialStartDate.getDate() + 3);
+
+      await updateUserProfile(user.uid, {
+        name: user.displayName || user.email?.split('@')[0] || '',
+        trialStatus: 'free_trial',
+        trialStartDate: trialStartDate,
+        trialEndDate: trialEndDate,
+      });
+    }
     return userCredential;
   };
 
   const logout = async () => {
     await signOut(auth);
   };
-
-  const signInWithGoogle = async () => {
-    const provider = new GoogleAuthProvider();
-    const result = await signInWithPopup(auth, provider);
-    const user = result.user;
-
-    // Check if it's a new user
-    const profile = await getUserProfile(user.uid);
-    if (!profile) {
-      // It's a new user, save their name to Firestore
-      const displayName = user.displayName || user.email?.split('@')[0] || 'User';
-      await updateUserProfile(user.uid, { name: displayName });
-    }
-    return result;
-  };
   
   const resendVerificationEmail = async () => {
+    // This function is kept for potential future use but is no longer called in the primary signup flow.
     if (auth.currentUser) {
-      await sendEmailVerification(auth.currentUser, actionCodeSettings);
+      await sendEmailVerification(auth.currentUser);
     } else {
       throw new Error("You must be logged in to resend a verification email.");
     }
   };
 
   const sendPasswordReset = async (email: string) => {
-    await sendPasswordResetEmail(auth, email, {
-      ...actionCodeSettings,
-      url: `${'https://app.blazlyseo.com'}/change-password`,
-    });
+    const actionCodeSettings = {
+        url: 'https://app.blazlyseo.com/login',
+        handleCodeInApp: false,
+    };
+    await sendPasswordResetEmail(auth, email, actionCodeSettings);
   };
 
   const confirmPasswordReset = async (code: string, newPassword: string) => {
@@ -158,23 +167,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUserDisplayName = async (name: string) => {
     if (auth.currentUser) {
       await updateProfile(auth.currentUser, { displayName: name });
-      // Manually trigger a state update as onAuthStateChanged might not fire for profile updates
       handleUser(auth.currentUser);
     }
+  };
+
+  const changeUserPassword = async (currentPassword: string, newPassword: string) => {
+    const user = auth.currentUser;
+    if (!user || !user.email) {
+      throw new Error("User not properly authenticated.");
+    }
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, newPassword);
   };
 
 
   const value = {
     currentUser,
+    rawUser,
     loading,
     login,
     signup,
     logout,
-    signInWithGoogle,
     resendVerificationEmail,
     sendPasswordReset,
     confirmPasswordReset,
     updateUserDisplayName,
+    changeUserPassword,
+    signInWithGoogle,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

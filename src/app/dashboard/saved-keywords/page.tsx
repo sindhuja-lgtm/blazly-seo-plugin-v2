@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const CompetitionBadge = ({ level }: { level: 'Low' | 'Medium' | 'High' }) => {
   const variant = {
@@ -215,31 +216,46 @@ export default function SavedKeywordsPage() {
       </Card>
       
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[625px]">
-            <DialogHeader>
-                <DialogTitle className="text-xl">Blog Ideas for "{selectedKeyword?.keyword}"</DialogTitle>
-                <DialogDescription>
-                    Here are some AI-generated blog titles. Click one to start writing.
-                </DialogDescription>
-            </DialogHeader>
-            {ideasMutation.isPending ? (
-                <div className="py-8">
-                    <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
-                    <p className="text-center text-muted-foreground mt-4">Generating ideas...</p>
-                </div>
-            ) : (
-                <ul className="space-y-2 pt-4">
-                    {ideas.map((idea, index) => (
-                        <li key={index}>
-                            <Link href={`/dashboard?title=${encodeURIComponent(idea)}&keyword=${encodeURIComponent(selectedKeyword?.keyword || '')}`}>
-                                <Button variant="outline" className="w-full justify-start h-auto py-2">
-                                    <span className="text-left flex-1">{idea}</span>
-                                </Button>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            )}
+        <DialogContent className="sm:max-w-[650px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <div className="p-6 pb-2">
+                <DialogHeader>
+                    <DialogTitle className="text-xl">Blog Ideas for "{selectedKeyword?.keyword}"</DialogTitle>
+                    <DialogDescription>
+                        Here are some AI-generated blog titles. Click one to start writing.
+                    </DialogDescription>
+                </DialogHeader>
+            </div>
+            
+            <div className="flex-1 overflow-hidden p-6 pt-0">
+                {ideasMutation.isPending ? (
+                    <div className="py-12">
+                        <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
+                        <p className="text-center text-muted-foreground mt-4 font-medium">Generating ideas...</p>
+                    </div>
+                ) : (
+                    <ScrollArea className="h-full max-h-[60vh] pr-4">
+                        <ul className="space-y-3 py-2">
+                            {ideas.map((idea, index) => (
+                                <li key={index}>
+                                    <Link href={`/dashboard?title=${encodeURIComponent(idea)}&keyword=${encodeURIComponent(selectedKeyword?.keyword || '')}`} className="block">
+                                        <Button variant="outline" className="w-full justify-start h-auto py-4 px-5 transition-all hover:border-primary/50 hover:bg-primary/[0.02]">
+                                            <span className="text-left flex-1 whitespace-normal leading-relaxed text-sm md:text-base font-medium">
+                                                {idea}
+                                            </span>
+                                        </Button>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </ScrollArea>
+                )}
+            </div>
+            
+            <div className="p-6 pt-2 border-t mt-auto flex justify-end">
+                <DialogClose asChild>
+                    <Button variant="secondary">Close</Button>
+                </DialogClose>
+            </div>
         </DialogContent>
       </Dialog>
     </div>

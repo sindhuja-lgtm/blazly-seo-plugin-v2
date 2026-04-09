@@ -1,8 +1,8 @@
 
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,69 +12,51 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Loader2, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 
 const changePasswordSchema = z.object({
-  newPassword: z.string().min(6, 'Password must be at least 6 characters.'),
+  currentPassword: z.string().min(1, 'Current password is required.'),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters.'),
   confirmPassword: z.string(),
 }).refine(data => data.newPassword === data.confirmPassword, {
-  message: 'Passwords do not match.',
+  message: 'New passwords do not match.',
   path: ['confirmPassword'],
 });
 
 type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 
-function ChangePasswordComponent() {
+export default function ChangePasswordPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { confirmPasswordReset, login, currentUser } = useAuth();
+  const { changeUserPassword, currentUser } = useAuth();
   const { toast } = useToast();
   
-  const [oobCode, setOobCode] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  useEffect(() => {
-    const code = searchParams.get('oobCode');
-    if (!code) {
-      setError('Invalid password reset link. Please request a new one.');
-      toast({
-        title: 'Invalid Link',
-        description: 'No password reset code found. Please try again.',
-        variant: 'destructive',
-      });
-    } else {
-      setOobCode(code);
-    }
-  }, [searchParams, toast]);
-  
   const form = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
-    defaultValues: { newPassword: '', confirmPassword: '' },
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
 
   const onSubmit = async (values: ChangePasswordFormValues) => {
-    if (!oobCode) return;
+    if (!currentUser) {
+        toast({ title: 'Not Authenticated', description: 'You must be logged in to change your password.', variant: 'destructive'});
+        return;
+    }
     
     setIsSubmitting(true);
     try {
-      // The user's email is not directly available here after page reload.
-      // We need to verify the code first to get it, or have passed it in the continueUrl.
-      // For now, we assume the user might need to log in manually after reset.
-      await confirmPasswordReset(oobCode, values.newPassword);
-      toast({
-        title: 'Password Updated!',
-        description: 'Your password has been successfully changed. Please log in with your new password.',
-      });
-      router.push('/login');
-
+        await changeUserPassword(values.currentPassword, values.newPassword);
+        toast({
+            title: 'Password Updated!',
+            description: 'Your password has been successfully changed.',
+            className: 'bg-green-600 border-green-600 text-white'
+        });
+        router.push('/dashboard/profile');
     } catch (err: any) {
-      setError('Failed to reset password. The link may have expired or is invalid.');
       toast({
         title: 'Error',
-        description: err.message || 'Failed to update password. Please try again.',
+        description: err.message || 'Failed to update password. Please check your current password.',
         variant: 'destructive',
       });
     } finally {
@@ -82,89 +64,67 @@ function ChangePasswordComponent() {
     }
   };
 
-  if (error) {
-    return (
-        <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border">
-            <CardHeader className="text-center space-y-4">
-                <Logo width={48} height={48} variant="dark" className="mx-auto" />
-                <CardTitle className="text-3xl font-headline">Error</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center space-y-4">
-                <ShieldAlert className="mx-auto h-24 w-24 text-destructive" />
-                <p className="text-muted-foreground">{error}</p>
-                <Button onClick={() => router.push('/login')}>Back to Login</Button>
-            </CardContent>
-        </Card>
-    );
-  }
-
-  if (!oobCode) {
-    return (
-        <div className="flex h-screen w-screen items-center justify-center bg-background">
-            <Loader2 className="h-16 w-16 animate-spin text-primary" />
-        </div>
-    );
-  }
-
-
   return (
-    <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border">
-      <CardHeader className="text-center space-y-4">
-        <Logo width={48} height={48} variant="dark" className="mx-auto" />
-        <CardTitle className="text-3xl font-headline">Change Your Password</CardTitle>
-        <CardDescription>Enter a new secure password for your account.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="newPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>New Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="confirmPassword"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirm New Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full cta-button" disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Set New Password
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <div className="flex min-h-screen items-center justify-center bg-background p-4 bg-gradient-obsidian-depth-dark">
+      <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border relative">
+        <Button variant="ghost" size="icon" className="absolute top-4 left-4" onClick={() => router.back()}>
+          <ArrowLeft />
+        </Button>
+        <CardHeader className="text-center space-y-4 pt-16">
+          <Logo width={48} height={48} variant="dark" className="mx-auto" />
+          <CardTitle className="text-3xl font-headline">Change Your Password</CardTitle>
+          <CardDescription>Enter your current and new password below.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+               <FormField
+                control={form.control}
+                name="currentPassword"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Current Password</FormLabel>
+                    <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+              <FormField
+                control={form.control}
+                name="newPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>New Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirm New Password</FormLabel>
+                    <FormControl>
+                      <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full cta-button" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4"/>}
+                Update Password
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
   );
-}
-
-
-export default function ChangePasswordPage() {
-    return (
-        <Suspense fallback={
-            <div className="flex h-screen w-screen items-center justify-center bg-background">
-                <Loader2 className="h-16 w-16 animate-spin text-primary" />
-            </div>
-        }>
-            <div className="flex min-h-screen items-center justify-center bg-background p-4 bg-gradient-obsidian-depth-dark">
-                <ChangePasswordComponent />
-            </div>
-        </Suspense>
-    );
 }

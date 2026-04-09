@@ -1,6 +1,6 @@
 
-import {z} from 'genkit';
-import { FetchUrlContentOutputSchema } from './tools/fetch-url-content-tool';
+
+import {z} from 'zod';
 
 
 // Schemas for: analyze-content-authenticity.ts
@@ -48,6 +48,7 @@ export const AdvancedHumanizeTextInputSchema = z.object({
     blogTitle: z.string().optional().describe('The title of the blog post, for context.'),
     primaryKeyword: z.string().optional().describe('The primary keyword for SEO, to maintain if possible.'),
     secondaryKeyword: z.string().optional().describe('The secondary keyword for SEO, to maintain if possible.'),
+    language: z.string().optional().default('English').describe('The language for the blog post content.'),
     tone: z
       .enum([
         'Informational',
@@ -120,6 +121,7 @@ export const EnhanceSeoInputSchema = z.object({
     metaDescription: z.string().describe('The current meta description for the blog post.'),
     primaryKeyword: z.string().describe('The primary keyword to optimize for.'),
     seoAnalysis: AnalyzeOnPageSEOOutputSchema.describe('The results from a previous on-page SEO analysis.'),
+    language: z.string().optional().default('English').describe('The target language for the rewritten content.'),
   });
 export type EnhanceSeoInput = z.infer<typeof EnhanceSeoInputSchema>;
   
@@ -131,23 +133,35 @@ export const EnhanceSeoOutputSchema = z.object({
 export type EnhanceSeoOutput = z.infer<typeof EnhanceSeoOutputSchema>;
 
 
+// Schema for: fetch-url-content-tool.ts
+export const FetchUrlContentOutputSchema = z.object({
+  url: z.string().url().describe('The original URL that was fetched.'),
+  htmlContent: z.string().optional().describe('The fetched and cleaned HTML content of the page.'),
+  error: z.string().optional().describe('An error message if fetching failed.'),
+});
+
+
 // Schemas for: generate-blog-post.ts
 export const GenerateBlogPostInputSchema = z.object({
+    userId: z.string().optional().describe('The ID of the user generating the blog.'),
     blogTitle: z.string().describe('The title of the blog post.'),
     primaryKeyword: z.string().optional().describe('The primary keyword for the blog post.'),
     secondaryKeyword: z.string().optional().describe('The secondary keyword for the blog post.'),
+    language: z.string().default('English').describe('The language for the blog post content.'),
     tone: z
       .enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic'])
       .describe('The tone of the blog post. Note: This will be blended with a thought-leadership/solution-focused style from our company\'s perspective.'),
     targetWordCount: z
       .number()
       .describe('The target word count for the blog post.'),
+    primaryKeywordDensity: z.number().optional().describe('The desired density for the primary keyword as a percentage (0-2%).'),
+    keywordOccurrences: z.number().optional().describe('The calculated number of times the primary keyword should appear.'),
     productUrl: z.string().url().optional().or(z.literal('')).describe('Optional URL of your own product page for the AI to understand "OurProduct/OurSolution".'),
     knowledgeBase: z.string().optional().describe('Optional context from the user\'s knowledge base. This contains information about their products/services to be subtly included in the blog post.'),
     brandGuidelines: z.string().optional().describe('Content from the uploaded brand guidelines .txt file, providing compliance rules, do\'s & don\'ts, or brand voice information.'),
-    referenceUrls: z.array(z.string().url()).optional().describe('Optional URLs for reference blog posts or product sites.'),
-    generateComparisonTable: z.enum(['no', 'yes']).default('no').describe("Specifies whether to generate a product comparison table."),
+    generateComparisonTable: z.enum(['yes', 'no']).default('no').describe("Specifies whether to generate a product comparison table."),
     competitorUrls: z.array(z.string().url()).optional().describe('Optional URLs for competitor products.'),
+    referenceUrls: z.array(z.string().url()).optional().describe('Optional URLs for reference blog posts or product sites.'),
   });
 export type GenerateBlogPostInput = z.infer<typeof GenerateBlogPostInputSchema>;
   
@@ -184,6 +198,7 @@ export const RewritePlagiarismFreeInputSchema = z.object({
     secondaryKeyword: z.string().describe('The secondary keyword, to be maintained and naturally integrated.'),
     tone: z.enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone of the blog post, to be maintained.'),
     targetWordCount: z.number().describe('The approximate target word count.'),
+    language: z.string().optional().default('English').describe('The language for the rewritten content.'),
   });
 export type RewritePlagiarismFreeInput = z.infer<typeof RewritePlagiarismFreeInputSchema>;
   
@@ -246,27 +261,43 @@ export type DiscoverSeoKeywordsOutput = z.infer<typeof DiscoverSeoKeywordsOutput
 
 // Schemas for: generate-content-strategy.ts and enhance-content-strategy.ts
 const TopicSchema = z.object({
-  title: z.string().describe('The SEO-friendly title for the blog post.'),
-  summary: z.string().describe('A brief summary of what the article will cover.'),
-  primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
-  secondaryKeywords: z.array(z.string()).describe('A list of 2-4 related secondary keywords.'),
-  wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
-  publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    title: z.string().describe('The SEO-friendly title for the blog post.'),
+    summary: z.string().describe('A brief summary of what the article will cover.'),
+    primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+    secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+    wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+    publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
 });
 export type Topic = z.infer<typeof TopicSchema>;
 
 export const GenerateContentStrategyInputSchema = z.object({
   keyword: z.string().describe('The primary target keyword for the content strategy.'),
+  language: z.string().default('English').describe('The language for the strategy content.'),
   currentDate: z.string().optional().describe('The current date, to be used as the starting point for the content schedule.'),
 });
 export type GenerateContentStrategyInput = z.infer<typeof GenerateContentStrategyInputSchema>;
 
 export const GenerateContentStrategyOutputSchema = z.object({
-  pillarTopic: TopicSchema.describe('The central, comprehensive pillar topic for the strategy.'),
-  clusterTopics: z.array(TopicSchema).describe('A list of more specific cluster topics that link to the pillar.'),
-  rankingProbability: z.number().min(0).max(100).describe('An estimated probability (0-100) of ranking on the first page of Google with this strategy.'),
-  strategySummary: z.string().describe('A brief summary of the overall strategy and justification for the ranking probability.'),
-  competition: z.enum(['Low', 'Medium', 'High']).describe('The estimated competition level for the keyword.'),
+    pillarTopic: z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    }).describe('The central, comprehensive pillar topic for the strategy.'),
+    clusterTopics: z.array(z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    })).describe('A list of more specific cluster topics that link to the pillar.'),
+    rankingProbability: z.number().min(0).max(100).describe('An estimated probability (0-100) of ranking on the first page of Google with this strategy.'),
+    strategySummary: z.string().describe('A brief summary of the overall strategy and justification for the ranking probability.'),
+    competition: z.enum(['Low', 'Medium', 'High']).describe('The estimated competition level for the keyword.'),
+    language: z.string().default('en').describe('The language of the content.'),
 });
 export type GenerateContentStrategyOutput = z.infer<typeof GenerateContentStrategyOutputSchema>;
 
@@ -276,11 +307,32 @@ export const EnhanceContentStrategyInputSchema = z.object({
 export type EnhanceContentStrategyInput = z.infer<typeof EnhanceContentStrategyInputSchema>;
 
 export const EnhancedContentStrategyOutputSchema = z.object({
-  originalPillarTopic: TopicSchema.describe("The original pillar topic provided."),
-  originalClusterTopics: z.array(TopicSchema).describe("The original cluster topics provided."),
-  newClusterTopics: z.array(TopicSchema).min(5).describe("A list of NEW, highly-specific, in-depth cluster topics to add to the strategy. This list must be comprehensive."),
-  newRankingProbability: z.number().min(90).max(100).describe("The new, higher estimated probability (90-100%) of ranking on the first page of Google after implementing all the enhancements."),
-  newStrategySummary: z.string().describe("A brief justification for the new, higher ranking probability, explaining how the new topics and SEO ideas will drastically improve the chances of success."),
+    originalPillarTopic: z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    }).describe("The original pillar topic provided."),
+    originalClusterTopics: z.array(z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    })).describe("The original cluster topics provided."),
+    newClusterTopics: z.array(z.object({
+        title: z.string().describe('The SEO-friendly title for the blog post.'),
+        summary: z.string().describe('A brief summary of what the article will cover.'),
+        primaryKeyword: z.string().describe('The primary keyword for this specific article.'),
+        secondaryKeywords: z.array(z.string()).optional().describe('A list of 2-4 related secondary keywords.'),
+        wordCount: z.number().describe("The estimated target word count for the article (e.g., 800, 1500)."),
+        publishDate: z.string().describe('The suggested publish date for this article in "Month Day, Year" format (e.g., "July 26, 2024").'),
+    })).min(5).describe("A list of NEW, highly-specific, in-depth cluster topics to add to the strategy. This list must be comprehensive."),
+    newRankingProbability: z.number().min(90).max(100).describe("The new, higher estimated probability (90-100%) of ranking on the first page of Google after implementing all the enhancements."),
+    newStrategySummary: z.string().describe("A brief justification for the new, higher ranking probability, explaining how the new topics and SEO ideas will drastically improve the chances of success."),
 });
 export type EnhancedContentStrategyOutput = z.infer<typeof EnhancedContentStrategyOutputSchema>;
 
@@ -396,6 +448,7 @@ export const PublishToWebflowInputSchema = z.object({
   apiKey: z.string().describe('The API key for the Webflow account.'),
   collectionId: z.string().describe('The ID of the Webflow CMS Collection to publish to.'),
   title: z.string().describe('The title of the blog post.'),
+  slug: z.string().describe('The URL-friendly slug for the blog post.'),
   content: z.string().describe('The full HTML content of the blog post.'),
   fieldMappings: z.object({
     content: z.string().describe('The slug of the rich text field for the main blog content.'),
@@ -437,7 +490,7 @@ export const WordPressPublisherInputSchema = z.object({
   credentials: WordPressCredentialsSchema.describe('The WordPress credentials.'),
   title: z.string().describe('The title of the blog post.'),
   content: z.string().describe('The HTML content of the blog post.'),
-  status: z.enum(['publish', 'draft', 'pending', 'private', 'future']).default('draft').describe('The publishing status of the post.'),
+  status: z.enum(['publish', 'draft', 'future']).default('draft').describe('The publishing status of the post.'),
   date: z.string().optional().describe('The date for the post, in ISO-8601 format. Used for scheduling.'),
   excerpt: z.string().optional().describe('The post excerpt, often used as a meta description.'),
 });
@@ -469,6 +522,7 @@ export const PublishToWordPressOutputSchema = z.object({
   error: z.string().optional().describe('An error message if publishing failed.'),
 });
 export type PublishToWordPressOutput = z.infer<typeof PublishToWordPressOutputSchema>;
+
 
 // Schemas for: customer-support-flow.ts
 export const CustomerSupportInputSchema = z.object({
@@ -504,3 +558,28 @@ export const ValidateLicenseKeyOutputSchema = z.object({
     error: z.string().optional().describe("An error message if the claim failed."),
 });
 export type ValidateLicenseKeyOutput = z.infer<typeof ValidateLicenseKeyOutputSchema>;
+
+export interface UserProfile {
+    name?: string;
+    email?: string;
+    isPaid?: boolean;
+    planId?: 'pro' | 'standard';
+    licenseKey?: string;
+    createdAt?: any; 
+    updatedAt?: any;
+}
+
+// Schemas for: get-serp-results.ts
+export const SerpSearchResultSchema = z.object({
+  title: z.string().describe('The title of the search result.'),
+  url: z.string().url().describe('The URL of the search result.'),
+  snippet: z.string().describe('A short snippet of the page content.'),
+});
+export type SerpSearchResult = z.infer<typeof SerpSearchResultSchema>;
+
+export const SerpSearchOutputSchema = z.object({
+  results: z.array(SerpSearchResultSchema).describe('A list of search results.'),
+  error: z.string().optional().describe('An error message if the search failed.'),
+});
+export type SerpSearchOutput = z.infer<typeof SerpSearchOutputSchema>;
+    

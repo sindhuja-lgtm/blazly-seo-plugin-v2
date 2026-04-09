@@ -1,154 +1,204 @@
 
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { CheckCircle2, Award, Rocket, Star, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Award, Rocket, Star, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { PayPalButtons, PayPalScriptProvider, usePayPalScriptReducer } from '@paypal/react-paypal-js';
-import type { PayPalButtonsComponentProps } from '@paypal/react-paypal-js';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { addUserSubscription, getUserProfile } from '@/lib/firebase/firestoreService';
-import { useToast } from '@/hooks/use-toast';
-import { useRouter } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
+import { getUserProfile } from '@/lib/firebase/firestoreService';
 import type { UserProfile } from '@/types/user';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import { useRouter } from 'next/navigation';
+import { format } from 'date-fns';
+import { PRO_USERS } from '@/lib/constants';
 
+declare global {
+  interface Window {
+    dataLayer: any[];
+  }
+}
 
-const monthlyPlans = [
-  {
-    name: 'Free',
-    price: '$0',
-    description: 'Perfect for getting started and exploring the core features.',
-    features: [
-      '10 keyword searches per day',
-      '10 AI blogs per month',
-      'AI text humanization',
-      'SEO optimization',
-      '3 Content Strategies per month',
-      'No CMS integration',
-    ],
-    cta: 'Your Current Plan',
-    isCurrent: true,
-  },
-  {
-    name: 'Standard',
-    planId: 'standard',
-    price: '$49',
-    description: 'For content creators and marketers scaling their output.',
-    features: [
-      'Unlimited keyword searches',
-      'Unlimited AI blog generation',
-      'AI text humanization',
-      'SEO optimization',
-      '10 Enhanced Strategies per month',
-      'WordPress CMS integration',
-    ],
-    cta: 'Subscribe',
-    paypalPlanId: 'P-2B631322RW341842ANCC6QZI',
-    style: {
-        shape: 'rect',
-        color: 'blue',
-        layout: 'horizontal',
-        label: 'subscribe',
-    },
-  },
-  {
-    name: 'Pro',
-    planId: 'pro',
-    price: '$99',
-    description: 'The ultimate hack to grow faster and save plenty of time',
-    features: [
-      'Unlimited keyword searches',
-      'Unlimited AI blog generation',
-      'AI text humanization',
-      'SEO optimization',
-      'Unlimited Enhanced Strategies',
-      '1:1 onboarding call with SEO suggestions',
-      'Webflow & WordPress CMS integration',
-    ],
-    cta: 'Subscribe',
-    isPrimary: true,
-    paypalPlanId: 'P-2WN41697HL879971LNCC6SZQ',
-    style: {
-        shape: 'rect',
-        color: 'blue',
-        layout: 'horizontal',
-        label: 'paypal'
-    }
-  },
-];
-
-const annualPlans = [
-    {
-        name: 'Free',
-        price: '$0',
-        description: 'Perfect for getting started and exploring the core features.',
-        features: [
-          '10 keyword searches per day',
-          '10 AI blogs per month',
-          'AI text humanization',
-          'SEO optimization',
-          '3 Content Strategies per month',
-          'No CMS integration',
-        ],
-        cta: 'Your Current Plan',
-        isCurrent: true,
-    },
-    {
-        name: 'Standard',
-        planId: 'standard',
-        price: '$40',
-        description: 'Billed annually. Save 20%!',
-        features: [
-          'Unlimited keyword searches',
-          'Unlimited AI blog generation',
-          'AI text humanization',
-          'SEO optimization',
-          '10 Enhanced Strategies per month',
-          'WordPress CMS integration',
-        ],
-        cta: 'Subscribe',
-        paypalPlanId: 'P-93550320Y0709293PNCC6UTY',
-        style: {
-            shape: 'rect',
-            color: 'blue',
-            layout: 'horizontal',
-            label: 'paypal'
+const plans = {
+    monthly: [
+        {
+            name: 'Free',
+            price: '$0',
+            description: 'Perfect for getting started and exploring the core features.',
+            features: [
+              '3 AI blogs per day',
+              'AI Text Humanizer',
+              'On-Page SEO Enhancer',
+              'Plagiarism Checker',
+              'No CMS Integration',
+              'No Strategy Tools',
+              'No Bulk Generation',
+            ],
+            cta: 'Your Current Plan',
+            isCurrent: true,
+        },
+        {
+            name: 'Standard',
+            planId: 'standard',
+            priceId: 'price_1SoJa2Bb9vurwv8FschJLMYV',
+            price: '$49',
+            description: 'For content creators and marketers scaling their output.',
+            features: [
+              '30 SEO optimized blog generation / Month',
+              'Tone Selection',
+              'Keyword Density Filter',
+              'AI-Enabled Keyword Research',
+              'Blog competitor Comparison Table',
+              'Pillar & Cluster Blog Generation (50+ ranking probability)',
+              'AI Content Detector',
+              'Plagiarism Checker',
+              'Plagiarism-Free Writing',
+              'SEO Checker',
+              'SEO Optimization',
+              'Direct blog publishing',
+            ],
+            cta: 'Subscribe Standard',
+        },
+        {
+            name: 'Pro',
+            planId: 'pro',
+            priceId: 'price_1SoLGYBb9vurwv8Fhu51r5Wd',
+            price: '$99',
+            description: 'The ultimate hack to grow faster and save plenty of time',
+            features: [
+                '90 SEO optimized blog generation / Month / Website',
+                'NLP Recommendations',
+                'Tone Selection',
+                'Keyword Density Filter',
+                'AI-Enabled Keyword Research',
+                'Blog competitor Comparison Table',
+                'Pillar & Cluster Blog Generation (90+ ranking probability)',
+                'Blog Bulk Generator (CSV): Generate up to 100 blogs per run, up to 10 runs per month',
+                'Image Generation for all Blogs',
+                'AI Content Detector',
+                'Humanization',
+                'Plagiarism Checker',
+                'Plagiarism-Free Writing',
+                'SEO Checker',
+                'SEO Optimization',
+                'Brain – Train Your Own AI (Knwoledge base)',
+                'WordPress Integration up to 3 websites',
+                'Woebflow Integration up to 3 websites',
+                'Direct blog publishing',
+                'Direct blog scheduling',
+            ],
+            cta: 'Subscribe Pro',
+            isPrimary: true,
+        },
+        {
+            name: 'Enterprise',
+            planId: 'enterprise',
+            price: 'Custom',
+            description: 'For large teams with custom integration and support needs.',
+            features: [
+              'Everything in Pro, plus:',
+              'Bulk Article Generation from CSV (up to 500 blogs)',
+              'Custom CMS Integration',
+              'Unlimited Domain Integrations',
+              'Dedicated Account Manager',
+              'Priority Support',
+            ],
+            cta: 'Contact Sales',
         }
-    },
-    {
-        name: 'Pro',
-        planId: 'pro',
-        price: '$90',
-        description: 'The ultimate hack to grow faster and save plenty of time',
-        features: [
-          'Unlimited keyword searches',
-          'Unlimited AI blog generation',
-          'AI text humanization',
-          'SEO optimization',
-          'Unlimited Enhanced Strategies',
-          '1:1 onboarding call with SEO suggestions',
-          'Webflow & WordPress CMS integration',
-        ],
-        cta: 'Subscribe',
-        isPrimary: true,
-        paypalPlanId: 'P-8HJ05371PW672811LNCC6VWI',
-        style: {
-            shape: 'rect',
-            color: 'blue',
-            layout: 'horizontal',
-            label: 'subscribe'
+    ],
+    annually: [
+        {
+            name: 'Free',
+            price: '$0',
+            description: 'Perfect for getting started and exploring the core features.',
+            features: [
+              '3 AI blogs per day',
+              'AI Text Humanizer',
+              'On-Page SEO Enhancer',
+              'Plagiarism Checker',
+              'No CMS Integration',
+              'No Strategy Tools',
+              'No Bulk Generation',
+            ],
+            cta: 'Your Current Plan',
+            isCurrent: true,
+        },
+        {
+            name: 'Standard',
+            planId: 'standard',
+            priceId: 'price_1SoJayBb9vurwv8FAZzqTTqL',
+            price: '$40',
+            description: 'Billed annually. Save 20%!',
+            features: [
+              '30 SEO optimized blog generation / Month',
+              'Tone Selection',
+              'Keyword Density Filter',
+              'AI-Enabled Keyword Research',
+              'Blog competitor Comparison Table',
+              'Pillar & Cluster Blog Generation (50+ ranking probability)',
+              'AI Content Detector',
+              'Plagiarism Checker',
+              'Plagiarism-Free Writing',
+              'SEO Checker',
+              'SEO Optimization',
+              'Direct blog publishing',
+            ],
+            cta: 'Subscribe Standard',
+        },
+        {
+            name: 'Pro',
+            planId: 'pro',
+            priceId: 'price_1SoJcMBb9vurwv8Ftm7EIhYp',
+            price: '$90',
+            description: 'The ultimate hack to grow faster and save plenty of time',
+            features: [
+                '90 SEO optimized blog generation / Month / Website',
+                'NLP Recommendations',
+                'Tone Selection',
+                'Keyword Density Filter',
+                'AI-Enabled Keyword Research',
+                'Blog competitor Comparison Table',
+                'Pillar & Cluster Blog Generation (90+ ranking probability)',
+                'Blog Bulk Generator (CSV): Generate up to 100 blogs per run, up to 10 runs per month',
+                'Image Generation for all Blogs',
+                'AI Content Detector',
+                'Humanization',
+                'Plagiarism Checker',
+                'Plagiarism-Free Writing',
+                'SEO Checker',
+                'SEO Optimization',
+                'Brain – Train Your Own AI (Knwoledge base)',
+                'WordPress Integration up to 3 websites',
+                'Woebflow Integration up to 3 websites',
+                'Direct blog publishing',
+                'Direct blog scheduling',
+            ],
+            cta: 'Subscribe Pro',
+            isPrimary: true,
+        },
+        {
+            name: 'Enterprise',
+            planId: 'enterprise',
+            price: 'Custom',
+            description: 'For large teams with custom integration and support needs.',
+            features: [
+              'Everything in Pro, plus:',
+              'Bulk Article Generation from CSV (up to 500 blogs)',
+              'Custom CMS Integration',
+              'Unlimited Domain Integrations',
+              'Dedicated Account Manager',
+              'Priority Support',
+            ],
+            cta: 'Contact Sales',
         }
-    },
-];
+    ]
+};
 
 
 const Feature = ({ children, included = true }: { children: React.ReactNode, included?: boolean }) => (
@@ -164,76 +214,60 @@ const Feature = ({ children, included = true }: { children: React.ReactNode, inc
   </li>
 );
 
-interface PayPalSubscriptionButtonProps {
-    paypalPlanId: string;
-    planName: string;
-    ctaText: string;
-    isPrimary?: boolean;
-    disabled?: boolean;
-    style?: PayPalButtonsComponentProps['style'];
-    useCustomButton?: boolean;
-}
-  
-const PayPalSubscriptionButton = ({ paypalPlanId, planName, ctaText, isPrimary = false, disabled = false, style }: PayPalSubscriptionButtonProps) => {
-    const { currentUser } = useAuth();
-    const { toast } = useToast();
-    const router = useRouter();
+const PricingCard = ({ plan, userPlanId, onSubscribe, isSubscribing, billingCycle, isTrialActive, trialPlan }: { plan: (typeof plans.monthly[0]), userPlanId?: string, onSubscribe: (params: {priceId: string, transaction_id: string}) => void, isSubscribing: boolean, billingCycle: 'monthly' | 'annually', isTrialActive: boolean, trialPlan?: string }) => {
+    const isCurrentPlan = plan.planId === userPlanId;
+    const isFreePlanAndUserHasNoPlan = plan.name === 'Free' && !userPlanId && !trialPlan;
+    const isActiveTrialPlan = isTrialActive && plan.planId === trialPlan;
 
-    const addSubscriptionMutation = useMutation({
-        mutationFn: addUserSubscription,
-        onSuccess: () => {
-          toast({
-            title: 'Subscription Successful!',
-            description: 'Your plan has been upgraded. Redirecting to dashboard...',
-          });
-          router.push('/dashboard');
-        },
-        onError: (error) => {
-          toast({
-            title: 'Failed to Save Subscription',
-            description: error.message,
-            variant: 'destructive',
-          });
-        },
-    });
+    const handleCtaClick = () => {
+        if (plan.priceId) {
+            const isAnnual = billingCycle === 'annually';
+            const transaction_id = `T_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+            
+            let eventData;
+            
+            if (plan.name === 'Standard' || plan.name === 'Pro') {
+                const monthlyPrice = parseInt(plan.price.replace('$', ''));
+                const value = isAnnual ? monthlyPrice * 12 : monthlyPrice;
+                let itemId;
+                let price;
 
-    if (disabled) {
-      return (
-        <Button className={cn('w-full text-lg py-6 font-bold')} disabled>
-          Your Current Plan
-        </Button>
-      );
-    }
-  
-    return (
-        <div className="w-full">
-            <PayPalButtons
-                style={{ layout: 'vertical', label: 'subscribe', ...style }}
-                createSubscription={(data, actions) => actions.subscription.create({ plan_id: paypalPlanId })}
-                onApprove={async (data, actions) => {
-                    if (!currentUser) {
-                        toast({ title: 'Error', description: 'You must be logged in to subscribe.', variant: 'destructive' });
-                        router.push('/login');
-                        return;
+                if(plan.name === 'Standard') {
+                    itemId = isAnnual ? 'plan_blazly_seo_standard_annual' : 'plan_blazly_seo_std_monthly';
+                    price = isAnnual ? 480.00 : 49.00;
+                } else { // Pro
+                    itemId = isAnnual ? 'plan_blazly_seo_pro_annual' : 'plan_blazly_seo_pro_monthly';
+                    price = isAnnual ? 980.00 : 99.00;
+                }
+
+                eventData = {
+                    event: "purchase",
+                    ecommerce: {
+                        transaction_id: transaction_id,
+                        currency: "USD",
+                        value: value,
+                        items: [{
+                            item_id: itemId,
+                            item_name: `Blazly SEO ${plan.name}`,
+                            item_variant: isAnnual ? "Annual" : "Monthly",
+                            item_category: "SEO",
+                            price: price,
+                            quantity: 1
+                        }]
                     }
-                    console.log('Subscription successful:', data);
-                    await addSubscriptionMutation.mutateAsync({
-                        userId: currentUser.uid,
-                        paypalSubscriptionId: data.subscriptionID,
-                        planId: paypalPlanId,
-                        planName: planName,
-                        status: 'active',
-                    });
-                }}
-                key={paypalPlanId}
-            />
-        </div>
-    );
-};
+                };
 
+                if (typeof window !== 'undefined' && window.dataLayer) {
+                    window.dataLayer.push(eventData);
+                }
+            }
 
-const PricingCard = ({ plan, userPlanId }: { plan: (typeof monthlyPlans[0] | typeof annualPlans[0]) & { paypalPlanId?: string; planId?: string; style?: PayPalButtonsComponentProps['style'] }, userPlanId?: string | null }) => {
-    const isCurrentPlan = plan.isCurrent || (plan.planId && plan.planId === userPlanId);
+            onSubscribe({priceId: plan.priceId, transaction_id});
+
+        } else if (plan.name === 'Enterprise') {
+            window.open('https://calendly.com/jerry-blazly/30min', '_blank');
+        }
+    };
 
     return (
         <Card
@@ -247,23 +281,15 @@ const PricingCard = ({ plan, userPlanId }: { plan: (typeof monthlyPlans[0] | typ
                     <div className="flex justify-center">
                         <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-full mb-4">
                             <Rocket className="h-4 w-4" />
-                            Get Started
+                            {isTrialActive && !trialPlan ? 'Free Trial' : 'Get Started'}
                         </div>
                     </div>
                 )}
-                {plan.name === 'Standard' && (
+                {isActiveTrialPlan && (
                     <div className="flex justify-center">
                         <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                            <Award className="h-4 w-4" />
-                            Best Value
-                        </div>
-                    </div>
-                )}
-                {plan.isPrimary && plan.name === 'Pro' && (
-                    <div className="flex justify-center">
-                        <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                            <Star className="h-4 w-4" />
-                            Most Popular
+                            <Rocket className="h-4 w-4" />
+                            Active Trial
                         </div>
                     </div>
                 )}
@@ -271,7 +297,7 @@ const PricingCard = ({ plan, userPlanId }: { plan: (typeof monthlyPlans[0] | typ
                 <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
                 <div className="text-center mt-2">
                     <span className="text-5xl font-extrabold">{plan.price}</span>
-                    <span className="text-lg text-muted-foreground">/month</span>
+                    {plan.price !== 'Custom' && plan.price !== '$0' && <span className="text-lg text-muted-foreground">/month</span>}
                 </div>
                 <CardDescription className="text-center mt-4 h-12">{plan.description}</CardDescription>
             </CardHeader>
@@ -295,56 +321,134 @@ const PricingCard = ({ plan, userPlanId }: { plan: (typeof monthlyPlans[0] | typ
                 </ul>
             </CardContent>
             <CardFooter className="p-8 pt-0 w-full justify-center">
-                <PayPalSubscriptionButton 
-                    paypalPlanId={plan.paypalPlanId || ''} 
-                    planName={plan.name}
-                    ctaText={plan.cta} 
-                    isPrimary={plan.isPrimary}
-                    disabled={isCurrentPlan}
-                    style={plan.style}
-                />
+                <Button 
+                    className={cn('w-full text-lg py-6 font-bold', plan.isPrimary && 'cta-button')} 
+                    disabled={isCurrentPlan || isFreePlanAndUserHasNoPlan || isActiveTrialPlan || isSubscribing}
+                    onClick={handleCtaClick}
+                >
+                    {isSubscribing && plan.priceId ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                    {isCurrentPlan || isFreePlanAndUserHasNoPlan || isActiveTrialPlan ? (isTrialActive && (plan.name === 'Free' || isActiveTrialPlan) ? 'Active Free Trial' : 'Your Current Plan') : plan.cta}
+                </Button>
             </CardFooter>
         </Card>
     );
 };
 
-function PricingContent() {
+export default function UpgradePage() {
     const { currentUser } = useAuth();
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('annually');
-    const [{ isPending }] = usePayPalScriptReducer();
-
+    const { toast } = useToast();
+    const router = useRouter();
+    
     const { data: profile, isLoading } = useQuery<UserProfile | null, Error>({
         queryKey: ['userProfile', currentUser?.uid],
         queryFn: () => getUserProfile(currentUser!.uid),
         enabled: !!currentUser,
     });
+    
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.dataLayer) {
+            window.dataLayer.push({
+                event: "view_item",
+                ecommerce: {
+                    currency: "USD",
+                    value: 139,
+                    items: [
+                      {
+                        item_id: "plan_blazly_seo_std_monthly",
+                        item_name: "Blazly SEO Standard",
+                        item_category: "SEO",
+                        price: 49.00,
+                        quantity: 1
+                      },
+                      {
+                        item_id: "plan_blazly_seo_pro_monthly",
+                        item_name: "Blazly SEO Pro",
+                        item_category: "SEO",
+                        price: 99.00,
+                        quantity: 1
+                      }
+                    ]
+                }
+            });
+        }
+    }, []);
 
-    if (isLoading) {
+    const checkoutMutation = useMutation({
+        mutationFn: async ({priceId, transaction_id}: {priceId: string, transaction_id: string}) => {
+            if (!currentUser) throw new Error('You must be logged in to subscribe.');
+            
+            const response = await fetch('/api/create-checkout-session', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ priceId, userId: currentUser.uid, transaction_id }),
+            });
+
+            if (!response.ok) {
+                const errorBody = await response.json();
+                throw new Error(errorBody.message || 'Failed to create checkout session.');
+            }
+
+            return response.json();
+        },
+        onSuccess: (data) => {
+            window.location.href = data.url;
+        },
+        onError: (error: any) => {
+            toast({
+                title: 'Subscription Error',
+                description: error.message || 'Could not initiate the subscription process.',
+                variant: 'destructive',
+            });
+        }
+    });
+
+    const hasLifetimeDeal = !!profile?.lifetimeTier;
+
+    useEffect(() => {
+        if (!isLoading && hasLifetimeDeal) {
+            toast({
+                title: "You have a lifetime plan!",
+                description: "This page is not applicable for you. Redirecting to your profile.",
+            });
+            router.replace('/dashboard/profile');
+        }
+    }, [hasLifetimeDeal, isLoading, router, toast]);
+
+    if (isLoading || hasLifetimeDeal) {
         return (
-            <div className="flex justify-center items-center h-64">
+            <div className="flex justify-center items-center min-h-[calc(100vh-120px)]">
                 <Loader2 className="w-12 h-12 animate-spin text-primary" />
             </div>
         );
     }
     
+    const isProUserByEmail = PRO_USERS.includes(currentUser?.email || '');
+    const userPlanId = isProUserByEmail ? 'pro' : profile?.planId;
+    const plansToShow = billingCycle === 'monthly' ? plans.monthly : plans.annually;
+    const isTrialActive = profile?.trialStatus === 'free_trial' || profile?.trialStatus === 'pro' || profile?.trialStatus === 'standard';
+    const trialPlan = (profile?.trialStatus === 'pro' || profile?.trialStatus === 'free_trial') ? 'pro' : (profile?.trialStatus === 'standard' ? 'standard' : undefined);
+
     return (
         <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
-            {profile?.isPaid && (
-                <Alert className="mb-8 max-w-4xl mx-auto border-green-500/50 bg-green-500/10 text-green-200">
-                    <ShieldCheck className="h-5 w-5 text-green-400" />
-                    <AlertTitle className="font-bold text-lg text-green-300">
-                        You have a Lifetime {profile.planId === 'pro' ? 'Pro' : 'Standard'} Plan!
-                    </AlertTitle>
-                    <AlertDescription>
-                        Thank you for your support. All features of your plan are permanently unlocked.
-                    </AlertDescription>
-                </Alert>
-            )}
-
             <div className="text-center mb-8">
                 <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
                 Find the Perfect Plan
                 </h1>
+                {profile?.trialStatus && (
+                    <div className="mt-4 flex flex-col items-center gap-2">
+                        <Badge variant={isTrialActive ? "default" : "destructive"} className="text-sm px-4 py-1">
+                            Trial Status: {isTrialActive ? "Active" : "Expired"} ({profile.trialStatus})
+                        </Badge>
+                        {isTrialActive && profile.trialEndDate && (
+                            <p className="text-sm text-muted-foreground">
+                                Your free trial ends on {format(profile.trialEndDate, 'PPP')}.
+                            </p>
+                        )}
+                    </div>
+                )}
                 <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
                 Unlock more power and take your content strategy to the next level. Choose the plan that fits your needs.
                 </p>
@@ -363,43 +467,22 @@ function PricingContent() {
                     Annually
                 </Label>
             </div>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-stretch">
+                {plansToShow.map((plan) => (
+                    <PricingCard 
+                        key={plan.name} 
+                        plan={plan} 
+                        userPlanId={userPlanId}
+                        onSubscribe={checkoutMutation.mutate}
+                        isSubscribing={checkoutMutation.isPending}
+                        billingCycle={billingCycle}
+                        isTrialActive={isTrialActive}
+                        trialPlan={trialPlan}
+                    />
+                ))}
+            </div>
 
-            {isPending ? (
-                <div className="flex justify-center items-center h-64">
-                    <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                </div>
-            ) : billingCycle === 'monthly' ? (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-                    {monthlyPlans.map((plan) => (
-                         <PricingCard key={plan.name} plan={plan} userPlanId={profile?.planId}/>
-                    ))}
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
-                    {annualPlans.map((plan) => (
-                        <PricingCard key={plan.name} plan={plan} userPlanId={profile?.planId} />
-                    ))}
-                </div>
-            )}
         </div>
     );
-}
-
-export default function UpgradePage() {
-  const paypalClientId = process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || 'AbbEsqiwwZcIW6f8GsxO62UPQ2ifN6-O0GVZlFUy_biXlrlwF0fR-JaYvDoqC3Wm_DFBHdHJbGEnJTA2';
-
-  if (!paypalClientId) {
-    return (
-        <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8 text-center">
-            <h2 className="text-2xl font-bold text-destructive">Configuration Error</h2>
-            <p className="text-muted-foreground">PayPal Client ID is not configured. Please set NEXT_PUBLIC_PAYPAL_CLIENT_ID in your environment variables.</p>
-        </div>
-    )
-  }
-
-  return (
-    <PayPalScriptProvider options={{ clientId: paypalClientId, intent: 'subscription', vault: true }}>
-        <PricingContent />
-    </PayPalScriptProvider>
-  );
 }

@@ -15,3 +15,12 @@ export const convertHtmlToText = (html: string): string => {
   tempDiv.innerHTML = html;
   return tempDiv.textContent || tempDiv.innerText || '';
 };
+
+export const createSlug = (title: string): string => {
+  return title
+    .toLowerCase()
+    .replace(/ /g, '-')
+    .replace(/[^\w-]+/g, '');
+};
+
+  

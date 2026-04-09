@@ -31,4 +31,6 @@ import '@/ai/flows/fetch-url-content-flow.ts';
 import '@/ai/flows/format-scraped-content.ts';
 import '@/ai/flows/customer-support-flow.ts';
 import '@/ai/flows/validate-license-key.ts';
+import '@/ai/flows/generate-illustration.ts';
+import '@/ai/flows/get-serp-results.ts';
     
