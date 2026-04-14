@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useForm, type SubmitHandler, Controller, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -120,7 +120,7 @@ const generationPhrases = [
     "Running final humanization checks...",
 ];
 
-export default function AIBlogWriterPage() {
+function AIBlogWriterPageContent() {
   const { toast } = useToast();
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
@@ -1658,5 +1658,13 @@ export default function AIBlogWriterPage() {
         </Dialog>
     </div>
     </>
+  );
+}
+
+export default function AIBlogWriterPage() {
+  return (
+    <Suspense fallback={null}>
+      <AIBlogWriterPageContent />
+    </Suspense>
   );
 }

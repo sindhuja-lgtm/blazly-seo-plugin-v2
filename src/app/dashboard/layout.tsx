@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useState, Suspense, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AppHeader } from '@/components/layout/app-header';
@@ -39,6 +39,30 @@ import type { UserProfile } from '@/types/user';
 import { FcmHandler } from '@/components/fcm-handler';
 import { DynamicLayoutHandler } from '@/components/layout/dynamic-layout-handler';
 
+function AuthRedirectHandler() {
+  const { currentUser, loading } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => { setIsMounted(true); }, []);
+
+  useEffect(() => {
+    if (!isMounted || loading) return;
+    if (!currentUser) {
+      const licenseKey = searchParams.get('license_key');
+      const tier = searchParams.get('tier');
+      if (licenseKey && tier) {
+        const params = new URLSearchParams({ license_key: licenseKey, tier });
+        router.replace(`/login?${params.toString()}`);
+      } else {
+        router.replace('/login');
+      }
+    }
+  }, [isMounted, currentUser, loading, router, searchParams]);
+
+  return null;
+}
 
 export default function DashboardLayout({
   children,
@@ -47,7 +71,6 @@ export default function DashboardLayout({
 }) {
   const { currentUser, loading, logout } = useAuth();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
   const pathname = usePathname();
@@ -61,21 +84,6 @@ export default function DashboardLayout({
     queryFn: () => getUserProfile(currentUser!.uid),
     enabled: !!currentUser,
   });
-
-  useEffect(() => {
-    if (!isMounted || loading) return; 
-
-    if (!currentUser) {
-      const licenseKey = searchParams.get('license_key');
-      const tier = searchParams.get('tier');
-      if (licenseKey && tier) {
-        const params = new URLSearchParams({ license_key: licenseKey, tier });
-        router.replace(`/login?${params.toString()}`);
-      } else {
-        router.replace('/login');
-      }
-    }
-  }, [isMounted, currentUser, loading, router, searchParams]);
 
 
   if (loading || !currentUser || profile === undefined) {
@@ -239,6 +247,7 @@ export default function DashboardLayout({
           <AppHeader />
           <main className="flex-1 bg-background">{children}</main>
           <Suspense fallback={null}><DynamicLayoutHandler /></Suspense>
+          <Suspense fallback={null}><AuthRedirectHandler /></Suspense>
           <CustomerSupportChatbot />
           <FcmHandler />
         </div>

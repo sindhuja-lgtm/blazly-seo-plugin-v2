@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -261,7 +261,7 @@ const IntegrationCard = ({ integration, onDelete, onUpdate }: { integration: Int
     );
 };
 
-export default function IntegrationsPage() {
+function IntegrationsPageContent() {
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
     const { toast } = useToast();
@@ -637,3 +637,17 @@ const renderNoIntegrations = (provider: 'Webflow' | 'WordPress') => (
         <p>No {provider} sites connected yet.</p>
     </div>
 );
+
+export default function IntegrationsPage() {
+    return (
+        <Suspense fallback={
+            <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
+                <Skeleton className="h-9 w-64 mb-8" />
+                <Skeleton className="h-48 w-full mb-10" />
+                <Skeleton className="h-48 w-full" />
+            </div>
+        }>
+            <IntegrationsPageContent />
+        </Suspense>
+    );
+}
