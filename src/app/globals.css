@@ -4,49 +4,53 @@
 
 @layer base {
   :root {
-    --background: 220 40% 98%;
-    --foreground: 240 6% 10%;
+    --background: 0 0% 100%;
+    --foreground: 224 71% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 240 6% 10%;
+    --card-foreground: 224 71% 4%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 10%;
-    --primary: 262 82% 16%;
+    --popover-foreground: 224 71% 4%;
+    --primary: 270 100% 60%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 5% 96%;
-    --secondary-foreground: 240 6% 10%;
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%;
-    --accent: 257 69% 61%;
-    --accent-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 220 9% 46%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 318 100% 81%;
+    --accent-foreground: 224 71% 4%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 257 69% 61%;
-    --radius: 15px;
-    
-    --sidebar-background: 262 82% 16%;
-    --sidebar-foreground: 240 5% 96%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 270 100% 60%;
+    --radius: 0.5rem;
+
+    --sidebar-background: 270 100% 10%;
+    --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 262 82% 16%;
-    --sidebar-accent: 0 0% 100%;
-    --sidebar-accent-foreground: 240 5% 96%;
-    --sidebar-border: 262 82% 20%;
-    --sidebar-ring: 257 69% 61%;
+    --sidebar-primary-foreground: 270 100% 10%;
+    --sidebar-accent: 270 80% 18%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 270 60% 16%;
+    --sidebar-ring: 270 100% 60%;
+
+    --gradient-start: 270 100% 60%;
+    --gradient-end: 318 100% 81%;
   }
 
   * {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans antialiased;
   }
   h1 {
-    font-size: 38px;
-    font-weight: 400;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
   }
   h1, h2, h3, h4, h5, h6 {
-    @apply font-headline;
+    @apply font-headline tracking-tight;
   }
   code, pre {
     @apply font-code;
@@ -54,12 +58,12 @@
   .editable-div[contentEditable=true]:empty::before {
     content: attr(data-placeholder);
     color: hsl(var(--muted-foreground));
-    pointer-events: none; 
-    display: block; 
+    pointer-events: none;
+    display: block;
   }
 
   .editable-div {
-    @apply px-4 py-3 break-words; 
+    @apply px-4 py-3 break-words;
   }
   .editable-div h1 {
     @apply text-3xl mt-8 mb-6;
@@ -86,36 +90,65 @@
     @apply mb-1;
   }
   .editable-div a {
-    @apply text-accent underline;
+    @apply text-primary underline;
   }
-  
+
   [data-sidebar="sidebar"] {
-    background: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, #1a1a2e 100%);
+    background: linear-gradient(180deg, #2D0A4E 0%, #1A0530 100%);
   }
 }
 
 @layer components {
   .ai-badge {
-    background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
+    background: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%);
     color: white;
-    @apply px-3 py-1 rounded-full text-sm font-medium;
+    @apply px-3 py-1 rounded-sm text-sm font-semibold;
   }
 
   .cta-button {
-    background-image: linear-gradient(180deg, hsl(var(--sidebar-background)) 0%, #1a1a2e 100%);
-    color: hsl(var(--primary-foreground));
-    transition: all 0.3s ease;
-    @apply px-6 py-2 rounded-md font-headline font-bold shadow-md hover:shadow-lg;
+    background: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%);
+    color: white;
+    transition: all 0.2s ease;
+    @apply px-6 py-2 rounded-none font-headline font-bold shadow-md;
   }
-  
+
   .cta-button:hover {
-    transform: translateY(-2px);
     filter: brightness(1.1);
+    box-shadow: 0 4px 20px -2px rgba(157, 52, 255, 0.4);
   }
 
   .upgrade-button {
-    background: linear-gradient(135deg, #f5d100 0%, #ff9c00 100%) !important;
-    background-image: linear-gradient(135deg, #f5d100 0%, #ff9c00 100%) !important;
-    color: hsl(var(--sidebar-background));
+    background: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%) !important;
+    background-image: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%) !important;
+    color: white !important;
   }
+
+  .gradient-text {
+    background: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .gradient-border {
+    position: relative;
+  }
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
 }

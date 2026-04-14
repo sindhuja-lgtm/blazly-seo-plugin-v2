@@ -10,8 +10,11 @@ export default {
   theme: {
     extend: {
       backgroundImage: {
-        'gradient-obsidian-depth-dark': 'radial-gradient(ellipse 80% 80% at 50% -20%,rgba(180, 180, 220, 0.1), transparent), linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.8) 100%)',
-        'gradient-electric-sapphire': 'linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%)',
+        'gradient-obsidian-depth-dark': 'linear-gradient(180deg, #2D0A4E 0%, #1A0530 100%)',
+        'gradient-electric-sapphire': 'linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%)',
+        'gradient-primary': 'linear-gradient(135deg, #9D34FF 0%, #FFA0E1 100%)',
+        'gradient-subtle': 'linear-gradient(135deg, rgba(157,52,255,0.08) 0%, rgba(255,160,225,0.08) 100%)',
+        'gradient-sidebar': 'linear-gradient(180deg, #9D34FF 0%, #7A1FD4 100%)',
       },
       fontFamily: {
         sans: ['var(--font-nunito)'],
@@ -76,27 +79,35 @@ export default {
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
+      boxShadow: {
+        'glow': '0 0 20px -5px rgba(157, 52, 255, 0.3)',
+        'glow-lg': '0 0 40px -5px rgba(157, 52, 255, 0.4)',
+        'card': '0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04)',
+        'card-hover': '0 4px 12px 0 rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04)',
+      },
       keyframes: {
         'accordion-down': {
-          from: {
-            height: '0',
-          },
-          to: {
-            height: 'var(--radix-accordion-content-height)',
-          },
+          from: { height: '0' },
+          to: { height: 'var(--radix-accordion-content-height)' },
         },
         'accordion-up': {
-          from: {
-            height: 'var(--radix-accordion-content-height)',
-          },
-          to: {
-            height: '0',
-          },
+          from: { height: 'var(--radix-accordion-content-height)' },
+          to: { height: '0' },
+        },
+        'shimmer': {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+        'fade-in': {
+          from: { opacity: '0', transform: 'translateY(4px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
         },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+        'shimmer': 'shimmer 2s linear infinite',
+        'fade-in': 'fade-in 0.3s ease-out',
       },
     },
   },

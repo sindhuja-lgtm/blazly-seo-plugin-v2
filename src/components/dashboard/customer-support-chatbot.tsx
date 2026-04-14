@@ -86,11 +86,11 @@ export function CustomerSupportChatbot() {
         >
           <Button
             size="icon"
-            className="w-16 h-16 rounded-full shadow-lg cta-button"
+            className="w-14 h-14 rounded-none shadow-lg shadow-primary/20"
             onClick={() => setIsOpen(!isOpen)}
             aria-label="Toggle support chatbot"
           >
-            {isOpen ? <X className="h-8 w-8" /> : <Bot className="h-8 w-8" />}
+            {isOpen ? <X className="h-6 w-6" /> : <Bot className="h-6 w-6" />}
           </Button>
         </motion.div>
       </div>
@@ -104,7 +104,7 @@ export function CustomerSupportChatbot() {
             transition={{ duration: 0.2 }}
             className="fixed bottom-24 right-6 z-40"
           >
-            <Card className="w-96 shadow-2xl border-2 border-primary/50">
+            <Card className="w-96 shadow-2xl border border-border/80">
               <CardHeader className="text-center">
                 <CardTitle className="flex items-center justify-center gap-2">
                     <Logo width={24} height={24} variant="dark"/>
@@ -132,9 +132,9 @@ export function CustomerSupportChatbot() {
                         )}
                         <div
                           className={cn(
-                            'max-w-[80%] rounded-lg p-3 text-sm',
+                            'max-w-[80%] rounded-sm p-3 text-sm',
                             message.role === 'user'
-                              ? 'bg-primary text-primary-foreground'
+                              ? 'bg-gradient-primary text-white'
                               : 'bg-muted'
                           )}
                         >
@@ -156,7 +156,7 @@ export function CustomerSupportChatbot() {
                                     <Bot className="h-5 w-5" />
                                 </AvatarFallback>
                             </Avatar>
-                            <div className="bg-muted rounded-lg p-3 text-sm">
+                            <div className="bg-muted rounded-sm p-3 text-sm">
                                 <Loader2 className="h-5 w-5 animate-spin"/>
                             </div>
                         </div>

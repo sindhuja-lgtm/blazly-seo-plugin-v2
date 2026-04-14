@@ -205,34 +205,40 @@ function LoginForm() {
 
   if (authLoading || (!authLoading && currentUser)) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background bg-gradient-obsidian-depth-dark">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+      <div className="flex h-screen w-screen items-center justify-center bg-gradient-obsidian-depth-dark">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-10 w-10 animate-spin text-white/70" />
+          <span className="text-sm text-white/50 font-medium">Loading...</span>
+        </div>
       </div>
     );
   }
 
   return (
     <>
-    <div className="flex min-h-screen items-center justify-center bg-background p-4 bg-gradient-obsidian-depth-dark">
-        <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border">
-            <CardHeader className="text-center space-y-4">
-                <Logo width={48} height={48} variant="dark" className="mx-auto"/>
-                <CardTitle className="text-3xl font-headline">Blazly SEO</CardTitle>
-                <CardDescription>Log in to continue to your account.</CardDescription>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-obsidian-depth-dark p-4">
+        <div className="w-full max-w-md animate-fade-in">
+          <Card className="border-white/10 bg-white/[0.03] backdrop-blur-xl shadow-2xl">
+            <CardHeader className="text-center space-y-4 pb-2">
+                <Logo width={40} height={40} variant="dark" className="mx-auto"/>
+                <div>
+                  <CardTitle className="text-2xl font-bold text-white tracking-tight">Blazly SEO</CardTitle>
+                  <CardDescription className="text-white/50 mt-1">Log in to continue to your account.</CardDescription>
+                </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
                 <div className="space-y-4">
-                    <Button className="w-full cta-button" onClick={handleGoogleSignIn} disabled={isGoogleSubmitting || isSubmitting}>
+                    <Button className="w-full h-11" variant="outline" onClick={handleGoogleSignIn} disabled={isGoogleSubmitting || isSubmitting}>
                         {isGoogleSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <svg className="mr-2 h-4 w-4" aria-hidden="true" focusable="false" data-prefix="fab" data-icon="google" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512"><path fill="currentColor" d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 126 21.2 173.3 54.8l-45.3 45.3C342.3 118.8 298.5 99.5 248 99.5c-84.3 0-152.3 68.3-152.3 156.5s68 156.5 152.3 156.5c97.8 0 130.2-74.5 133.8-108.6H248v-55h239.5c1.4 12.1 2.2 24.2 2.2 36.3z"></path></svg>}
                         Continue with Google
                     </Button>
 
                     <div className="relative">
                         <div className="absolute inset-0 flex items-center">
-                            <span className="w-full border-t" />
+                            <span className="w-full border-t border-white/10" />
                         </div>
                         <div className="relative flex justify-center text-xs uppercase">
-                            <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                            <span className="bg-transparent px-3 text-white/40 text-[11px] tracking-widest">Or continue with</span>
                         </div>
                     </div>
 
@@ -243,9 +249,9 @@ function LoginForm() {
                         name="email"
                         render={({ field }) => (
                             <FormItem>
-                            <FormLabel>Email</FormLabel>
+                            <FormLabel className="text-white/70 text-xs font-semibold uppercase tracking-wider">Email</FormLabel>
                             <FormControl>
-                                <Input placeholder="you@example.com" {...field} />
+                                <Input placeholder="you@example.com" className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-primary/50" {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>
@@ -257,39 +263,40 @@ function LoginForm() {
                         render={({ field }) => (
                             <FormItem>
                             <div className="flex items-center justify-between">
-                                <FormLabel>Password</FormLabel>
+                                <FormLabel className="text-white/70 text-xs font-semibold uppercase tracking-wider">Password</FormLabel>
                                 <Button
                                     type="button"
                                     variant="link"
-                                    className="h-auto p-0 text-sm"
+                                    className="h-auto p-0 text-xs text-white/50 hover:text-white"
                                     onClick={() => setIsForgotPasswordOpen(true)}
                                 >
                                     Forgot password?
                                 </Button>
                             </div>
                             <FormControl>
-                                <Input type="password" placeholder="••••••••" {...field} />
+                                <Input type="password" placeholder="••••••••" className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-primary/50" {...field} />
                             </FormControl>
                             <FormMessage />
                             </FormItem>
                         )}
                         />
-                        <Button type="submit" className="w-full cta-button" disabled={isSubmitting || isGoogleSubmitting}>
+                        <Button type="submit" className="w-full h-11 mt-2" disabled={isSubmitting || isGoogleSubmitting}>
                         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        Log In with Email
+                        Log In
                         </Button>
                     </form>
                     </Form>
                 </div>
 
-                <p className="mt-6 text-center text-sm text-muted-foreground">
-                Don't have an account?{' '}
-                <Link href={signupHref} className="font-medium text-primary hover:underline">
+                <p className="mt-6 text-center text-sm text-white/40">
+                Don&apos;t have an account?{' '}
+                <Link href={signupHref} className="font-semibold text-primary hover:text-primary/80 transition-colors">
                     Sign Up
                 </Link>
                 </p>
             </CardContent>
-        </Card>
+          </Card>
+        </div>
     </div>
     <ForgotPasswordDialog open={isForgotPasswordOpen} onOpenChange={setIsForgotPasswordOpen} />
     </>

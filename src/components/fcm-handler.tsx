@@ -1,58 +1,59 @@
-
 'use client';
 
-import { useEffect } from 'react';
-import { getMessaging, getToken, onMessage } from 'firebase/messaging';
+import { useEffect, useRef } from 'react';
 import { app } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 
 export function FcmHandler() {
   const { toast } = useToast();
+  const initialized = useRef(false);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      const messaging = getMessaging(app);
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || initialized.current) return;
+    initialized.current = true;
 
-      const requestPermission = async () => {
-        try {
-          const permission = await Notification.requestPermission();
-          if (permission === 'granted') {
-            console.log('Notification permission granted.');
-            
-            const currentToken = await getToken(messaging, {
-              vapidKey: 'BKvmGf7vs9Hn8O7lyAsSOnllCP8t1fXLzEgK9iWNYVUW-Wbn5ZGeu66vUa9rOlyhniWVTVzqHHIiIG2D4XkDwXM',
-            });
+    const initFcm = async () => {
+      try {
+        // Dynamically import to avoid SSR issues
+        const { getMessaging, getToken, onMessage } = await import('firebase/messaging');
 
-            if (currentToken) {
-              console.log('FCM Token:', currentToken);
-              // Here you would typically send this token to your server
-              // to store it against the user's profile.
-            } else {
-              console.log('No registration token available. Request permission to generate one.');
-            }
-          } else {
-            console.log('Unable to get permission to notify.');
-          }
-        } catch (error) {
-          console.error('An error occurred while requesting permission or getting the token.', error);
+        // Check if the service worker file exists before initializing
+        const swResponse = await fetch('/firebase-messaging-sw.js', { method: 'HEAD' }).catch(() => null);
+        if (!swResponse || !swResponse.ok) {
+          console.log('FCM service worker not found, skipping FCM initialization.');
+          return;
         }
-      };
 
-      requestPermission();
+        const messaging = getMessaging(app);
 
-      const unsubscribe = onMessage(messaging, (payload) => {
-        console.log('Message received. ', payload);
-        toast({
-          title: payload.notification?.title,
-          description: payload.notification?.body,
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          console.log('Notification permission not granted.');
+          return;
+        }
+
+        const currentToken = await getToken(messaging, {
+          vapidKey: 'BKvmGf7vs9Hn8O7lyAsSOnllCP8t1fXLzEgK9iWNYVUW-Wbn5ZGeu66vUa9rOlyhniWVTVzqHHIiIG2D4XkDwXM',
         });
-      });
 
-      return () => {
-        unsubscribe();
-      };
-    }
-  }, []);
+        if (currentToken) {
+          console.log('FCM Token:', currentToken);
+        }
 
-  return null; // This component doesn't render anything
+        onMessage(messaging, (payload) => {
+          toast({
+            title: payload.notification?.title,
+            description: payload.notification?.body,
+          });
+        });
+      } catch (error) {
+        // Silently handle FCM errors - push notifications are non-critical
+        console.warn('FCM initialization skipped:', error instanceof Error ? error.message : error);
+      }
+    };
+
+    initFcm();
+  }, [toast]);
+
+  return null;
 }

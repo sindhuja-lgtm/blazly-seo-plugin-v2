@@ -122,6 +122,17 @@ const FORBIDDEN_SENTENCE_STARTERS = [
 const prohibitedListText = [...PROHIBITED_SINGLE_WORDS, ...PROHIBITED_PHRASES, ...FORBIDDEN_SENTENCE_STARTERS].slice(0, 200).join(', ');
 
 
+function sanitizeOutput(html: string): string {
+  let result = html;
+  result = result.replace(/\*{3}([^*]+?)\*{3}/g, '<strong><em>$1</em></strong>');
+  result = result.replace(/\*{2}([^*]+?)\*{2}/g, '<strong>$1</strong>');
+  result = result.replace(/\*([^*]+?)\*/g, '<em>$1</em>');
+  result = result.replace(/(?<![<\w/])\*+(?![>\w])/g, '');
+  result = result.replace(/\?(\s*<\/)/g, '.$1');
+  result = result.replace(/\?\s*$/g, '.');
+  return result;
+}
+
 export async function advancedHumanizeText(
   input: AdvancedHumanizeTextInput
 ): Promise<AdvancedHumanizeTextOutput> {
@@ -142,9 +153,9 @@ const advancedHumanizeTextPrompt = ai.definePrompt({
 - **NO BILINGUAL OUTPUT**: Never mix languages.
 
 ## FORMATTING MANDATE (CRITICAL)
-- **ABSOLUTELY NO ASTERISKS**: NEVER use asterisks (* or **) for bold, italics, or lists. 
-- Use only valid HTML tags: <strong> for bold, <em> for italics. 
-- If the input contains asterisks, REMOVE them or convert them to HTML tags.
+- **ABSOLUTELY NO ASTERISKS ANYWHERE IN THE OUTPUT**: NEVER use asterisks (* or **) for bold, italics, emphasis, lists, or any purpose whatsoever. Not even around a single word. No *word*, no **word**. If the input contains asterisks around words (like *is* or *this*), you MUST remove the asterisks entirely or convert them to HTML <em> tags. Scan the entire output and strip every single asterisk character.
+- Use only valid HTML tags: <strong> for bold, <em> for italics.
+- **NO QUESTION MARKS**: The output must contain ZERO question mark characters (?). If any sentence in the input or your output ends with "?", rewrite it as a direct declarative statement ending with a period. Every single sentence must end with a period, not a question mark.
 
 ## TONE ADHERENCE (CRITICAL)
 The requested tone is: "{{tone}}".
@@ -159,6 +170,8 @@ CRITICAL HUMANIZATION RULES:
 4.  **RESTRUCTURE PARAGRAPHS**: Do not follow a standard "topic sentence -> 3 supporting points -> conclusion" format for every paragraph. Some paragraphs should be one sentence. Others should be long and descriptive.
 5.  **IDENTIFY & ELIMINATE PROHIBITED SEMANTICS**: Search for the semantic equivalents of these words in {{language}} and replace them: ${prohibitedListText}.
 6.  **PRESERVE HEADINGS**: Do NOT change the text content of any heading tags (<h2>, <h3>, etc.).
+7.  **ZERO QUESTIONS**: Remove ALL questions from the text — rhetorical, leading, or conversational. Replace each question with a direct, informative declarative statement that conveys the same point. Example: "Have you ever wondered why sites load slowly?" becomes "Slow-loading sites lose visitors at an alarming rate."
+8.  **PRESERVE SUBSTANCE**: Do NOT remove specific data, statistics, examples, or actionable details during humanization. You may rephrase them, but the concrete information must remain intact. Never replace a specific fact with a vague generalization.
 
 Original text:
 {{{htmlContent}}}
@@ -199,7 +212,10 @@ const advancedHumanizeTextFlow = ai.defineFlow(
       if (!response || !response.output || !response.output.humanizedHtmlContent) {
         throw new Error('AI model did not return the expected output for text humanization.');
       }
-      return response.output;
+      return {
+        ...response.output,
+        humanizedHtmlContent: sanitizeOutput(response.output.humanizedHtmlContent),
+      };
     } catch (error: any) {
       console.error('Error in advancedHumanizeTextFlow:', error);
       let detailMessage = 'No specific detail available.';

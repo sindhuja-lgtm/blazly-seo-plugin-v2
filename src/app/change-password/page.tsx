@@ -65,66 +65,70 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4 bg-gradient-obsidian-depth-dark">
-      <Card className="w-full max-w-md shadow-xl bg-card text-card-foreground border-border relative">
-        <Button variant="ghost" size="icon" className="absolute top-4 left-4" onClick={() => router.back()}>
-          <ArrowLeft />
-        </Button>
-        <CardHeader className="text-center space-y-4 pt-16">
-          <Logo width={48} height={48} variant="dark" className="mx-auto" />
-          <CardTitle className="text-3xl font-headline">Change Your Password</CardTitle>
-          <CardDescription>Enter your current and new password below.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-               <FormField
-                control={form.control}
-                name="currentPassword"
-                render={({ field }) => (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-obsidian-depth-dark p-4">
+      <div className="w-full max-w-md animate-fade-in">
+        <Card className="border-white/10 bg-white/[0.03] backdrop-blur-xl shadow-2xl relative">
+          <Button variant="ghost" size="icon" className="absolute top-4 left-4 text-white/50 hover:text-white" onClick={() => router.back()}>
+            <ArrowLeft />
+          </Button>
+          <CardHeader className="text-center space-y-4 pt-16 pb-2">
+            <Logo width={40} height={40} variant="dark" className="mx-auto" />
+            <div>
+              <CardTitle className="text-2xl font-bold text-white tracking-tight">Change Password</CardTitle>
+              <CardDescription className="text-white/50 mt-1">Enter your current and new password below.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                 <FormField
+                  control={form.control}
+                  name="currentPassword"
+                  render={({ field }) => (
+                      <FormItem>
+                      <FormLabel className="text-white/70 text-xs font-semibold uppercase tracking-wider">Current Password</FormLabel>
+                      <FormControl>
+                          <Input type="password" placeholder="••••••••" className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-primary/50" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      </FormItem>
+                  )}
+                  />
+                <FormField
+                  control={form.control}
+                  name="newPassword"
+                  render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Current Password</FormLabel>
-                    <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} />
-                    </FormControl>
-                    <FormMessage />
+                      <FormLabel className="text-white/70 text-xs font-semibold uppercase tracking-wider">New Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-primary/50" {...field} />
+                      </FormControl>
+                      <FormMessage />
                     </FormItem>
-                )}
+                  )}
                 />
-              <FormField
-                control={form.control}
-                name="newPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>New Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirm New Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full cta-button" disabled={isSubmitting}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4"/>}
-                Update Password
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-white/70 text-xs font-semibold uppercase tracking-wider">Confirm New Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" className="bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-primary/50" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full h-11 mt-2" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4"/>}
+                  Update Password
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

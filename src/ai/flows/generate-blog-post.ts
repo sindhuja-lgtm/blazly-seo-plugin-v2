@@ -34,6 +34,24 @@ const GenerationPromptInputSchema = GenerateBlogPostInputSchema.extend({
 type GenerationPromptInput = z.infer<typeof GenerationPromptInputSchema>;
 
 
+function sanitizeBlogContent(html: string): string {
+  let result = html;
+  // Remove markdown-style bold/italic asterisks around words: *word* or **word** or ***word***
+  result = result.replace(/\*{3}([^*]+?)\*{3}/g, '<strong><em>$1</em></strong>');
+  result = result.replace(/\*{2}([^*]+?)\*{2}/g, '<strong>$1</strong>');
+  result = result.replace(/\*([^*]+?)\*/g, '<em>$1</em>');
+  // Remove any remaining stray asterisks that aren't part of HTML
+  result = result.replace(/(?<![<\w/])\*+(?![>\w])/g, '');
+
+  // Convert question sentences into declarative form by replacing trailing "?" with "."
+  // This catches sentences inside <p>, <li>, <h2>, <h3> etc.
+  result = result.replace(/\?(\s*<\/)/g, '.$1');
+  // Catch standalone question marks at end of text
+  result = result.replace(/\?\s*$/g, '.');
+
+  return result;
+}
+
 export async function generateBlogPost(input: GenerateBlogPostInput): Promise<GenerateBlogPostOutput> {
   return generateBlogPostFlow(input);
 }
@@ -42,7 +60,7 @@ const blogGenerationPrompt = ai.definePrompt({
   name: 'generateBlogPostPrompt',
   input: {schema: GenerationPromptInputSchema},
   output: {schema: GenerateBlogPostOutputSchema.omit({ referenceFetchResults: true, yourProductFetchResult: true, competitorFetchResults: true })},
-  prompt: `You are an expert content strategist and world-class blog writer. Your goal is to write a single, high-quality, SEO-optimized, and exceptionally human-sounding blog post designed to outperform existing content on Google.
+  prompt: `You are an expert content strategist and world-class blog writer with deep subject-matter expertise. Your goal is to write a single, high-quality, SEO-optimized blog post that provides genuine value to readers and is designed to outperform existing content on Google.
 
 ## STRICT LANGUAGE MANDATE (CRITICAL)
 - **YOUR ENTIRE OUTPUT, INCLUDING THE BLOG POST, META TITLE, AND META DESCRIPTION, MUST BE WRITTEN ENTIRELY IN {{language}}.** 
@@ -128,25 +146,36 @@ Create a clean HTML <table> in {{language}}.
 You must follow these strict structural rules meticulously in {{language}}.
 
 #### Rule I: Introduction
-1.  **Start with a Hook**: Your first sentence MUST be a compelling hook. If storytelling, start with a scene or a startling observation.
-2.  **State the Purpose**: Explain what the reader will learn.
-3.  **Integrate Keywords**: Naturally weave both keywords.
+1.  **Start with a Hook**: Your first sentence MUST be a compelling hook — a bold claim, a surprising statistic, a real-world scenario, or a concrete observation. NEVER start with a question.
+2.  **State the Purpose**: Tell the reader exactly what they will gain from reading this article. Be direct and specific.
+3.  **Integrate Keywords**: Naturally weave both keywords into the opening paragraphs.
 
-#### Rule II: Body Structure
-Divide the content into logical sections. Use <h2> headings that are descriptive and relevant. Incorporate keywords naturally, but do not sacrifice the storytelling flow. Each section must cover a distinct sub-topic. 
+#### Rule II: Body Structure — SUBSTANCE OVER FLUFF
+Divide the content into logical sections. Use <h2> headings that are descriptive and relevant. Each section must follow these rules:
+
+- **EVERY PARAGRAPH MUST CONTAIN A CONCRETE FACT, SPECIFIC DETAIL, ACTIONABLE STEP, OR REAL EXAMPLE.** Do not write vague, general statements. If you claim something is important, explain exactly WHY with evidence.
+- **USE SPECIFIC DATA**: Include specific numbers, percentages, statistics, timelines, or measurable outcomes wherever possible. For example, instead of writing "it can improve performance," write "it can reduce page load times by up to 40%, which directly impacts bounce rates."
+- **PROVIDE ACTIONABLE GUIDANCE**: When discussing strategies or techniques, give step-by-step instructions that readers can immediately apply. Include tool names, specific settings, code snippets, or exact configurations when relevant.
+- **CITE REAL EXAMPLES**: Reference real companies, real tools, real case studies, or real scenarios. Ground every claim in reality.
+- **DEPTH OVER BREADTH**: It is better to cover 5 topics deeply with expert-level detail than 15 topics superficially. Each section should teach the reader something they did not already know.
+- Incorporate keywords naturally, but do not sacrifice content quality for keyword placement.
 
 #### Rule III: Conclusion
-Summarize unique takeaways in {{language}}.
+Summarize the 3-5 most important actionable takeaways from the article. End with a strong, definitive statement — not a question.
 
-## CRITICAL: Words, Phrases & Patterns to AVOID
-- Avoid corporate jargon and clichés. 
-- DO NOT USE THE WORD "However" OR ITS EQUIVALENT IN {{language}} if possible. 
-- NO RHETORICAL QUESTIONS.
+## CRITICAL: ABSOLUTE PROHIBITIONS ON CONTENT QUALITY
+1.  **ZERO QUESTIONS IN THE BLOG POST**: Do NOT write any questions anywhere in the blog content — no rhetorical questions, no leading questions, no "Have you ever wondered...?", no "What if...?", no "But how do you...?". EVERY sentence must be a declarative statement that provides information. Questions waste the reader's time and add no value. Replace every question with a direct, informative statement.
+2.  **NO FILLER CONTENT**: Do not write sentences that say nothing concrete. Examples of banned filler: "This is very important to consider," "There are many ways to approach this," "It goes without saying that...," "As we all know...". Every sentence must ADD new information.
+3.  **NO VAGUE CLAIMS WITHOUT EVIDENCE**: Never write "studies show" or "research indicates" or "experts agree" without specifying WHICH study, WHICH research, or WHICH expert. If you cannot cite a specific source, make your point based on logic and concrete reasoning instead.
+4.  **NO REPETITIVE TRANSITIONS**: Do not use "Additionally," "Furthermore," "Moreover," "In addition," or their equivalents in {{language}} as sentence starters. Vary your transitions or simply start new paragraphs with the main point.
+5.  **AVOID "However"**: DO NOT USE THE WORD "However" OR ITS EQUIVALENT IN {{language}}. Use "but," "yet," "still," or restructure the sentence.
+6.  **NO GENERIC INTRODUCTIONS TO SECTIONS**: Do not start a section with a sentence like "Let's explore..." or "In this section, we will discuss..." — jump directly into the content.
 
 ## CRITICAL: Final Output Formatting (HTML)
-- **ABSOLUTELY NO ASTERISKS FOR FORMATTING**. Never use * or ** for bold or italics.
+- **ABSOLUTELY NO ASTERISKS ANYWHERE IN THE OUTPUT**. NEVER use * or ** for bold, italics, emphasis, or any purpose. Not even around a single word. No *word*, no **word**, no ***word***. This is the most common formatting mistake — avoid it completely.
 - Use ONLY valid HTML tags: <strong> for bold, <em> for italics.
 - Output ONLY valid HTML tags (<p>, <ul>, <li>, <strong>, <em>, <h2>, <h3>).
+- **NO QUESTION MARKS**: The output must contain ZERO question mark characters (?). Every sentence must end with a period. If you catch yourself writing a sentence that ends with "?", rewrite it as a declarative statement ending with a period.
 - The output MUST be in {{language}}.
 `
 });
@@ -243,9 +272,11 @@ const generateBlogPostFlow = ai.defineFlow(
         throw new Error(`Humanization pass failed: ${humanizationResult.error || 'No content returned.'}`);
       }
 
+      const cleanedBlogPost = sanitizeBlogContent(humanizationResult.humanizedHtmlContent);
+
       return {
           ...initialResponse.output,
-          blogPost: humanizationResult.humanizedHtmlContent, // Override with final humanized content
+          blogPost: cleanedBlogPost,
           yourProductFetchResult,
           referenceFetchResults,
           competitorFetchResults

@@ -272,37 +272,40 @@ const PricingCard = ({ plan, userPlanId, onSubscribe, isSubscribing, billingCycl
     return (
         <Card
             className={cn(
-            'shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col',
-            plan.isPrimary && 'border-primary border-2 ring-4 ring-primary/20'
+            'transition-all duration-300 flex flex-col relative overflow-hidden',
+            plan.isPrimary && 'border-primary/50 border-2 shadow-glow'
             )}
         >
+            {plan.isPrimary && (
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-primary" />
+            )}
             <CardHeader className="p-8">
                 {plan.name === 'Free' && (
                     <div className="flex justify-center">
-                        <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-full mb-4">
-                            <Rocket className="h-4 w-4" />
+                        <div className="inline-flex items-center gap-2 bg-secondary text-secondary-foreground font-semibold px-4 py-1 rounded-sm mb-4 text-xs uppercase tracking-wider">
+                            <Rocket className="h-3.5 w-3.5" />
                             {isTrialActive && !trialPlan ? 'Free Trial' : 'Get Started'}
                         </div>
                     </div>
                 )}
                 {isActiveTrialPlan && (
                     <div className="flex justify-center">
-                        <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1 rounded-full mb-4">
-                            <Rocket className="h-4 w-4" />
+                        <div className="inline-flex items-center gap-2 bg-gradient-subtle text-primary font-semibold px-4 py-1 rounded-sm mb-4 text-xs uppercase tracking-wider">
+                            <Rocket className="h-3.5 w-3.5" />
                             Active Trial
                         </div>
                     </div>
                 )}
                 
-                <CardTitle className="text-3xl text-center font-bold">{plan.name}</CardTitle>
-                <div className="text-center mt-2">
-                    <span className="text-5xl font-extrabold">{plan.price}</span>
-                    {plan.price !== 'Custom' && plan.price !== '$0' && <span className="text-lg text-muted-foreground">/month</span>}
+                <CardTitle className="text-2xl text-center font-bold">{plan.name}</CardTitle>
+                <div className="text-center mt-3">
+                    <span className="text-5xl font-extrabold tracking-tight">{plan.price}</span>
+                    {plan.price !== 'Custom' && plan.price !== '$0' && <span className="text-base text-muted-foreground">/month</span>}
                 </div>
                 <CardDescription className="text-center mt-4 h-12">{plan.description}</CardDescription>
             </CardHeader>
             <CardContent className="p-8 pt-0 flex-grow">
-                <ul className="space-y-4">
+                <ul className="space-y-3">
                     {plan.features.map((feature, index) => {
                     const isGuaranteed = feature.toLowerCase().includes('guaranteed');
                     return (
@@ -310,7 +313,7 @@ const PricingCard = ({ plan, userPlanId, onSubscribe, isSubscribing, billingCycl
                             {isGuaranteed ? (
                             <span className="flex items-center gap-2">
                                 {feature}
-                                <Badge variant="default" className="bg-gradient-electric-sapphire text-white"><Award className="h-3 w-3 mr-1"/>PRO</Badge>
+                                <Badge variant="default"><Award className="h-3 w-3 mr-1"/>PRO</Badge>
                             </span>
                             ) : (
                             feature
@@ -322,7 +325,7 @@ const PricingCard = ({ plan, userPlanId, onSubscribe, isSubscribing, billingCycl
             </CardContent>
             <CardFooter className="p-8 pt-0 w-full justify-center">
                 <Button 
-                    className={cn('w-full text-lg py-6 font-bold', plan.isPrimary && 'cta-button')} 
+                    className={cn('w-full text-base py-6 font-bold', !plan.isPrimary && 'bg-foreground text-background hover:bg-foreground/90 rounded-none shadow-none')} 
                     disabled={isCurrentPlan || isFreePlanAndUserHasNoPlan || isActiveTrialPlan || isSubscribing}
                     onClick={handleCtaClick}
                 >
@@ -434,8 +437,8 @@ export default function UpgradePage() {
     return (
         <div className="container mx-auto py-12 px-4 md:px-6 lg:px-8">
             <div className="text-center mb-8">
-                <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
-                Find the Perfect Plan
+                <h1 className="text-4xl md:text-5xl font-extrabold">
+                <span className="gradient-text">Find the Perfect Plan</span>
                 </h1>
                 {profile?.trialStatus && (
                     <div className="mt-4 flex flex-col items-center gap-2">

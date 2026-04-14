@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PenTool, LayoutList, LogOut, Search, FolderClock, Share2, Rocket, BrainCircuit, User, Zap, ScanText, LayoutGrid, History } from 'lucide-react';
+import { Loader2, PenTool, LayoutList, LogOut, Search, FolderClock, Share2, Rocket, BrainCircuit, User, Zap, ScanText, LayoutGrid, History, Gauge, ShieldCheck, Link2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,8 +88,11 @@ export default function DashboardLayout({
 
   if (loading || !currentUser || profile === undefined) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background bg-gradient-obsidian-depth-dark">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
+      <div className="flex h-screen w-screen items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground font-medium">Loading...</span>
+        </div>
       </div>
     );
   }
@@ -124,15 +127,15 @@ export default function DashboardLayout({
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffTime > 0) {
-        const bannerClasses = diffDays >= 3 ? 'bg-green-600 text-white' : (diffDays === 2 ? 'bg-yellow-500 text-black' : 'bg-red-600 text-white');
+        const bannerClasses = diffDays >= 3 ? 'bg-gradient-primary text-white' : (diffDays === 2 ? 'bg-amber-500 text-white' : 'bg-red-600 text-white');
         return (
-             <div className={cn('sticky top-0 z-50 flex h-10 items-center justify-center px-4 text-center text-sm font-medium', bannerClasses)}>
+             <div className={cn('sticky top-0 z-50 flex h-9 items-center justify-center px-4 text-center text-xs font-semibold tracking-wide', bannerClasses)}>
                 <p>You have {diffDays} day{diffDays > 1 ? 's' : ''} left in your trial.</p>
             </div>
         )
     } else {
         return (
-             <div className="sticky top-0 z-50 flex h-10 items-center justify-center bg-red-600 px-4 text-center text-sm font-medium text-white">
+             <div className="sticky top-0 z-50 flex h-9 items-center justify-center bg-red-600 px-4 text-center text-xs font-semibold tracking-wide text-white">
                 Trial expired –&nbsp;<Link href="/dashboard/upgrade" className="font-bold underline hover:opacity-80">Upgrade now</Link>
             </div>
         )
@@ -143,12 +146,12 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <Sidebar side="left" collapsible="icon" className="border-r">
+      <Sidebar side="left" collapsible="icon" className="border-r border-sidebar-border">
         <SidebarRail />
-        <SidebarHeader className="p-4">
-          <Link href="/dashboard" className="flex items-center gap-2">
+        <SidebarHeader className="p-4 pb-6">
+          <Link href="/dashboard" className="flex items-center gap-2.5">
             <Logo width={24} height={24} variant="dark" />
-            <span className="text-xl font-bold font-headline text-sidebar-foreground group-data-[collapsible=icon]:hidden">
+            <span className="text-lg font-bold font-headline text-sidebar-foreground tracking-tight group-data-[collapsible=icon]:hidden">
               Blazly SEO
             </span>
           </Link>
@@ -201,13 +204,28 @@ export default function DashboardLayout({
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/page-speed')} tooltip="Page Speed">
+                <Link href="/dashboard/page-speed"><Gauge /><span>Page Speed</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/seo-audit')} tooltip="SEO Audit">
+                <Link href="/dashboard/seo-audit"><ShieldCheck /><span>SEO Audit</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/backlink-audit')} tooltip="Backlink Audit">
+                <Link href="/dashboard/backlink-audit"><Link2 /><span>Backlink Audit</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem className="mb-2">
               <SidebarMenuButton asChild isActive={pathname.startsWith('/dashboard/integrations')} tooltip="Integrations">
                 <Link href="/dashboard/integrations"><Share2 /><span>Integrations</span></Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border">
+        <SidebarFooter className="p-4 mt-auto border-t border-sidebar-border/50">
           <SidebarMenu>
             {!hasLifetimeDeal && (
               <SidebarMenuItem className="mb-2">
@@ -245,7 +263,7 @@ export default function DashboardLayout({
         <div className="flex min-h-screen flex-col">
           {isMounted && renderTrialBanner()}
           <AppHeader />
-          <main className="flex-1 bg-background">{children}</main>
+          <main className="flex-1 bg-muted/30">{children}</main>
           <Suspense fallback={null}><DynamicLayoutHandler /></Suspense>
           <Suspense fallback={null}><AuthRedirectHandler /></Suspense>
           <CustomerSupportChatbot />

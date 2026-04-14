@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Zap } from 'lucide-react';
+import Image from 'next/image';
 
 interface LogoProps {
   width: number;
@@ -11,22 +11,13 @@ interface LogoProps {
 
 export const Logo = ({ width, height, className, variant = 'default' }: LogoProps) => {
   return (
-    <div
-      className={cn(
-        'flex items-center justify-center bg-white rounded-[5px]',
-        className
-      )}
-      style={{ width, height }}
-    >
-      <Zap
-        className="text-blue-900"
-        style={{
-          width: width * 0.6,
-          height: height * 0.6,
-          strokeWidth: 2.5
-        }}
-        fill="hsl(var(--primary))"
-      />
-    </div>
+    <Image
+      src="/logo.png"
+      alt="Blazly SEO"
+      width={width}
+      height={height}
+      className={cn('object-contain', className)}
+      priority
+    />
   );
 };

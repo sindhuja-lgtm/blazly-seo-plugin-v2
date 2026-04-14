@@ -532,3 +532,113 @@ export const deleteGSCConnection = async (userId: string): Promise<void> => {
   const docRef = doc(db, 'gsc_connections', userId);
   await deleteDoc(docRef);
 };
+
+// --- PageSpeed Results Functions ---
+
+export const savePageSpeedResult = async (
+  userId: string,
+  propertyUrl: string,
+  pageUrl: string,
+  strategy: string,
+  result: any
+): Promise<void> => {
+  const docId = Buffer.from(`${userId}_${strategy}_${pageUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'pagespeed_results', docId);
+  await setDoc(docRef, {
+    userId,
+    propertyUrl,
+    pageUrl,
+    strategy,
+    result,
+    analyzedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+export const getPageSpeedResults = async (
+  userId: string,
+  propertyUrl: string,
+  strategy: string
+): Promise<Record<string, any>> => {
+  const q = query(
+    collection(db, 'pagespeed_results'),
+    where('userId', '==', userId),
+    where('propertyUrl', '==', propertyUrl),
+    where('strategy', '==', strategy)
+  );
+  const snap = await getDocs(q);
+  const results: Record<string, any> = {};
+  snap.forEach((d) => {
+    const data = d.data();
+    results[data.pageUrl] = {
+      ...data.result,
+      analyzedAt: data.analyzedAt?.toDate?.()?.toISOString() ?? null,
+    };
+  });
+  return results;
+};
+
+// --- SEO Audit Results Functions ---
+
+export const saveSeoAuditResult = async (
+  userId: string,
+  propertyUrl: string,
+  auditData: any,
+  aiAnalysis: any
+): Promise<void> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'seo_audit_results', docId);
+  await setDoc(docRef, {
+    userId,
+    propertyUrl,
+    auditData,
+    aiAnalysis,
+    auditedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+export const getSeoAuditResult = async (
+  userId: string,
+  propertyUrl: string
+): Promise<any | null> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'seo_audit_results', docId);
+  const snap = await getDoc(docRef);
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    ...data,
+    auditedAt: data.auditedAt?.toDate?.()?.toISOString() ?? null,
+  };
+};
+
+// --- Backlink Audit Results Functions ---
+
+export const saveBacklinkResult = async (
+  userId: string,
+  propertyUrl: string,
+  backlinkData: any,
+): Promise<void> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'backlink_results', docId);
+  await setDoc(docRef, {
+    userId,
+    propertyUrl,
+    backlinkData,
+    fetchedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+export const getBacklinkResult = async (
+  userId: string,
+  propertyUrl: string
+): Promise<any | null> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'backlink_results', docId);
+  const snap = await getDoc(docRef);
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    ...data,
+    fetchedAt: data.fetchedAt?.toDate?.()?.toISOString() ?? null,
+  };
+};

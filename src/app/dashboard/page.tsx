@@ -155,6 +155,7 @@ function AIBlogWriterPageContent() {
   const [selectedReferenceUrls, setSelectedReferenceUrls] = useState<Set<string>>(new Set());
   const [serpKeyword, setSerpKeyword] = useState('');
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const serpKeywordRef = useRef('');
 
   // Helper to handle the odd state spread issue
   function setGeneratedContentState() {
@@ -190,7 +191,7 @@ function AIBlogWriterPageContent() {
       primaryKeyword: '',
       secondaryKeyword: '',
       language: 'English',
-      tone: 'Storytelling',
+      tone: 'Informational',
       targetWordCount: '800',
       primaryKeywordDensity: 1,
       productUrl: '',
@@ -243,18 +244,23 @@ function AIBlogWriterPageContent() {
         return getSerpResults({ query: keyword });
     },
     onSuccess: (data, keyword: string) => {
-        if (data.results) {
+        if (data.results && data.results.length > 0) {
             setSerpResults(data.results);
             setSerpKeyword(keyword);
+            serpKeywordRef.current = keyword;
             toast({ title: "SERP Results Fetched", description: "You can now select reference blogs." });
         } else {
-            throw new Error(data.error || "Failed to fetch SERP results.");
+            toast({ title: 'No Results', description: data.error || 'No SERP results found for this keyword.', variant: 'destructive' });
+            setSerpResults([]);
+            setSerpKeyword('');
+            serpKeywordRef.current = '';
         }
     },
     onError: (error: Error) => {
         toast({ title: 'Error Fetching SERPs', description: error.message, variant: 'destructive' });
         setSerpResults([]);
         setSerpKeyword('');
+        serpKeywordRef.current = '';
     },
   });
 
@@ -266,17 +272,16 @@ function AIBlogWriterPageContent() {
     }
     
     if (!primaryKeywordValue || primaryKeywordValue.length <= 2) {
-      if (serpResults.length > 0 || serpKeyword) {
-        setSerpResults([]);
-        setSerpKeyword('');
-      }
+      setSerpResults([]);
+      setSerpKeyword('');
+      serpKeywordRef.current = '';
       return;
     }
 
-    if (primaryKeywordValue !== serpKeyword) {
+    if (primaryKeywordValue !== serpKeywordRef.current) {
         searchTimeoutRef.current = setTimeout(() => {
             serpSearchMutation.mutate(primaryKeywordValue);
-        }, 1000); // 1-second delay
+        }, 1500);
     }
 
     return () => {
@@ -284,7 +289,8 @@ function AIBlogWriterPageContent() {
             clearTimeout(searchTimeoutRef.current);
         }
     };
-  }, [primaryKeywordValue, serpKeyword, serpSearchMutation]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryKeywordValue]);
 
   const handleToggleReference = (url: string) => {
     setSelectedReferenceUrls(prev => {
@@ -1049,8 +1055,11 @@ function AIBlogWriterPageContent() {
               <div className="space-y-2">
                 <Label>Reference Blogs (Top 10 SERP Results)</Label>
                 <Card className="p-2">
-                    {serpSearchMutation.isPending && !serpResults.length ? (
-                        <div className="p-4 text-center text-muted-foreground">Fetching SERP results...</div>
+                    {serpSearchMutation.isPending ? (
+                        <div className="p-4 text-center text-muted-foreground flex items-center justify-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Fetching SERP results for &quot;{primaryKeywordValue}&quot;...
+                        </div>
                     ) : serpResults.length > 0 ? (
                     <ScrollArea className="h-48">
                         <div className="space-y-1 p-2">
