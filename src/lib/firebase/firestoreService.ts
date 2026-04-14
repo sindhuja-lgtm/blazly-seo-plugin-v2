@@ -26,6 +26,7 @@ import type { Integration } from '@/types/integration';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
 import type { Subscription } from '@/types/subscription';
 import type { UserProfile } from '@/types/user';
+import type { GSCConnection, GSCProperty } from '@/types/gsc';
 
 const db = getFirestore(app);
 const blogsCollection = collection(db, 'blogs');
@@ -39,6 +40,7 @@ const dailyUsageCollection = collection(db, 'daily_usage');
 const usersCollection = collection(db, 'users');
 const appsumoSignupsCollection = collection(db, 'appsumo_signups');
 const workspacesCollection = collection(db, 'workspaces');
+const gscConnectionsCollection = collection(db, 'gsc_connections');
 
 // --- Blog Functions ---
 
@@ -496,4 +498,37 @@ export const activateAppSumoLicense = async (userId: string, licenseKey: string,
   const signupDocRef = doc(db, 'appsumo_signups', licenseKey);
   await setDoc(signupDocRef, { userId, licenseKey, tier, activatedAt: serverTimestamp() }, { merge: true });
   await setDoc(userRef, { lifetimeTier: tier, isPaid: true, planId: 'pro', licenseKey, trialStatus: 'trial_expired' }, { merge: true });
+};
+
+// --- Google Search Console Functions ---
+
+export const getGSCConnection = async (userId: string): Promise<GSCConnection | null> => {
+  if (!userId) return null;
+  const docRef = doc(db, 'gsc_connections', userId);
+  const docSnap = await getDoc(docRef);
+  if (docSnap.exists()) {
+    const data = docSnap.data();
+    return {
+      id: docSnap.id,
+      ...data,
+      expiresAt: data.expiresAt?.toDate?.() ?? new Date(data.expiresAt),
+      createdAt: data.createdAt?.toDate?.() ?? new Date(data.createdAt),
+      updatedAt: data.updatedAt?.toDate?.() ?? new Date(data.updatedAt),
+      properties: (data.properties || []).map((p: any) => ({
+        ...p,
+        connectedAt: p.connectedAt?.toDate?.() ?? new Date(p.connectedAt),
+      })),
+    } as GSCConnection;
+  }
+  return null;
+};
+
+export const saveGSCConnection = async (userId: string, data: Partial<GSCConnection>): Promise<void> => {
+  const docRef = doc(db, 'gsc_connections', userId);
+  await setDoc(docRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+};
+
+export const deleteGSCConnection = async (userId: string): Promise<void> => {
+  const docRef = doc(db, 'gsc_connections', userId);
+  await deleteDoc(docRef);
 };

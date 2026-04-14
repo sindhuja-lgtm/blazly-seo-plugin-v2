@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit, Globe, Server, Lock, Zap } from 'lucide-react';
+import { PlusCircle, Share2, Trash2, Loader2, Link as LinkIcon, Edit, Globe, Server, Lock, Zap, Search, CheckCircle2, ExternalLink } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
-import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, getUserProfile } from '@/lib/firebase/firestoreService';
+import { addIntegration, getIntegrations, deleteIntegration, updateIntegration, getUserProfile, getGSCConnection } from '@/lib/firebase/firestoreService';
 import { verifyWebflowCredentials } from '@/ai/flows/verify-webflow-credentials';
 import { verifyWordPressCredentials } from '@/ai/flows/verify-wordpress-credentials';
 import type { UserProfile } from '@/types/user';
 import type { Integration } from '@/types/integration';
+import type { GSCConnection } from '@/types/gsc';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -263,8 +265,32 @@ export default function IntegrationsPage() {
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
     const { toast } = useToast();
+    const searchParams = useSearchParams();
     const [dialogContent, setDialogContent] = useState<React.ReactNode | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [isGscConnecting, setIsGscConnecting] = useState(false);
+
+    // Handle GSC OAuth callback params
+    useEffect(() => {
+        const gscSuccess = searchParams.get('gsc_success');
+        const gscError = searchParams.get('gsc_error');
+        if (gscSuccess) {
+            toast({ title: 'Google Search Console Connected!', description: 'Your GSC account has been linked successfully.' });
+            queryClient.invalidateQueries({ queryKey: ['gscConnection', currentUser?.uid] });
+            window.history.replaceState({}, '', '/dashboard/integrations');
+        } else if (gscError) {
+            const errorMessages: Record<string, string> = {
+                access_denied: 'Access was denied. Please try again and grant the required permissions.',
+                missing_params: 'Missing authorization parameters. Please try again.',
+                config_error: 'Google OAuth is not configured. Please contact support.',
+                token_exchange_failed: 'Failed to exchange authorization code. Please try again.',
+                no_tokens: 'No tokens received from Google. Please try again.',
+                unknown: 'An unknown error occurred. Please try again.',
+            };
+            toast({ title: 'GSC Connection Failed', description: errorMessages[gscError] || errorMessages.unknown, variant: 'destructive' });
+            window.history.replaceState({}, '', '/dashboard/integrations');
+        }
+    }, [searchParams, toast, queryClient, currentUser?.uid]);
 
     const { data: integrations, isLoading: isLoadingIntegrations } = useQuery<Integration[], Error>({
         queryKey: ['integrations', currentUser?.uid],
@@ -281,6 +307,58 @@ export default function IntegrationsPage() {
         enabled: !!currentUser,
     });
 
+    const { data: gscConnection, isLoading: isLoadingGsc } = useQuery<GSCConnection | null, Error>({
+        queryKey: ['gscConnection', currentUser?.uid],
+        queryFn: () => {
+            if (!currentUser?.uid) return Promise.resolve(null);
+            return getGSCConnection(currentUser.uid);
+        },
+        enabled: !!currentUser,
+    });
+
+    const connectGscMutation = useMutation({
+        mutationFn: async () => {
+            if (!currentUser) throw new Error('User not logged in.');
+            setIsGscConnecting(true);
+            const res = await fetch('/api/gsc/auth', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: currentUser.uid }),
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || 'Failed to start GSC connection');
+            }
+            const { url } = await res.json();
+            window.location.href = url;
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Connection Failed', description: error.message, variant: 'destructive' });
+            setIsGscConnecting(false);
+        },
+    });
+
+    const disconnectGscMutation = useMutation({
+        mutationFn: async () => {
+            if (!currentUser) throw new Error('User not logged in.');
+            const res = await fetch('/api/gsc/disconnect', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: currentUser.uid }),
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || 'Failed to disconnect');
+            }
+        },
+        onSuccess: () => {
+            toast({ title: 'GSC Disconnected', description: 'Your Google Search Console has been disconnected.' });
+            queryClient.invalidateQueries({ queryKey: ['gscConnection', currentUser?.uid] });
+        },
+        onError: (error: Error) => {
+            toast({ title: 'Disconnection Failed', description: error.message, variant: 'destructive' });
+        },
+    });
 
     const deleteIntegrationMutation = useMutation({
         mutationFn: (integrationId: string) => deleteIntegration(integrationId),
@@ -364,7 +442,7 @@ export default function IntegrationsPage() {
         </>
     );
 
-    const isLoading = isLoadingIntegrations || isLoadingProfile;
+    const isLoading = isLoadingIntegrations || isLoadingProfile || isLoadingGsc;
 
     if (isLoading) {
         return <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">{renderSkeletonLoader()}</div>;
@@ -422,8 +500,87 @@ export default function IntegrationsPage() {
     return (
         <div className="container mx-auto py-8 px-4 md:px-6 lg:px-8">
             <div className="flex justify-between items-center mb-8">
-                <h1 className="text-3xl font-bold flex items-center gap-3"><Share2 className="w-8 h-8" /> CMS Integrations</h1>
+                <h1 className="text-3xl font-bold flex items-center gap-3"><Share2 className="w-8 h-8" /> Integrations</h1>
             </div>
+
+            {/* Google Search Console Section */}
+            <div className="mb-10">
+                <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-semibold flex items-center gap-2"><Search className="w-6 h-6"/> Google Search Console</h2>
+                    {gscConnection ? (
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10">
+                                    {disconnectGscMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    <Trash2 className="mr-2 h-4 w-4"/> Disconnect
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Disconnect Google Search Console?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will remove your GSC connection. You can reconnect at any time.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => disconnectGscMutation.mutate()}>Disconnect</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    ) : (
+                        <Button onClick={() => connectGscMutation.mutate()} disabled={isGscConnecting || connectGscMutation.isPending}>
+                            {(isGscConnecting || connectGscMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            <PlusCircle className="mr-2 h-4 w-4"/> Connect GSC
+                        </Button>
+                    )}
+                </div>
+                {gscConnection ? (
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                            Connected as <span className="font-medium text-foreground">{gscConnection.email}</span>
+                        </div>
+                        {gscConnection.properties && gscConnection.properties.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                {gscConnection.properties.map((property) => (
+                                    <div
+                                        key={property.propertyUrl}
+                                        className="flex items-center gap-3 p-4 rounded-lg bg-card/50 border border-border shadow-sm hover:shadow-md transition-shadow duration-200"
+                                    >
+                                        <div className="flex-shrink-0 bg-primary/10 p-2.5 rounded-full">
+                                            {property.propertyType === 'domain' ? (
+                                                <Globe className="w-5 h-5 text-primary" />
+                                            ) : (
+                                                <ExternalLink className="w-5 h-5 text-primary" />
+                                            )}
+                                        </div>
+                                        <div className="overflow-hidden">
+                                            <p className="font-medium text-sm text-card-foreground truncate">{property.propertyUrl}</p>
+                                            <p className="text-xs text-muted-foreground capitalize">{property.propertyType === 'domain' ? 'Domain Property' : 'URL Prefix'}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center text-muted-foreground p-6 border-2 border-dashed rounded-lg">
+                                <p>No properties found in your Search Console account.</p>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className="text-center text-muted-foreground p-8 border-2 border-dashed rounded-lg">
+                        <Search className="w-10 h-10 mx-auto mb-3 opacity-40" />
+                        <p className="font-medium">Connect your Google Search Console</p>
+                        <p className="text-sm mt-1">View search performance, keywords, and more directly in Blazly SEO.</p>
+                    </div>
+                )}
+            </div>
+
+            <hr className="mb-10 border-border" />
+
+            {/* CMS Integrations Heading */}
+            <h2 className="text-2xl font-bold mb-6">CMS Integrations</h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Webflow Section */}
