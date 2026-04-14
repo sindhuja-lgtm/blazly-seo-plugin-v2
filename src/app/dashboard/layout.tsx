@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AppHeader } from '@/components/layout/app-header';
 import {
   SidebarProvider,
@@ -47,6 +47,7 @@ export default function DashboardLayout({
 }) {
   const { currentUser, loading, logout } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
   const pathname = usePathname();
@@ -65,9 +66,16 @@ export default function DashboardLayout({
     if (!isMounted || loading) return; 
 
     if (!currentUser) {
-      router.replace('/login');
+      const licenseKey = searchParams.get('license_key');
+      const tier = searchParams.get('tier');
+      if (licenseKey && tier) {
+        const params = new URLSearchParams({ license_key: licenseKey, tier });
+        router.replace(`/login?${params.toString()}`);
+      } else {
+        router.replace('/login');
+      }
     }
-  }, [isMounted, currentUser, loading, router]);
+  }, [isMounted, currentUser, loading, router, searchParams]);
 
 
   if (loading || !currentUser || profile === undefined) {
