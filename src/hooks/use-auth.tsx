@@ -19,7 +19,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { getUserProfile, updateUserProfile } from '@/lib/firebase/firestoreService';
+import { getUserProfile, updateUserProfile, syncAppSumoLicense } from '@/lib/firebase/firestoreService';
 import { serverTimestamp } from 'firebase/firestore';
 
 interface AuthUser {
@@ -65,7 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let displayName = user.displayName;
         let isEmailVerified = user.emailVerified;
         
-        const profile = await getUserProfile(user.uid);
+        let profile = await getUserProfile(user.uid);
+
+        if (profile && !profile.isPaid) {
+          const synced = await syncAppSumoLicense(user.uid);
+          if (synced) {
+            profile = await getUserProfile(user.uid);
+          }
+        }
+
         if (profile?.name) {
           displayName = profile.name;
         }

@@ -500,6 +500,34 @@ export const activateAppSumoLicense = async (userId: string, licenseKey: string,
   await setDoc(userRef, { lifetimeTier: tier, isPaid: true, planId: 'pro', licenseKey, trialStatus: 'trial_expired' }, { merge: true });
 };
 
+export const syncAppSumoLicense = async (userId: string): Promise<boolean> => {
+  const q = query(appsumoSignupsCollection, where('userId', '==', userId));
+  const snapshot = await getDocs(q);
+  if (snapshot.empty) return false;
+
+  const signupDoc = snapshot.docs[0];
+  const data = signupDoc.data();
+  const { tier, licenseKey } = data;
+
+  if (!tier) return false;
+
+  const userRef = doc(db, 'users', userId);
+  const userSnap = await getDoc(userRef);
+  const userData = userSnap.data();
+
+  if (userData?.isPaid && userData?.lifetimeTier === tier) return false;
+
+  await setDoc(userRef, {
+    lifetimeTier: tier,
+    isPaid: true,
+    planId: 'pro',
+    licenseKey: licenseKey || signupDoc.id,
+    trialStatus: 'trial_expired',
+  }, { merge: true });
+
+  return true;
+};
+
 // --- Google Search Console Functions ---
 
 export const getGSCConnection = async (userId: string): Promise<GSCConnection | null> => {
