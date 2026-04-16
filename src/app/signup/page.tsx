@@ -95,6 +95,7 @@ function SignupForm() {
 
 
   const loginHref = React.useMemo(() => {
+    if (typeof window === 'undefined') return '/login';
     const licenseKey = sessionStorage.getItem('blazly_license_key');
     const tier = sessionStorage.getItem('blazly_tier');
     if (licenseKey && tier) {

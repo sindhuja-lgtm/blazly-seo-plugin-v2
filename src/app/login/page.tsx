@@ -149,6 +149,7 @@ function LoginForm() {
   }, [currentUser, authLoading, handleSuccessfulLogin]);
   
   const signupHref = React.useMemo(() => {
+    if (typeof window === 'undefined') return '/signup';
     const licenseKey = sessionStorage.getItem('blazly_license_key');
     const tier = sessionStorage.getItem('blazly_tier');
     if (licenseKey && tier) {
