@@ -86,7 +86,22 @@ export default function DashboardLayout({
   });
 
 
-  if (loading || !currentUser || profile === undefined) {
+  useEffect(() => {
+    if (!loading && !currentUser) {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const licenseKey = params.get('license_key');
+        const tier = params.get('tier');
+        if (licenseKey && tier) {
+          router.replace(`/login?license_key=${licenseKey}&tier=${tier}`);
+          return;
+        }
+      }
+      router.replace('/login');
+    }
+  }, [loading, currentUser, router]);
+
+  if (loading || !currentUser) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">

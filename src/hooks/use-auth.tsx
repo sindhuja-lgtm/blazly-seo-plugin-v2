@@ -64,15 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (user) {
         let displayName = user.displayName;
         let isEmailVerified = user.emailVerified;
-        
-        let profile = await getUserProfile(user.uid);
 
-        if (profile && !profile.isPaid) {
-          const synced = await syncAppSumoLicense(user.uid);
-          if (synced) {
-            profile = await getUserProfile(user.uid);
-          }
-        }
+        const profile = await getUserProfile(user.uid);
 
         if (profile?.name) {
           displayName = profile.name;
@@ -88,10 +81,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           displayName: displayName,
           emailVerified: isEmailVerified,
         });
+        setLoading(false);
+
+        if (profile && !profile.isPaid) {
+          syncAppSumoLicense(user.uid).then(async (synced) => {
+            if (synced) {
+              const updated = await getUserProfile(user.uid);
+              setCurrentUser({
+                uid: user.uid,
+                email: user.email,
+                displayName: updated?.name || displayName,
+                emailVerified: true,
+              });
+            }
+          }).catch(() => {});
+        }
       } else {
         setCurrentUser(null);
+        setLoading(false);
       }
-      setLoading(false);
   }, []);
 
 
