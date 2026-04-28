@@ -140,7 +140,7 @@ export default function BulkGeneratorPage() {
         if (!requiredHeaders.every(h => headers.includes(h))) {
             toast({
                 title: 'Invalid CSV Headers',
-                description: 'CSV must contain "blog title", "primary keyword", and "secondary keywords" columns.',
+                description: 'CSV must contain "Blog title", "primary keyword", and "secondary keywords" columns (case-insensitive).',
                 variant: 'destructive'
             });
             return;
