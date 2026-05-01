@@ -8,7 +8,8 @@ import type { GenerateRequest, GenerateResponseData, Part } from '@genkit-ai/ai/
 import { resolveModel } from '@genkit-ai/ai/model';
 
 export const GEMINI_PERPLEXITY_FALLBACK_MODEL = 'blazly/gemini-perplexity-fallback';
-const PRIMARY_GEMINI_MODEL = 'googleai/gemini-2.5-flash';
+/** Primary text model: https://ai.google.dev/gemini-api/docs/models/gemini-3.1-pro-preview */
+const PRIMARY_GEMINI_MODEL = 'googleai/gemini-3.1-pro-preview';
 
 function shouldUsePerplexityFallback(error: unknown): boolean {
   if (!process.env.PERPLEXITY_API_KEY?.trim()) return false;
@@ -188,13 +189,13 @@ async function perplexityGenerate(request: GenerateRequest, apiKey: string): Pro
 }
 
 /**
- * Registers a composite model used as Genkit default: try Gemini, then Perplexity Sonar on failure.
+ * Registers a composite model used as Genkit default: try Gemini 3.1 Pro Preview, then Perplexity Sonar on failure.
  */
 export function registerGeminiPerplexityFallbackModel(ai: Genkit): void {
   ai.defineModel(
     {
       name: GEMINI_PERPLEXITY_FALLBACK_MODEL,
-      label: 'Gemini 2.5 Flash (Perplexity Sonar fallback)',
+      label: 'Gemini 3.1 Pro Preview (Perplexity Sonar fallback)',
       supports: {
         multiturn: true,
         media: true,
