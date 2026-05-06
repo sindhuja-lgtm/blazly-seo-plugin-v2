@@ -23,4 +23,20 @@ export const createSlug = (title: string): string => {
     .replace(/[^\w-]+/g, '');
 };
 
+/** Next.js production often replaces server-action errors with a generic RSC message; map it to something actionable. */
+export function formatServerActionGenerationError(error: unknown): string {
+  const raw =
+    typeof error === 'string'
+      ? error
+      : error instanceof Error
+        ? error.message
+        : 'An unexpected error occurred.';
+  if (
+    raw.includes('An error occurred in the Server Components render') ||
+    raw.toLowerCase().includes('digest')
+  ) {
+    return 'Blog generation failed. Check server logs, GEMINI_API_KEY / GOOGLE_API_KEY, and model availability, then try again.';
+  }
+  return raw;
+}
   

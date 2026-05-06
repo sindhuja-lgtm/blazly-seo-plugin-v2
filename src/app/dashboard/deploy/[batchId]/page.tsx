@@ -16,7 +16,7 @@ import type { WebflowField } from '@/ai/types';
 import type { Integration } from '@/types/integration';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
 import type { Blog } from '@/types/blog';
-import { convertHtmlToText, createSlug } from '@/lib/utils';
+import { convertHtmlToText, createSlug, formatServerActionGenerationError } from '@/lib/utils';
 import { Loader2, CheckCircle, FileText, Anchor, Star, Wand2, ArrowLeft, Bot, ShieldCheck, CalendarDays, Pen, Share, Edit, BrainCircuit, Rocket as RocketIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -296,7 +296,7 @@ export default function DeployPage() {
             queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
         },
         onError: (error: Error, variables) => {
-            setTopicState(variables.title, { status: 'Error', errorMessage: error.message });
+            setTopicState(variables.title, { status: 'Error', errorMessage: formatServerActionGenerationError(error) });
         }
     });
 

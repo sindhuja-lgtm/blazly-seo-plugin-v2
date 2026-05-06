@@ -45,7 +45,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Gauge } from '@mui/x-charts/Gauge';
-import { cn } from '@/lib/utils';
+import { cn, formatServerActionGenerationError } from '@/lib/utils';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose, DialogFooter } from '@/components/ui/dialog';
@@ -398,12 +398,7 @@ function AIBlogWriterPageContent() {
         });
     },
     onError: (error: any) => {
-        let errorMessage = "An unexpected error occurred. Please try again.";
-        if (typeof error === 'string') {
-            errorMessage = error;
-        } else if (error instanceof Error) {
-            errorMessage = error.message;
-        }
+        let errorMessage = formatServerActionGenerationError(error);
 
         if (errorMessage.includes("Usage limit")) {
             setIsUpgradeModalOpen(true);

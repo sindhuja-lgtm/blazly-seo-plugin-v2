@@ -1,0 +1,35 @@
+diff --git a/node_modules/@genkit-ai/googleai/lib/gemini.js b/node_modules/@genkit-ai/googleai/lib/gemini.js
+index 3afda8d..8384e1f 100644
+--- a/node_modules/@genkit-ai/googleai/lib/gemini.js
++++ b/node_modules/@genkit-ai/googleai/lib/gemini.js
+@@ -410,6 +410,22 @@ const gemini25Pro = (0, import_model.modelRef)({
+   },
+   configSchema: GeminiConfigSchema
+ });
++const gemini31ProPreview = (0, import_model.modelRef)({
++  name: "googleai/gemini-3.1-pro-preview",
++  info: {
++    label: "Google AI - Gemini 3.1 Pro Preview",
++    versions: [],
++    supports: {
++      multiturn: true,
++      media: true,
++      tools: true,
++      toolChoice: true,
++      systemRole: true,
++      constrained: "no-tools"
++    }
++  },
++  configSchema: GeminiConfigSchema
++});
+ const gemini25Flash = (0, import_model.modelRef)({
+   name: "googleai/gemini-2.5-flash",
+   info: {
+@@ -538,6 +554,7 @@ const SUPPORTED_GEMINI_MODELS = {
+   "gemini-2.5-flash": gemini25Flash,
+   "gemini-2.5-flash-lite": gemini25FlashLite,
+   "gemini-2.5-pro": gemini25Pro,
++  "gemini-3.1-pro-preview": gemini31ProPreview,
+   "gemma-3-12b-it": gemma312bit,
+   "gemma-3-1b-it": gemma31bit,
+   "gemma-3-27b-it": gemma327bit,

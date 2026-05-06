@@ -29,7 +29,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Rocket, CheckCircle, XCircle, Share, Edit, Wand2, FileText, BrainCircuit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { convertHtmlToText, createSlug } from '@/lib/utils';
+import { convertHtmlToText, createSlug, formatServerActionGenerationError } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Checkbox } from '@/components/ui/checkbox';
 import { PRO_USERS } from '@/lib/constants';
@@ -283,7 +283,7 @@ export default function BulkGeneratorPage() {
         queryClient.invalidateQueries({ queryKey: ['userBlogs', currentUser?.uid] });
     },
     onError: (error: Error, variables) => {
-        setArticleState(variables.id, { status: 'Error', errorMessage: error.message });
+        setArticleState(variables.id, { status: 'Error', errorMessage: formatServerActionGenerationError(error) });
     }
   });
   
