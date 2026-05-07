@@ -15,6 +15,12 @@ import { Loader2 } from 'lucide-react';
 import React, { useEffect, useState, Suspense, useCallback, useMemo } from 'react';
 import { Logo } from '@/components/icons/logo';
 import {
+  mergeWpEmbedIntoParams,
+  persistWpEmbedFromSearchParams,
+  WP_EMBED_QUERY,
+  WP_EMBED_SESSION_KEY,
+} from '@/lib/wp-embed';
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -126,19 +132,23 @@ function LoginForm() {
       sessionStorage.setItem('blazly_license_key', licenseKey);
       sessionStorage.setItem('blazly_tier', tier);
     }
+    persistWpEmbedFromSearchParams(searchParams);
   }, [searchParams]);
 
   const handleSuccessfulLogin = useCallback(() => {
     const licenseKey = sessionStorage.getItem('blazly_license_key');
     const tier = sessionStorage.getItem('blazly_tier');
 
-    let redirectUrl = '/dashboard';
+    const params = new URLSearchParams();
     if (licenseKey && tier) {
-      const params = new URLSearchParams({ license_key: licenseKey, tier: tier });
-      redirectUrl = `/dashboard?${params.toString()}`;
+      params.set('license_key', licenseKey);
+      params.set('tier', tier);
       sessionStorage.removeItem('blazly_license_key');
       sessionStorage.removeItem('blazly_tier');
     }
+    const merged = mergeWpEmbedIntoParams(params);
+    const redirectUrl =
+      merged.toString() === '' ? '/dashboard' : `/dashboard?${merged.toString()}`;
     router.push(redirectUrl);
   }, [router]);
 
@@ -149,15 +159,30 @@ function LoginForm() {
   }, [currentUser, authLoading, handleSuccessfulLogin]);
   
   const signupHref = React.useMemo(() => {
-    if (typeof window === 'undefined') return '/signup';
-    const licenseKey = sessionStorage.getItem('blazly_license_key');
-    const tier = sessionStorage.getItem('blazly_tier');
+    const params = new URLSearchParams();
+    const licenseKey =
+      searchParams.get('license_key') ??
+      (typeof window !== 'undefined' ? sessionStorage.getItem('blazly_license_key') : null);
+    const tier =
+      searchParams.get('tier') ??
+      (typeof window !== 'undefined' ? sessionStorage.getItem('blazly_tier') : null);
     if (licenseKey && tier) {
-        const params = new URLSearchParams({ license_key: licenseKey, tier });
-        return `/signup?${params.toString()}`;
+      params.set('license_key', licenseKey);
+      params.set('tier', tier);
     }
-    return '/signup';
-  }, []);
+    if (
+      searchParams.get(WP_EMBED_QUERY) === '1' ||
+      searchParams.get(WP_EMBED_QUERY) === 'true'
+    ) {
+      params.set(WP_EMBED_QUERY, '1');
+    } else if (
+      typeof window !== 'undefined' &&
+      sessionStorage.getItem(WP_EMBED_SESSION_KEY) === '1'
+    ) {
+      params.set(WP_EMBED_QUERY, '1');
+    }
+    return params.toString() ? `/signup?${params.toString()}` : '/signup';
+  }, [searchParams]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),

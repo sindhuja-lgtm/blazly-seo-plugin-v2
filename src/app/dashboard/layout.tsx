@@ -38,6 +38,12 @@ import { getUserProfile } from '@/lib/firebase/firestoreService';
 import type { UserProfile } from '@/types/user';
 import { FcmHandler } from '@/components/fcm-handler';
 import { DynamicLayoutHandler } from '@/components/layout/dynamic-layout-handler';
+import {
+  mergeWpEmbedIntoParams,
+  persistWpEmbedFromSearchParams,
+  isWpEmbedSession,
+  WP_EMBED_QUERY,
+} from '@/lib/wp-embed';
 
 function AuthRedirectHandler() {
   const { currentUser, loading } = useAuth();
@@ -50,14 +56,16 @@ function AuthRedirectHandler() {
   useEffect(() => {
     if (!isMounted || loading) return;
     if (!currentUser) {
+      persistWpEmbedFromSearchParams(searchParams);
       const licenseKey = searchParams.get('license_key');
       const tier = searchParams.get('tier');
+      const p = new URLSearchParams();
       if (licenseKey && tier) {
-        const params = new URLSearchParams({ license_key: licenseKey, tier });
-        router.replace(`/login?${params.toString()}`);
-      } else {
-        router.replace('/login');
+        p.set('license_key', licenseKey);
+        p.set('tier', tier);
       }
+      const merged = mergeWpEmbedIntoParams(p);
+      router.replace(merged.toString() ? `/login?${merged}` : '/login');
     }
   }, [isMounted, currentUser, loading, router, searchParams]);
 
@@ -89,17 +97,27 @@ export default function DashboardLayout({
   useEffect(() => {
     if (!loading && !currentUser) {
       if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        const licenseKey = params.get('license_key');
-        const tier = params.get('tier');
+        const locParams = new URLSearchParams(window.location.search);
+        persistWpEmbedFromSearchParams(locParams);
+        const licenseKey = locParams.get('license_key');
+        const tier = locParams.get('tier');
+        const p = new URLSearchParams();
         if (licenseKey && tier) {
-          router.replace(`/login?license_key=${licenseKey}&tier=${tier}`);
-          return;
+          p.set('license_key', licenseKey);
+          p.set('tier', tier);
         }
+        const merged = mergeWpEmbedIntoParams(p);
+        router.replace(merged.toString() ? `/login?${merged}` : '/login');
+        return;
       }
       router.replace('/login');
     }
   }, [loading, currentUser, router]);
+
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined') return;
+    persistWpEmbedFromSearchParams(new URLSearchParams(window.location.search));
+  }, [currentUser, pathname]);
 
   if (loading || !currentUser) {
     return (
@@ -116,7 +134,9 @@ export default function DashboardLayout({
     try {
       await logout();
       toast({ title: 'Logged Out', description: 'You have been successfully logged out.' });
-      router.push('/login');
+      const p = new URLSearchParams();
+      if (isWpEmbedSession()) p.set(WP_EMBED_QUERY, '1');
+      router.push(p.toString() ? `/login?${p}` : '/login');
     } catch (error: any) {
       toast({
         title: 'Logout Failed',
