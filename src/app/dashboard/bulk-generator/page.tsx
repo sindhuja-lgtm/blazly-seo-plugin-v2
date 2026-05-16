@@ -27,7 +27,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Rocket, CheckCircle, XCircle, Share, Edit, Wand2, FileText, BrainCircuit } from 'lucide-react';
+import { Loader2, Rocket, CheckCircle, XCircle, Share, Edit, Wand2, FileText, BrainCircuit, RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { convertHtmlToText, createSlug, formatServerActionGenerationError } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -334,6 +334,22 @@ export default function BulkGeneratorPage() {
     if (!isProcessingQueue.current) processQueue();
   }, [articles, processQueue, toast, isGeneratingAll]);
 
+  const handleRetryArticle = useCallback((article: ArticleState) => {
+    setArticleState(article.id, { status: 'Pending', errorMessage: undefined });
+    generationQueue.current = [{ ...article, status: 'Pending' }];
+    if (!isProcessingQueue.current) processQueue();
+  }, [setArticleState, processQueue]);
+
+  const handleRetryAllFailed = useCallback(() => {
+    const failed = articles.filter(a => a.status === 'Error');
+    if (failed.length === 0) return;
+    failed.forEach(a => setArticleState(a.id, { status: 'Pending', errorMessage: undefined }));
+    setIsGeneratingAll(true);
+    setGenerationProgress(0);
+    generationQueue.current = failed.map(a => ({ ...a, status: 'Pending' as TopicStatus }));
+    if (!isProcessingQueue.current) processQueue();
+  }, [articles, setArticleState, processQueue]);
+
   useEffect(() => {
     if (collectionId.trim() && selectedWebflowIntegration?.credentials.apiKey) {
         setIsFetchingFields(true);
@@ -422,7 +438,14 @@ export default function BulkGeneratorPage() {
                     <Button size="sm" onClick={() => { setPublishingArticle(article); setIsWpPublishDialogOpen(true); }} disabled={ wordpressIntegrations.length === 0 }><Share className="mr-2 h-4 w-4" /> WordPress</Button>
                 </div>
             );
-            case 'Error': return <Badge variant="destructive" title={article.errorMessage}><XCircle className="mr-1.5 h-4 w-4"/>Error</Badge>;
+            case 'Error': return (
+                <div className="flex items-center gap-2">
+                    <Badge variant="destructive" title={article.errorMessage}><XCircle className="mr-1.5 h-4 w-4"/>Error</Badge>
+                    <Button size="sm" variant="outline" onClick={() => handleRetryArticle(article)} disabled={isGeneratingAll}>
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Retry
+                    </Button>
+                </div>
+            );
             default: return <Badge variant="secondary"><Loader2 className="mr-2 h-4 w-4 animate-spin" />{article.status}...</Badge>;
         }
     };
@@ -528,11 +551,17 @@ export default function BulkGeneratorPage() {
                 </div>
             )}
         </CardContent>
-        <CardFooter>
+        <CardFooter className="flex gap-3">
             <Button onClick={handleStartGeneration} disabled={isGeneratingAll || articles.length === 0 || articles.every(a => a.status !== 'Pending')}>
                 {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Wand2 className="mr-2 h-4 w-4"/>}
                 Start Writing All
             </Button>
+            {articles.some(a => a.status === 'Error') && (
+                <Button variant="outline" onClick={handleRetryAllFailed} disabled={isGeneratingAll}>
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                    Retry All Failed
+                </Button>
+            )}
         </CardFooter>
       </Card>
 
