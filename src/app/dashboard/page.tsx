@@ -16,8 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown, Lock, Zap, Image as ImageIcon, Download, Check, Copy, User as UserIcon } from 'lucide-react';
+import { Loader2, UploadCloud, Wand2, Save, RefreshCw, Pen, ShieldCheck, Search, Info, Percent, CheckCircle2, PlusCircle, Sparkles, AlertTriangle, Lightbulb, FileText, BarChart, BrainCircuit, ShieldAlert, Rocket, Table as TableIcon, FileDown, Lock, Zap, Image as ImageIcon, Download, Check, Copy, User as UserIcon, ClipboardList, ChevronUp, ChevronDown, Trash2, X } from 'lucide-react';
 import { generateBlogPost } from '@/ai/flows/generate-blog-post';
+import { generateBlogOutline } from '@/ai/flows/generate-blog-outline';
 import { getSerpResults } from '@/ai/flows/get-serp-results';
 import { analyzeContentAuthenticity } from '@/ai/flows/analyze-content-authenticity';
 import { checkPlagiarism } from '@/ai/flows/check-plagiarism';
@@ -26,7 +27,7 @@ import { analyzeOnPageSEO } from '@/ai/flows/analyze-seo-onpage';
 import { advancedHumanizeText } from '@/ai/flows/advanced-humanize-text';
 import { enhanceSeo } from '@/ai/flows/enhance-seo';
 import { generateIllustration } from '@/ai/flows/generate-illustration';
-import type { 
+import type {
     GenerateBlogPostInput, GenerateBlogPostOutput,
     AnalyzeContentAuthenticityOutput,
     CheckPlagiarismOutput,
@@ -34,7 +35,8 @@ import type {
     AnalyzeOnPageSEOOutput,
     AdvancedHumanizeTextInput,
     EnhanceSeoInput,
-    SerpSearchResult
+    SerpSearchResult,
+    GenerateBlogOutlineOutput,
 } from '@/ai/types';
 import type { UserProfile } from '@/types/user';
 import type { KnowledgeBaseItem } from '@/types/knowledge';
@@ -99,6 +101,18 @@ const readFileAsDataURL = (file: File): Promise<string> => {
     });
 };
 
+const serializeOutline = (outlineData: GenerateBlogOutlineOutput): string => {
+  const lines = ['## Structured Blog Outline (Follow this section structure exactly)', ''];
+  lines.push(`**Introduction:** ${outlineData.introduction}`, '');
+  outlineData.sections.forEach((section, i) => {
+    lines.push(`**Section ${i + 1}: ${section.heading}**`);
+    section.keyPoints.forEach(point => lines.push(`- ${point}`));
+    lines.push('');
+  });
+  lines.push(`**Conclusion:** ${outlineData.conclusion}`);
+  return lines.join('\n');
+};
+
 const convertHtmlToText = (html: string): string => {
   if (typeof document === 'undefined') {
       // Fallback for server-side rendering
@@ -156,6 +170,9 @@ function AIBlogWriterPageContent() {
   const [serpKeyword, setSerpKeyword] = useState('');
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const serpKeywordRef = useRef('');
+  const outlineContextRef = useRef<string>('');
+  const [mode, setMode] = useState<'quick' | 'outline'>('quick');
+  const [outline, setOutline] = useState<GenerateBlogOutlineOutput | null>(null);
 
   // Helper to handle the odd state spread issue
   function setGeneratedContentState() {
@@ -360,6 +377,13 @@ function AIBlogWriterPageContent() {
             knowledgeBaseText = confirmedKnowledgeContent;
         }
 
+        if (outlineContextRef.current) {
+            knowledgeBaseText = knowledgeBaseText
+                ? `${outlineContextRef.current}\n\n---\n\n${knowledgeBaseText}`
+                : outlineContextRef.current;
+            outlineContextRef.current = '';
+        }
+
         let brandGuidelinesText: string | undefined;
         if (data.brandGuidelines) {
             const dataUrl = await readFileAsDataURL(data.brandGuidelines);
@@ -411,6 +435,35 @@ function AIBlogWriterPageContent() {
         }
         console.error(error);
     }
+  });
+
+  const generateOutlineMutation = useMutation({
+    mutationFn: async (data: BlogGeneratorForm) => {
+        let knowledgeBaseText: string | undefined;
+        if (data.knowledgeBase) {
+            const dataUrl = await readFileAsDataURL(data.knowledgeBase);
+            knowledgeBaseText = atob(dataUrl.split(',')[1]);
+        } else if (confirmedKnowledgeContent) {
+            knowledgeBaseText = confirmedKnowledgeContent;
+        }
+
+        return generateBlogOutline({
+            blogTitle: data.blogTitle,
+            primaryKeyword: data.primaryKeyword,
+            secondaryKeyword: data.secondaryKeyword,
+            language: data.language || 'English',
+            tone: data.tone as any,
+            targetWordCount: data.targetWordCount ? parseInt(data.targetWordCount, 10) : 800,
+            knowledgeBase: knowledgeBaseText,
+        });
+    },
+    onSuccess: (result) => {
+        setOutline(result);
+        toast({ title: 'Outline Generated!', description: 'Review and edit your outline, then generate the full blog.' });
+    },
+    onError: (error: Error) => {
+        toast({ title: 'Error generating outline', description: error.message, variant: 'destructive' });
+    },
   });
 
   useEffect(() => {
@@ -631,9 +684,22 @@ function AIBlogWriterPageContent() {
 
 
   const handleGenerateBlog: SubmitHandler<BlogGeneratorForm> = async (data) => {
+    if (mode === 'outline') {
+        setOutline(null);
+        generateOutlineMutation.mutate(data);
+        return;
+    }
     setGeneratedContent(null);
     setEditorContent('');
     generateBlogMutation.mutate(data);
+  };
+
+  const handleGenerateFromOutline = () => {
+    if (!outline) return;
+    outlineContextRef.current = serializeOutline(outline);
+    setGeneratedContent(null);
+    setEditorContent('');
+    generateBlogMutation.mutate(form.getValues());
   };
   
   const handleSaveContent = () => {
@@ -1016,6 +1082,28 @@ function AIBlogWriterPageContent() {
         <CardHeader>
           <CardTitle>Blog Generator</CardTitle>
           <CardDescription>Fill in the details to generate your blog post.</CardDescription>
+          <div className="flex rounded-lg border p-1 mt-2">
+            <button
+              type="button"
+              onClick={() => { setMode('quick'); setOutline(null); }}
+              className={cn(
+                'flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                mode === 'quick' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Quick Generate
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('outline')}
+              className={cn(
+                'flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                mode === 'outline' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              Outline Mode
+            </button>
+          </div>
         </CardHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleGenerateBlog)}>
@@ -1210,17 +1298,19 @@ function AIBlogWriterPageContent() {
                     {isPaidUser ? 'Use Brain' : 'Use Brain (Pro Feature)'}
                     {!isPaidUser && <Lock className="ml-2 h-4 w-4" />}
                 </Button>
-                <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || rewritePlagiarismFreeMutation.isPending || generationLimitReached}>
-                    {generateBlogMutation.isPending ? (
-                        <>
-                            <Loader2 className="animate-spin mr-2" />
-                            <span>Generating...</span>
-                        </>
+                <Button type="submit" className="w-full cta-button" disabled={generateBlogMutation.isPending || generateOutlineMutation.isPending || rewritePlagiarismFreeMutation.isPending || generationLimitReached}>
+                    {mode === 'outline' ? (
+                        generateOutlineMutation.isPending ? (
+                            <><Loader2 className="animate-spin mr-2" /><span>Generating Outline...</span></>
+                        ) : (
+                            <><ClipboardList className="mr-2" />Generate Outline</>
+                        )
                     ) : (
-                        <>
-                            <Wand2 className="mr-2" />
-                            Generate Blog
-                        </>
+                        generateBlogMutation.isPending ? (
+                            <><Loader2 className="animate-spin mr-2" /><span>Generating...</span></>
+                        ) : (
+                            <><Wand2 className="mr-2" />Generate Blog</>
+                        )
                     )}
                 </Button>
             </CardFooter>
@@ -1230,6 +1320,135 @@ function AIBlogWriterPageContent() {
       
       {/* Right Panel */}
       <div className="lg:col-span-3 space-y-6">
+
+        {/* Outline Editor */}
+        {mode === 'outline' && outline && !editorContent && !generateBlogMutation.isPending && (
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5" />Blog Outline</CardTitle>
+                <CardDescription>Review and edit your outline, then generate the full post.</CardDescription>
+              </div>
+              <Button className="cta-button shrink-0" onClick={handleGenerateFromOutline} disabled={generateBlogMutation.isPending}>
+                <Wand2 className="mr-2 h-4 w-4" />Generate Full Blog
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Introduction */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Introduction</p>
+                <textarea
+                  value={outline.introduction}
+                  onChange={e => setOutline(prev => prev ? { ...prev, introduction: e.target.value } : null)}
+                  className="w-full rounded-md border bg-transparent px-3 py-2 text-sm min-h-[60px] resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
+              {/* Sections */}
+              <div className="space-y-3">
+                {outline.sections.map((section, sIdx) => (
+                  <div key={sIdx} className="rounded-lg border border-dashed p-4 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-muted-foreground bg-muted rounded px-1.5 py-0.5">H2</span>
+                      <input
+                        value={section.heading}
+                        onChange={e => setOutline(prev => {
+                          if (!prev) return null;
+                          const s = [...prev.sections];
+                          s[sIdx] = { ...s[sIdx], heading: e.target.value };
+                          return { ...prev, sections: s };
+                        })}
+                        className="flex-1 rounded-md border bg-transparent px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+                      />
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button type="button" disabled={sIdx === 0} onClick={() => setOutline(prev => {
+                          if (!prev) return null;
+                          const s = [...prev.sections];
+                          [s[sIdx - 1], s[sIdx]] = [s[sIdx], s[sIdx - 1]];
+                          return { ...prev, sections: s };
+                        })} className="p-1 rounded hover:bg-muted disabled:opacity-30">
+                          <ChevronUp className="h-4 w-4" />
+                        </button>
+                        <button type="button" disabled={sIdx === outline.sections.length - 1} onClick={() => setOutline(prev => {
+                          if (!prev) return null;
+                          const s = [...prev.sections];
+                          [s[sIdx], s[sIdx + 1]] = [s[sIdx + 1], s[sIdx]];
+                          return { ...prev, sections: s };
+                        })} className="p-1 rounded hover:bg-muted disabled:opacity-30">
+                          <ChevronDown className="h-4 w-4" />
+                        </button>
+                        <button type="button" disabled={outline.sections.length <= 3} onClick={() => setOutline(prev => prev ? { ...prev, sections: prev.sections.filter((_, i) => i !== sIdx) } : null)} className="p-1 rounded hover:bg-muted text-destructive disabled:opacity-30">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="pl-6 space-y-1">
+                      {section.keyPoints.map((point, pIdx) => (
+                        <div key={pIdx} className="flex items-center gap-2">
+                          <span className="text-muted-foreground text-sm">•</span>
+                          <input
+                            value={point}
+                            onChange={e => setOutline(prev => {
+                              if (!prev) return null;
+                              const s = [...prev.sections];
+                              const kp = [...s[sIdx].keyPoints];
+                              kp[pIdx] = e.target.value;
+                              s[sIdx] = { ...s[sIdx], keyPoints: kp };
+                              return { ...prev, sections: s };
+                            })}
+                            className="flex-1 rounded border bg-transparent px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                          />
+                          <button type="button" onClick={() => setOutline(prev => {
+                            if (!prev) return null;
+                            const s = [...prev.sections];
+                            s[sIdx] = { ...s[sIdx], keyPoints: s[sIdx].keyPoints.filter((_, i) => i !== pIdx) };
+                            return { ...prev, sections: s };
+                          })} className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-destructive">
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <button type="button" onClick={() => setOutline(prev => {
+                        if (!prev) return null;
+                        const s = [...prev.sections];
+                        s[sIdx] = { ...s[sIdx], keyPoints: [...s[sIdx].keyPoints, ''] };
+                        return { ...prev, sections: s };
+                      })} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mt-1">
+                        <PlusCircle className="h-3.5 w-3.5" /> Add point
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add section */}
+              <button type="button" onClick={() => setOutline(prev => prev ? { ...prev, sections: [...prev.sections, { heading: 'New Section', keyPoints: ['Key point'] }] } : null)} className="w-full flex items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                <PlusCircle className="h-4 w-4" /> Add Section
+              </button>
+
+              {/* Conclusion */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Conclusion</p>
+                <textarea
+                  value={outline.conclusion}
+                  onChange={e => setOutline(prev => prev ? { ...prev, conclusion: e.target.value } : null)}
+                  className="w-full rounded-md border bg-transparent px-3 py-2 text-sm min-h-[60px] resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Outline loading state */}
+        {mode === 'outline' && generateOutlineMutation.isPending && (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center min-h-[300px] text-center">
+              <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
+              <p className="text-lg font-semibold text-muted-foreground">Generating your outline...</p>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
             <CardHeader>
                 <CardTitle>Generated Content</CardTitle>

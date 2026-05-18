@@ -100,6 +100,7 @@ export async function POST(request: Request) {
       metrics: {
         firstContentfulPaint: audits['first-contentful-paint']?.displayValue || 'N/A',
         largestContentfulPaint: audits['largest-contentful-paint']?.displayValue || 'N/A',
+        interactionToNextPaint: audits['interaction-to-next-paint']?.displayValue || 'N/A',
         totalBlockingTime: audits['total-blocking-time']?.displayValue || 'N/A',
         cumulativeLayoutShift: audits['cumulative-layout-shift']?.displayValue || 'N/A',
         speedIndex: audits['speed-index']?.displayValue || 'N/A',

@@ -670,3 +670,35 @@ export const getBacklinkResult = async (
     fetchedAt: data.fetchedAt?.toDate?.()?.toISOString() ?? null,
   };
 };
+
+// --- Backlink AI Audit Functions ---
+
+export const saveBacklinkAudit = async (
+  userId: string,
+  propertyUrl: string,
+  auditResult: any,
+): Promise<void> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'backlink_audits', docId);
+  await setDoc(docRef, {
+    userId,
+    propertyUrl,
+    auditResult,
+    analyzedAt: serverTimestamp(),
+  }, { merge: true });
+};
+
+export const getBacklinkAudit = async (
+  userId: string,
+  propertyUrl: string
+): Promise<any | null> => {
+  const docId = Buffer.from(`${userId}_${propertyUrl}`).toString('base64').replace(/[/+=]/g, '_').slice(0, 128);
+  const docRef = doc(db, 'backlink_audits', docId);
+  const snap = await getDoc(docRef);
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    ...data,
+    analyzedAt: data.analyzedAt?.toDate?.()?.toISOString() ?? null,
+  };
+};

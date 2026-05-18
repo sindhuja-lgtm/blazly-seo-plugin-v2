@@ -81,8 +81,7 @@ export async function POST(request: Request) {
       endDate: formatDate(endDate),
     };
 
-    const [pagePerformanceRes, pageQueryRes, externalLinksRes, externalLinkedPagesRes] = await Promise.allSettled([
-      // All pages with search performance
+    const [pagePerformanceRes, pageQueryRes] = await Promise.all([
       fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodedUrl}/searchAnalytics/query`, {
         method: 'POST',
         headers,
@@ -93,7 +92,6 @@ export async function POST(request: Request) {
           rowLimit: 500,
         }),
       }),
-      // Pages + search keywords (to show which search terms drive traffic)
       fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodedUrl}/searchAnalytics/query`, {
         method: 'POST',
         headers,
@@ -104,44 +102,12 @@ export async function POST(request: Request) {
           rowLimit: 1000,
         }),
       }),
-      // External linking sites (GSC Links data)
-      fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodedUrl}/searchAnalytics/query`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          ...baseBody,
-          dimensions: ['page'],
-          type: 'web',
-          rowLimit: 500,
-          dimensionFilterGroups: [{
-            filters: [{
-              dimension: 'page',
-              operator: 'notContaining',
-              expression: apiPropertyUrl.replace(/\/$/, '').replace(/^https?:\/\//, ''),
-            }],
-          }],
-        }),
-      }).catch(() => null),
-      // Top externally linked pages — try the Links report
-      fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodedUrl}/searchAnalytics/query`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          ...baseBody,
-          dimensions: ['page'],
-          type: 'web',
-          rowLimit: 100,
-        }),
-      }).catch(() => null),
     ]);
 
-    // Process all internal pages
     const pages: any[] = [];
-    if (pagePerformanceRes.status === 'fulfilled' && pagePerformanceRes.value.ok) {
-      const data = await pagePerformanceRes.value.json();
-      const rows = data.rows || [];
-
-      rows.forEach((row: any) => {
+    if (pagePerformanceRes.ok) {
+      const data = await pagePerformanceRes.json();
+      (data.rows || []).forEach((row: any) => {
         pages.push({
           url: row.keys[0],
           clicks: row.clicks || 0,
@@ -152,16 +118,12 @@ export async function POST(request: Request) {
       });
     }
 
-    // Build search keywords map per page
     const keywordsMap: Record<string, { keywords: string[]; count: number }> = {};
-    if (pageQueryRes.status === 'fulfilled' && pageQueryRes.value.ok) {
-      const data = await pageQueryRes.value.json();
-      const rows = data.rows || [];
-
-      rows.forEach((row: any) => {
+    if (pageQueryRes.ok) {
+      const data = await pageQueryRes.json();
+      (data.rows || []).forEach((row: any) => {
         const pageUrl = row.keys[0];
         const keyword = row.keys[1];
-
         if (!keywordsMap[pageUrl]) {
           keywordsMap[pageUrl] = { keywords: [], count: 0 };
         }
@@ -170,7 +132,6 @@ export async function POST(request: Request) {
       });
     }
 
-    // Determine property domain
     let propertyDomain = '';
     try {
       if (propertyUrl.startsWith('sc-domain:')) {
@@ -182,7 +143,6 @@ export async function POST(request: Request) {
       propertyDomain = propertyUrl.replace(/^https?:\/\//, '').split('/')[0];
     }
 
-    // Build internal pages list with search keywords
     const internalPages = pages.map(page => {
       const kwInfo = keywordsMap[page.url];
       return {
@@ -195,7 +155,6 @@ export async function POST(request: Request) {
 
     internalPages.sort((a, b) => b.clicks - a.clicks);
 
-    // Compute stats
     const totalClicks = internalPages.reduce((s, p) => s + p.clicks, 0);
     const totalImpressions = internalPages.reduce((s, p) => s + p.impressions, 0);
     const avgPosition = internalPages.length > 0
@@ -205,49 +164,9 @@ export async function POST(request: Request) {
       ? +((totalClicks / totalImpressions) * 100).toFixed(2)
       : 0;
 
-    const orphanPages = internalPages.filter(p => p.searchKeywordCount === 0);
+    const orphanPageCount = internalPages.filter(p => p.searchKeywordCount === 0).length;
     const topPages = [...internalPages].sort((a, b) => b.clicks - a.clicks).slice(0, 20);
     const needsLinks = internalPages.filter(p => p.impressions > 10 && p.clicks === 0).slice(0, 20);
-
-    // Build linked pages data with search keywords included for drill-down
-    const topLinkedPages: Array<{ page: string; linkCount: number; keywords: string[] }> = [];
-
-    const pagesByKeywords = [...internalPages]
-      .filter(p => p.searchKeywordCount > 0)
-      .sort((a, b) => b.searchKeywordCount - a.searchKeywordCount)
-      .slice(0, 20);
-
-    pagesByKeywords.forEach(p => {
-      const allKeywords = keywordsMap[p.url]?.keywords || [];
-      topLinkedPages.push({
-        page: p.url,
-        linkCount: p.searchKeywordCount,
-        keywords: allKeywords,
-      });
-    });
-
-    // Group linking sites from internal pages
-    const topLinkingSites: Array<{ site: string; linkCount: number }> = [];
-    const domainCounts: Record<string, number> = {};
-    internalPages.forEach(p => {
-      try {
-        const pageHost = new URL(p.url).hostname;
-        const parts = pageHost.split('.');
-        const baseDomain = parts.slice(-2).join('.');
-        if (baseDomain !== propertyDomain) {
-          domainCounts[baseDomain] = (domainCounts[baseDomain] || 0) + 1;
-        }
-      } catch { /* skip */ }
-    });
-
-    Object.entries(domainCounts)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 20)
-      .forEach(([site, count]) => {
-        topLinkingSites.push({ site, linkCount: count });
-      });
-
-    const externalBacklinkCount = topLinkedPages.reduce((s, p) => s + p.linkCount, 0);
 
     return NextResponse.json({
       propertyUrl,
@@ -262,21 +181,15 @@ export async function POST(request: Request) {
         totalImpressions,
         avgPosition,
         avgCtr,
-        orphanPageCount: orphanPages.length,
-        externalBacklinkCount,
-        topLinkingSitesCount: topLinkingSites.length,
+        orphanPageCount,
       },
       internalPages,
       topPages,
       needsLinks,
-      externalLinks: {
-        topLinkingSites,
-        topLinkedPages,
-      },
       fetchedAt: new Date().toISOString(),
     });
   } catch (error: any) {
-    console.error('Error fetching backlink data:', error);
+    console.error('Error fetching page performance data:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -569,6 +569,32 @@ export interface UserProfile {
     updatedAt?: any;
 }
 
+// Schemas for: generate-blog-outline.ts
+export const BlogOutlineSectionSchema = z.object({
+  heading: z.string().describe('The H2 heading for this section.'),
+  keyPoints: z.array(z.string()).describe('3-5 bullet points covering what this section will discuss.'),
+});
+export type BlogOutlineSection = z.infer<typeof BlogOutlineSectionSchema>;
+
+export const GenerateBlogOutlineInputSchema = z.object({
+  blogTitle: z.string().describe('The title of the blog post.'),
+  primaryKeyword: z.string().optional().describe('The primary SEO keyword.'),
+  secondaryKeyword: z.string().optional().describe('The secondary SEO keyword.'),
+  language: z.string().default('English').describe('The language for the outline.'),
+  tone: z.enum(['Informational', 'Casual', 'Formal', 'Humorous', 'Persuasive', 'Technical', 'Storytelling', 'Academic', 'Empathetic']).describe('The desired tone.'),
+  targetWordCount: z.number().describe('Target word count, to guide the number of sections.'),
+  knowledgeBase: z.string().optional().describe('Optional knowledge base context.'),
+});
+export type GenerateBlogOutlineInput = z.infer<typeof GenerateBlogOutlineInputSchema>;
+
+export const GenerateBlogOutlineOutputSchema = z.object({
+  introduction: z.string().describe('A 1-2 sentence description of what the introduction will cover.'),
+  sections: z.array(BlogOutlineSectionSchema).min(3).max(8).describe('The main sections of the blog post.'),
+  conclusion: z.string().describe('A 1-2 sentence description of what the conclusion will cover.'),
+});
+export type GenerateBlogOutlineOutput = z.infer<typeof GenerateBlogOutlineOutputSchema>;
+
+
 // Schemas for: get-serp-results.ts
 export const SerpSearchResultSchema = z.object({
   title: z.string().describe('The title of the search result.'),
